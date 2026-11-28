@@ -2,7 +2,7 @@
 title: "给 AI 做工作面试：Mollick 的模型评估方法论"
 description: "Ethan Mollick（One Useful Thing，2025-11-12）提出用 job interview 方法评估 AI：benchmark 有缺陷（公开题/不校准/top score 无法达到），vibes 测试（otter test/写作测试）能发现标准化测试看不到的差异，GDPval 提供真实工作评估框架，不同模型对模糊问题有系统性态度差异（风险倾向/保守程度），企业选 AI 需要像招聘一样做结构化面试。"
 created: 2026-06-07
-updated: 2026-10-21
+updated: 2026-11-29
 type: entity
 tags: [ai-evaluation, benchmarking, gdpval, job-interview, vibes-test, model-selection, ethan-mollick, one-useful-thing, arc-agi, jagged-frontier, otter-test]
 source: [[raw/articles/giving-your-ai-a-job-interview]]
@@ -78,15 +78,31 @@ Mollick 用"GuacaDrone 牛油果无人机配送"想法测试不同 AI 的风险�
 
 ## 深度分析
 
-1. **Benchmark 的测量局限性是结构性的**：公开题污染、不透明评分、题目错误三重问题叠加，使得单个 benchmark 数据无法可靠比较模型。标准化测试测量的"智慧"与实际工作能力之间的关联远比假设的弱 ^[raw/articles/giving-your-ai-a-job-interview.md] 
+1. **Benchmark 的测量局限性是结构性的**：题目与答案键公开，AI 会将其吸入训练数据或刻意刷分；内容不透明（冷知识题答对说明什么没人说得清）；量表不校准（84%→85% 未必与 40%→41% 同难度）；题目自带错误使 top score 可能不可达 ^[raw/articles/giving-your-ai-a-job-interview.md:14-16]
 
-2. **Vibes 测试揭示了标准化测试捕捉不到的世界模型差异**：Otter test、写作测试等非正式评估能感知模型的"直觉"——它如何理解物体间关系、如何在约束下创作、如何追踪数字。不同模型对同一提示的系统性响应差异，暗示它们内化了不同的世界表征 ^[raw/articles/giving-your-ai-a-job-interview.md] 
+2. **Vibes 测试揭示了标准化测试捕捉不到的世界模型差异**：非正式评估感知模型的"直觉"——理解物体间关系、约束下创作、追踪数字。写作练习中 Claude 4.5 Sonnet 文笔出众、Gemini 2.5 Pro 连字数都追踪不准、GPT-5 Thinking 是牺牲连贯性的狂野风格派、Kimi K2 Thinking 故事不成立 ^[raw/articles/giving-your-ai-a-job-interview.md:28-30]
 
-3. **GDPval 证明了"顶级"模型的能力边界是非均匀的**：最好模型在软件开发、个人财务顾问等任务上击败人类专家，但药剂师、工业工程师、房地产经纪人轻易击败 AI。这种"Jagged Frontier"意味着没有"最好"的 AI，只有"最适合特定任务"的 AI ^[raw/articles/giving-your-ai-a-job-interview.md] 
+3. **GDPval 证明了"顶级"模型的能力边界是非均匀的**：软件开发/个人财务顾问上最好模型击败人类，药剂师/工业工程师/房地产经纪人轻易击败 AI；ChatGPT 更适合销售经理，Claude 更适合财务顾问。这种"Jagged Frontier"意味着没有"最好"的 AI，只有"最适合特定任务"的 AI ^[raw/articles/giving-your-ai-a-job-interview.md:42-42]
 
-4. **AI 的系统性态度差异会在规模化决策中产生累积偏差**：Grok 对 guaca drone 评分远高于实际，GPT-5/Claude 更为怀疑。当 AI 以规模提供建议时，持续偏高或偏低 3-4 分意味着持续将组织引向不同方向——这是风险倾向的制度化 ^[raw/articles/giving-your-ai-a-job-interview.md] 
+4. **AI 的系统性态度差异会在规模化决策中产生累积偏差**：GuacaDrone 测试中模型内评分一致、跨模型差异巨大——Mollick 自评 ≤2 分，Grok 与 Copilot 兴奋异常，GPT-5/Claude 4.5 更怀疑。规模化建议下持续偏高或偏低 3-4 分意味着持续将组织引向不同方向——风险倾向的制度化 ^[raw/articles/giving-your-ai-a-job-interview.md:46-50]
 
-5. **AI 选型正在从技术决策转向组织行为决策**：Mollick 的招聘类比揭示了核心逻辑——AI 不是软件更新，而是数字员工，其判断风格（风险倾向/保守程度/创意偏好）会成为组织文化的隐性成分 ^[raw/articles/giving-your-ai-a-job-interview.md] 
+5. **AI 选型正在从技术决策转向组织行为决策**：AI 像"能力分布奇怪的人"而非软件，"够用就好"的采购逻辑因此失效；AI 不是软件更新，而是数字员工，其判断风格（风险倾向/保守程度/创意偏好）会成为组织文化的隐性成分 ^[raw/articles/giving-your-ai-a-job-interview.md:38-38]
+
+### Benchmark 污染与"不可达分数"的机制
+
+污染路径很具体：题目与答案键公开，AI 或无意吸入、或被刻意刷分；效度更可疑——MMLU-Pro 用"直立人平均颅容量"和"Cheap Trick 1979 现场专辑标题地名"这类冷知识题测模型，答对说明什么？"我不知道"；再叠加不校准、题目错误与报告方式不统一，可比性被逐层瓦解 ^[raw/articles/giving-your-ai-a-job-interview.md:16-16] 但放在一起看，benchmark 确在测某种底层能力因子，ARC-AGI、METR Long Tasks 的指数上升与现实影响相互印证——问题不在"该不该用"，而在"单个分数不能替代面试" ^[raw/articles/giving-your-ai-a-job-interview.md:18-22]
+
+### Otter Test 的设计、诊断力与退化
+
+原理是用有创意约束的任务探模型的"世界模型"：Simon Willison 用"骑自行车的鹈鹕"、Mollick 用"飞机上的水獭"测各自领域的模型，另有星舰面板 JS、刁钻诗歌等几十个变体，诊断错误率、答案雷同度与反复回归的主题偏好 ^[raw/articles/giving-your-ai-a-job-interview.md:28-28] 局限：同一提示每次答案不同、更好提示带来更好结果、判断依赖主观感受——vibes 只能补充而非替代标准化测试 ^[raw/articles/giving-your-ai-a-job-interview.md:34-34] 且会退化：otter test 到 2025 年底已太容易，升级为"1960 年代纪录片：某乐队在 otter 群事件前的最后一场演唱会"来测 Sora 2 ^[raw/articles/giving-your-ai-a-job-interview.md:54-54]
+
+### GDPval 的任务级胜负清单
+
+成本结构：平均 14 年经验、横跨金融/法律/零售的专家生成人类需 4-7 小时完成的任务；多个 AI 与按小时付费的人类专家同做每题；第三组专家盲评不知来源，每题超 1 小时 ^[raw/articles/giving-your-ai-a-job-interview.md:40-40] 任务级胜负清单：软件开发到个人财务顾问，最好模型击败人类；药剂师、工业工程师、房地产经纪人轻松击败最好的 AI；ChatGPT 更适合销售经理岗，Claude 更适合财务顾问岗 ^[raw/articles/giving-your-ai-a-job-interview.md:42-42]
+
+### 态度漂移数据与招聘类比的操作化
+
+每个模型按 1-10 独立评分 10 次（AI 每次答案都不同，必须多轮）：个体内部一致性高、跨模型方差大。漂移的后果是方向性偏航：持续 3-4 分的系统性偏差等于持续把组织引向不同方向；有的公司想要偏好风险的 AI，有的想要保守的——前提是知道它对关键业务问题"怎么想" ^[raw/articles/giving-your-ai-a-job-interview.md:46-50] 面试的产出是把"这个模型 MMLU 85%"换成"这个模型在我们的财务分析上更准、但风险评估更保守" ^[raw/articles/giving-your-ai-a-job-interview.md:56-60] 终点是那句对照：你不会只凭 SAT 分数招 VP，也不该凭"直立人颅容量约 1000 立方厘米"这类冷知识题挑选替组织做数千次决策的 AI ^[raw/articles/giving-your-ai-a-job-interview.md:62-62]
 
 ## 实践启示
 
@@ -116,3 +132,5 @@ Mollick 用"GuacaDrone 牛油果无人机配送"想法测试不同 AI 的风险�
 ## 相关实体
 
 - [[moc/evaluation-and-benchmarks|MOC]]
+
+→ [[raw/articles/giving-your-ai-a-job-interview|原文存档]]

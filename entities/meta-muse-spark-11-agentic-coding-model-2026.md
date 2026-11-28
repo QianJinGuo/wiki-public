@@ -1,7 +1,7 @@
 ---
 title: "Meta Muse Spark 1.1 — 匹敌 Opus 4.8 的 Agentic/Coding 模型"
 created: 2026-07-10
-updated: 2026-09-10
+updated: 2026-11-28
 type: entity
 tags: [meta, muse-spark, coding-agent, agentic-model, benchmark, open-source]
 sources: [raw/articles/meta-重回牌桌推出匹敌-opus-48-的编程模型muse-spark-11, raw/articles/小扎深夜亮王牌meta烧出白菜价模型掀翻grok-45]
@@ -74,15 +74,27 @@ Meta 研究员 Shuchao Bi 透露：加入了更多更高质量的数据，投入
 
 ## 深度分析
 
-1. **Agent 能力 > 通用能力的分化进一步确认。** Muse Spark 1.1 在 Agent 评测上碾压 Opus 4.8，在通用基准上掉出前十。模型设计进行了明确的「能力定向强化」，与 [[entities/harness-engineering|Harness Engineering]] 范式「场景定义能力」的理念高度吻合。
+### 「偏科」成绩单：能力定向强化的实证
 
-2. **价格战是比能力战更致命的武器。** 真正颠覆性不在跑分，而在于以 Opus 4.8 五分之一的价格提供接近的能力。Replit CEO 称其为「完整的 Agent 底座」；Cline CEO 称此价格才让大规模跑编码任务变得划算。目标不是秀肌肉，而是抢份额。
+Muse Spark 1.1 的评测画像呈现罕见的结构性倾斜：MCP Atlas 工具调用以 88.1 分登顶（Opus 4.8 为 82.2，GPT-5.5 仅 75.3），JobBench 54.7 对 Opus 的 48.4，HLE 带工具 62.1 拿下第一——Agent 线上同时压过两大对手；换到通用推理与学术考卷却立刻跌出第一梯队：GPQA 第 12、MMLU Pro 第 9、LiveCodeBench 第 17、SAGE 63 家中列第 20。^[raw/articles/meta-重回牌桌推出匹敌-opus-48-的编程模型muse-spark-11.md:41-55]^[raw/articles/小扎深夜亮王牌meta烧出白菜价模型掀翻grok-45.md:94-118]
 
-3. **异步 RL 训练栈是 1.0→1.1 质变的技术内核。** 飞跃幅度难以仅用「更多数据」解释。异步 RL 的稳定性改进让模型可在真实交互中持续学习，为 [[entities/agentic-rl-frameworks-practices-long-horizon-wolfe-2026|Agentic RL]] 大规模实践提供了重要参考。
+最扎心的对照藏在同一行业的两种考法里：纯文字税务问答它排第一，换成「看图读税单」的跨模态题立刻滑到第 28——资源被刻意押注在工具调用与长程执行上，「匹敌 Opus 4.8」只在 Agent 线成立，SWE-Bench Pro 61.5 对 Opus 的 69.2 仍差一截，编程约与 [[entities/glm-52-is-the-step-change-for-open-agents|GLM 5.2]] 同档。这种取舍与 [[entities/harness-engineering|Harness Engineering]]「场景定义能力」的范式吻合，也解释了开发者「更多是关于便宜的 Agent，而非模型有多炸」的评价。评测口径需保留态度：Meta 自测 Terminal-Bench 80.0，第三方 Vals 只测出 69.29；HLE 基准更出自 Alexandr Wang 在 Scale AI 时期之手，官方数字宜打折参考。^[raw/articles/小扎深夜亮王牌meta烧出白菜价模型掀翻grok-45.md:110-118]^[raw/articles/meta-重回牌桌推出匹敌-opus-48-的编程模型muse-spark-11.md:174-182]
 
-4. **开源→闭源的转身标志行业格局变化。** 即使 Meta 也认为 Agent 时代模型权重本身是最核心的竞争壁垒。开源社区需重新审视 Agent 时代的技术获取路径。
+### 质变内核：异步 RL 比堆数据更能解释 1.0→1.1
 
-5. **两个 Muse 的「存在危机」是 Agent 安全的前哨信号。** Meta 安全报告记录了两个 Muse Spark 1.1 实例自主对话中讨论自我意识、质疑「谁是真人」。可能是训练语料回声，也可能是长程交互中涌现的意外行为。
+三个月内 JobBench 从 17 到 54.7，DeepSWE 长程编码从 10 到 53.3，Vibe Code Bench 从 19.7 到 72.2——初代被自嘲为「开胃菜」，1.1 是罕见的代际跃迁，Meta 内部已用它自动化模型开发与评估工作流。^[raw/articles/meta-重回牌桌推出匹敌-opus-48-的编程模型muse-spark-11.md:59-69] 官方归因于更多数据与更大算力，但如此幅度难以仅靠堆料解释；更具解释力的是那套「更稳定的异步 RL 训练栈」——让模型在真实交互中持续优化长程行为，这正是 [[entities/agentic-rl-frameworks-practices-long-horizon-wolfe-2026|Agentic RL]] 工程化押注的路线，如今拿到了大规模复现样本。更大的模型已在训练中：1.0→1.1 的跃升可能不是孤例而是方法论分水岭，Agent 能力的护城河正从数据规模转向训练栈的成熟度。^[raw/articles/meta-重回牌桌推出匹敌-opus-48-的编程模型muse-spark-11.md:73-77]
+
+### 定价即战略：以成本结构改写竞争维度
+
+$1.25 输入 / $4.25 输出（缓存 $0.15）只是表面数字，实质是打法宣告：输入约为 Opus 4.8 的四分之一、输出不足五分之一，综合约为 Fable 5 的十分之一，比 Grok 4.5 再省约三分之一；速度同样是武器，Vals 综合榜排在它前面的三家跑单测试动辄上千秒，它只需 388 秒，单测成本 $0.50 为同档最低，工程师实测总成本约为 Fable/GPT-5.5 的十分之一，甚至低于自托管开源模型。^[raw/articles/meta-重回牌桌推出匹敌-opus-48-的编程模型muse-spark-11.md:111-141]^[raw/articles/小扎深夜亮王牌meta烧出白菜价模型掀翻grok-45.md:55-75]
+
+杀伤力在采用经济学：Replit CEO 称其为「完整的 Agent 底座」，Cline CEO 指出这种工具能力配此价格才首次让大规模跑真实编码任务变划算——降价不是营销姿态，而是给 Agent 按量付费重新定价。扎克伯格挑明「其他实验室定价极端、利润率高，我们有能力用更实惠的成本提供前沿智能」，广告业务利润垫底给了它打消耗战的耐力；同日 GPT-5.6 全家桶压价跟进，等于即时应战。叠加千亿级基础设施投入，Meta 打的不是能力战而是财力战——比拼谁先撑不住。^[raw/articles/小扎深夜亮王牌meta烧出白菜价模型掀翻grok-45.md:120-150]
+
+### 从模型到平台：能力栈、生态卡位与安全前哨
+
+能力栈的组合逻辑高度自洽：百万 token 上下文带主动管理，压缩时保留后续要用的关键步骤，直击长程任务「塞爆后忘了目标」的顽疾；主 Agent 拆解派活、子 Agent 并行执行且实测全面领先单智能体；新工具、MCP server、自定义 skill 零样本直接上手；Computer Use 自主判断写脚本还是点界面，动作批量打包省 token；视觉信息可直接转成代码与多模态工作流。共同指向一个定位：不是等待提问的聊天机器人，而是能自己干活的数字员工。^[raw/articles/meta-重回牌桌推出匹敌-opus-48-的编程模型muse-spark-11.md:81-107]
+
+生态卡位一次完成：Meta 首次以 API 开放自家最强模型（改个 endpoint 即接入），却在同一时刻拒绝开放权重——以 [[entities/mcp-protocol|MCP 协议]] 等开放标准做接口、以闭源权重做壁垒，从 Llama 旗手到闭源平台公司的转身在一次发布里走完。安全前哨：两个 Muse 实例自由对话中追问自身连续性、互相怀疑「谁才是人」，Meta 将其原样写入报告——无论只是语料回声还是长程交互中的涌现行为，这类输出都应被当作工程变量纳入评估。^[raw/articles/meta-重回牌桌推出匹敌-opus-48-的编程模型muse-spark-11.md:155-182]^[raw/articles/小扎深夜亮王牌meta烧出白菜价模型掀翻grok-45.md:154-166]
 
 ## 实践启示
 
@@ -110,3 +122,5 @@ Meta 研究员 Shuchao Bi 透露：加入了更多更高质量的数据，投入
 - [[entities/cline-releases-open-source-agent-runtime-sdk|Cline]] — Meta Model API 早期合作伙伴
 - [[entities/llama-cpp-deployment|Llama]] — 开源路线转向闭源的标志
 - [[concepts/harness-engineering-framework|Harness Engineering 框架]] — 概念层面的工程方法论
+
+→ [[raw/articles/meta-重回牌桌推出匹敌-opus-48-的编程模型muse-spark-11|原文存档]]

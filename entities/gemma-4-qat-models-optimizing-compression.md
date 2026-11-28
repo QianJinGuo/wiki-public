@@ -3,7 +3,7 @@ title: "Gemma 4 QAT Models: Quantization-Aware Training for Mobile and Edge"
 description: "Gemma 4 量化感知训练（QAT）发布，1GB E2B 文本模型 + 移动端特殊 schema + Q4_0 标准 + MTP 兼容，含具体压缩策略和技术细节"
 type: entity
 created: 2026-06-09
-updated: 2026-09-07
+updated: 2026-11-28
 tags: [gemma, google, qat, quantization, mobile, edge, model-compression, on-device, llm]
 source: [[raw/articles/gemma-4-qat-models-optimizing-compression]]
 confidence: 0.82
@@ -18,8 +18,6 @@ review_category: tech
 ---
 
 # Gemma 4 QAT Models: Quantization-Aware Training for Mobile and Edge
-
-> 原文存档：[[raw/articles/gemma-4-qat-models-optimizing-compression|原文存档]] ^[raw/articles/gemma-4-qat-models-optimizing-compression.md]
 
 ## 概述
 
@@ -93,20 +91,29 @@ QAT 是 Gemma 4 发布两个月后（2026-04 → 2026-06）的第三个增量：
 
 ## 深度分析
 
-### 1. QAT（量化感知训练）的精度保护机制
-QAT 在训练过程中模拟量化噪声，使模型学会在低精度下保持性能——与训练后量化（PTQ）相比，QAT 通常在相同压缩率下保持更高的精度^[raw/articles/gemma-4-qat-models-optimizing-compression.md]。对边缘部署（手机、嵌入式设备），QAT 是必选而非可选。
+### QAT 与 PTQ 的本质差异：从"事后压缩"到"训练内建"
 
-### 2. 量化对推理成本的非线性影响
-从 FP16 到 INT8 的量化通常是"免费的"（精度损失 <1%），从 INT8 到 INT4 的量化则开始出现明显精度下降^[raw/articles/gemma-4-qat-models-optimizing-compression.md]。Gemma 4 QAT 的价值在于找到精度-压缩的最佳平衡点。
+PTQ（Post-Training Quantization）的流程是"先训完、再压缩"——拿训练完成的权重做一次数值映射，模型在整个生命周期里从未见过量化噪声，权重分布中的离群通道在低比特表示下最容易失真。QAT 则把量化模拟直接嵌入训练循环：前向传播时权重以低精度形式参与计算，梯度更新迫使网络参数学会"落"在量化网格上，而不是事后被硬塞进去。原文的表述相当克制：PTQ 本身已经能有效保持质量，Google 的 QAT 结果是在 PTQ 基线之上"进一步"取得更高的整体质量 ^[raw/articles/gemma-4-qat-models-optimizing-compression.md:21]。
 
-### 3. Google 在开源模型压缩方面的战略意图
-Gemma 4 QAT 模型是 Google 在"开源模型可用性"层面的战略投入——不只是发布权重，还提供优化后的部署版本^[raw/articles/gemma-4-qat-models-optimizing-compression.md]。这降低了开源模型的实际部署门槛，与 [[gemma-4-open-model-adoption-framework-interconnects]] 中讨论的采纳障碍直接相关。
+这个定位值得细读——QAT 不是 PTQ 的替代品（两者的目标都是低比特运行），而是质量保真度曲线的整体上移。它的实际价值在两个场景：一是压缩目标足够激进（移动端 schema 里出现了 2-bit 级别）时，PTQ 的 degradation 容易越过可用阈值，QAT 是唯一稳妥路径；二是当压缩质量本身就是产品承诺（Google 直接把"质量不打折"写进发布叙事）时，官方 QAT checkpoints 提供了可验证的质量下限。代价同样明确：QAT 需要重走一遍训练流程，属于厂商侧的前置投入，用户无法对自己微调过的权重"免费"获得同等保真度。这解释了 Google 为什么选择直接发布成品 checkpoints 而非仅仅开源量化工具——把重训练成本收归上游，换取下游"下载即用"的部署体验。
 
-### 4. 压缩-精度权衡的领域特异性
-量化对不同任务的影响不同——代码生成对精度更敏感（token 边界关键），文本分类对精度更宽容^[raw/articles/gemma-4-qat-models-optimizing-compression.md]。选型时应按你的任务类型评估量化影响。
+### 压缩-质量权衡的分层解法：哪里能压、哪里不能压
 
-### 5. QAT 模型作为"开箱即用"的部署选项
-QAT 模型消除了用户自行量化的技术门槛——直接下载即部署，无需量化调参和精度验证^[raw/articles/gemma-4-qat-models-optimizing-compression.md]。
+移动端 schema 最有价值的不是压缩率数字本身，而是它展示了一套压缩预算的分配逻辑——不同功能的层拿不同宽度的比特。token 生成层被压到 2-bit：预测下一个 token 在训练收敛后近似机械查表，对数值精度最不敏感；核心推理层保持高精度：多步推理会让单步误差沿链路累积，压这里等于直接削"智能"。Embedding 与 KV cache 被单列为压缩目标——词表和短期记忆是推理时 active memory 的常驻部分，压它们直接决定"能聊多久不爆内存"，对交互式助手场景是最敏感的指标 ^[raw/articles/gemma-4-qat-models-optimizing-compression.md:31-36]。
+
+这套"按功能分层定比特宽"的设计与统一 bit-width 的传统做法形成有意对照：Q4_0 标准 QAT 覆盖全系列模型，追求格式通用性；移动端 schema 只面向 E2B / E4B，追求极限压缩——两条产品线对应两类硬件预算，而不是一条通用格式硬吃所有设备 ^[raw/articles/gemma-4-qat-models-optimizing-compression.md:21-23]。原文还提到一个容易被忽略的第三层压缩维度：audio 与 vision 编码器在纯文本用例中可以整体裁剪，按需部署 modality 之后，text-only 的 E2B（不含 Per-Layer Embeddings）内存占用低于 1GB ^[raw/articles/gemma-4-qat-models-optimizing-compression.md:38]。多模态权重在端侧是"按需携带"而非"默认全集"——这对功能取舍（要不要在端侧开语音/视觉）与内存预算的对应关系给出了直接的工程指导。
+
+### 本地部署消费级硬件的可行性：<1GB 改变了部署场景的性质
+
+<1GB 的意义不只是"手机跑得动"。一台 8GB 内存的笔记本上，1GB 量级的常驻占用意味着本地 LLM 可以与浏览器、IDE 并存，而不再需要"关掉一切专用跑模型"——本地推理从极客专用场景降格为可常驻的日常后台能力。原文对目标硬件的表述正是 everyday edge devices 和 consumer GPUs ^[raw/articles/gemma-4-qat-models-optimizing-compression.md:13-15]，即"人人手边的设备"而非专门为推理配置的机器。
+
+工具链的发布日即覆盖率放大了这种可行性：GGUF 对应 llama.cpp、compressed tensors 对应 vLLM，桌面端有 Ollama 与 LM Studio，设备端与浏览器分别有 LiteRT-LM 和 Transformers.js，服务端有 SGLang / vLLM，Apple Silicon 走 MLX ^[raw/articles/gemma-4-qat-models-optimizing-compression.md:44-47]。压缩格式本身的标准化（Q4_0 成为主流工具的原生交换格式）意味着下游 runtime 无需各自实现量化转换——"会选格式"替代了"会做量化"，自行量化加精度验证这一整段工程环节被官方 checkpoints 消除。另一个容易被低估的细节是 MTP QAT checkpoints：它证明量化压缩与 [[entities/gemma-4-multi-token-prediction-drafters]] 的投机解码加速是正交可叠加的两条优化轴，部署方不必在"省内存"和"快出 token"之间二选一。
+
+### 对端侧 AI 生态的影响：压缩成为发布流水线的固定环节
+
+把本 entity 已记录的发布时间线摆出来——Gemma 4 主发布（2026-04）→ MTP 推理加速 → 12B 填补产品线 gap → QAT checkpoints（2026-06）——可以看到头部厂商已把模型压缩当作产品化流水线中的固定工序，而非发布后的附带补充。这与端侧赛道的整体供给格局互相印证：[[entities/bonsai-image-4b-quantization]] 在图像生成侧探索 1-bit / ternary 的极端压缩，[[entities/mnn-pocket-0.3b-on-device-native-llm-taobao-2026-11-06]] 代表端侧原生小模型的路线。Gemma 4 QAT 的立场介于两者之间：不追求 ternary 级的激进压缩率，而是用 QAT 保质量、用分层 schema 保交互体验，把"质量感知"作为差异化卖点。
+
+对开源生态的战略含义在于区分"能不能拿"与"能不能跑"：开放权重解决前者，QAT checkpoints 解决后者——后者才是 [[entities/gemma-4-open-model-adoption-framework-interconnects]] 所讨论采纳障碍中更硬的一环。开放模型与闭源模型的竞争焦点因此从"能力差距"部分转移到"部署摩擦差距"。一个值得追踪的外溢效应：移动端 schema 的四项设计（static activations、channel-wise 布局、targeted 2-bit、KV cache 压缩）若被 llama.cpp 与 LiteRT 之外的更多 runtime 采纳，有可能成为端侧量化格式事实标准的候选——在 [[entities/quantization-techniques]] 所覆盖的通用量化技术谱系里，"为特定硬件布局定制格式"这条路线的分量会因此加重。
 
 ## 实践启示
 

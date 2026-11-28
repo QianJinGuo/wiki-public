@@ -1,7 +1,7 @@
 ---
 title: "豆包、WorkBuddy、QoderWork怎么选？我用8个真实办公任务把三家桌面Agent测明白了"
 created: 2026-07-24
-updated: 2026-08-01
+updated: 2026-11-28
 type: entity
 tags: [entity, desktop-agent, comparison, doubao, workbuddy, qoderwork, ai-agent, benchmark, review]
 source_url:
@@ -38,19 +38,21 @@ review_category: practice
 
 ## 深度分析
 
-### 桌面 Agent 的分化趋势
+### 分化证据：断层维度与全员有坑维度
 
-评测揭示了国内桌面 Agent 的三种路线：**豆包**走「强模型+多模态封闭系统」路线，体验最连贯但生态壁垒最高；**QoderWork**走「Agent 即工具市场」路线，专业度最高但上手门槛也高；**WorkBuddy**走「生态连接器」路线，开放度最高但自身操控短板明显。^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md]
+按区分度，8 个任务分两类。断层维度：本地电脑操控与多模态。操控题豆包后台开网页、翻页丝滑不占主屏，QoderWork 打平但需手动开权限，WorkBuddy 多花近 20 分钟^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:48-72]；多模态豆包独秀（Seedream 图像+Seedance 视频），WorkBuddy 仅 5 秒视频且效果差，QoderWork 无文生视频^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:143-162]。协同同样分层：IM 接入最广的 WorkBuddy 没能把「五分钟后喝水提醒」送达微信，只有 QoderWork 触达——接入不等于主动交付^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:117-137]。全员有坑维度：搜索整合三家没有一份报告能直接用，价格上积分互不通约、标牌价可比性局限^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:213-229]。选型含义：断层维度按场景设硬门槛，全员有坑维度预设人工兜底，先用免费额度实测再付费。
 
+### 操控翻车是 harness 策略问题，不是模型能力问题
 
-### 关键能力缺口
+WorkBuddy 具备 Computer Use 能力，接到「打开浏览器」却先装依赖、再写代码，没动用原生能力^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:56-70]——默认执行路径把「写代码」排在「操作 GUI」之前，在错误的问题域里绕远路。对照 QoderWork：监控面板实时显示待办进度与已调用技能，执行路径对用户透明^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:60-68]。桌面 Agent 的竞争已从「模型强不强」转移到「执行策略+可观测性」，与 [[concepts/harness-engineering-framework|Harness Engineering]] 的论断一致：同一个模型，脚手架不同，产出差很远。
 
-在信息搜索整合维度，三家均出现了事实错误（公司转行未识别、汇率算错、模型版本滞后），说明桌面 Agent 目前还不能完全替代人工调研。这个领域的瓶颈不在于操作能力，而在于搜索理解和时效性判断。^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md]
+### 搜索整合：三种交付形态与一个共同盲区
 
+调研题暴露的是交付形态取舍。豆包是效率型：并行搜三组中英文关键词交叉验证，产出最快^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:80-88]；WorkBuddy 是深度型：独家数据最多（政府持股等），敢下判断，交付 HTML 报告；QoderWork 是汇报型：「老板摘要」短而清楚，却引用旧版模型（PARAM-1，实际已到 Param2）^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:90-97]。交叉核查三家都有盲区：豆包和 QoderWork 把一家已转行做云服务的公司留在 top3，WorkBuddy 信息滞后且汇率算错^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:92-97]。瓶颈不在操作能力，而在时效性判断与事实校验，人工核查省不掉。
 
-### Skill 生态的三种模式
+### Skill 生态与模型开放度：三条路线三种画像
 
-QoderWork 的「下载量排名+专家套件」反映了 B 端专业场景需求，WorkBuddy 的「腾讯全家桶+场景分类」偏向日常办公，豆包的「/唤起+自定义」最为轻量但缺乏发现和治理机制。^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md]
+QoderWork 是「市场模式」：技能按下载量排序（深入研究 28.3K），15 个专家套件覆盖投行、法务、财税^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:167-174]。WorkBuddy 是「腾讯全家桶」：企微/飞书套件配 SkillHub 分类，偏日常办公^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:175-178]。豆包无商店面板，靠「/」唤起，却是唯一能一键识别本机已有 Skill 的（另两家需逐个导入^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:181-183]）。外接模型分层明显：仅 WorkBuddy 支持外接（OpenAI 兼容协议），QoderWork 居中，豆包开放度为零^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:187-197]。三种画像由此成型：专业用户选 QoderWork，腾讯系办公选 WorkBuddy，轻度用户选豆包——呼应 [[concepts/skill-engineering-principles|Skill 工程]]「生态厚度决定能顶多少岗位」。计价同理：WorkBuddy 开跑前给费用预估、跑完显示实际消耗^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:225-229]，把不可比的「积分标牌价」换成可比的实测成本；豆包的独家语音共享屏幕^[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md:199-211]则是封闭套装换来的差异化，与 [[entities/腾讯-workbuddy-agent产品化-上下文工程|腾讯 WorkBuddy 产品化]] 一脉相承。
 
 
 ## 评测分数对比
@@ -72,4 +74,3 @@ QoderWork 的「下载量排名+专家套件」反映了 B 端专业场景需求
 ## 关联
 → [[raw/articles/豆包workbuddyqoderwork怎么选我用8个真实办公任务把三家桌面agent测明白了.md|原文存档]]
 - 相关概念: [[concepts/harness-engineering-framework|Harness Engineering]]
-

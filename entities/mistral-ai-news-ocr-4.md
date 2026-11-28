@@ -1,7 +1,7 @@
 ---
 title: "Mistral OCR 4: SOTA OCR for Document Intelligence"
 created: 2026-06-25
-updated: 2026-09-10
+updated: 2026-11-29
 type: entity
 tags: [mistral, ocr, document-intelligence, llm, multimodal, pdf, vision, rag, self-hosted]
 source: "[[raw/articles/mistral-ai-news-ocr-4]]"
@@ -84,40 +84,44 @@ OCR 4 是 Mistral Search Toolkit（公开预览版）的 ingestion 组件：^[ra
 
 ### OCR 范式转变：从"提取"到"理解"
 
-OCR 4 代表了 OCR 技术从"文字提取"到"文档理解"的范式转变：^[raw/articles/mistral-ai-news-ocr-4.md]
-
-**传统 OCR**：页面 → 文字字符串，丢失所有结构和空间信息^[raw/articles/mistral-ai-news-ocr-4.md]
-
-
-**OCR 4**：页面 → 结构化表示（位置 + 类型 + 置信度），保留完整的文档语义^[raw/articles/mistral-ai-news-ocr-4.md]
-
-
-这对下游应用的影响是深远的：
-
-1. **RAG 系统**：classified blocks 作为检索单元，比 naive chunking 质量高得多
-2. **Agent 工作流**：从"读文档"进化到"操作文档"（表单填写、发票处理、合规检查）
-3. **数据管道**：consistent typed output 用于 ingestion 和 indexing
+前代 OCR 输出干净文本与表格；OCR 4 返回结构化文档表示：每块带 bounding box 与类型标注，置信度分 per-page 与 per-word 两级^[raw/articles/mistral-ai-news-ocr-4.md:29]，文档由"字符串"升级为可定位、可审计的结构。
 
 ### 竞品格局
 
-OCR 4 的竞争对手包括：
-
-- **AI-native OCR**：Google Document AI、Amazon Textract
-- **Frontier 模型**：GPT-4V、Claude Vision 的文档理解能力
-- **传统 OCR**：Tesseract、ABBYY
-- **Mistral 自家**：OCR 3
-
-OCR 4 在性能上全面超越，且自托管能力是差异化优势。^[raw/articles/mistral-ai-news-ocr-4.md]
-
+对比对象覆盖四类：领先的 AI-native OCR、frontier 通用模型、企业级文档服务、自家 Mistral OCR 3^[raw/articles/mistral-ai-news-ocr-4.md:49]。成绩单：OlmOCRBench 85.20 为所测模型最高总分，内部 Crawl Multilingual 评测 .98 同样领先^[raw/articles/mistral-ai-news-ocr-4.md:64]；OmniDocBench 93.07 居首但官方附带评分缺陷声明^[raw/articles/mistral-ai-news-ocr-4.md:67]。比分数更难复制的是部署形态：单容器自托管、数据主权、高吞吐批处理^[raw/articles/mistral-ai-news-ocr-4.md:25]。
 
 ### 对 RAG 系统的影响
 
-OCR 4 对 RAG pipeline 的影响最直接：^[raw/articles/mistral-ai-news-ocr-4.md]
+**分块**：clean、带类型的 classified blocks 是更好的检索单元，语义分块取代按字符数的 naive splitting^[raw/articles/mistral-ai-news-ocr-4.md:33]；**检索呈现**：bounding boxes 让命中片段 in-context highlight 回指原文^[raw/articles/mistral-ai-news-ocr-4.md:19]；**摄取索引**：一致的 typed output 免去逐格式定制解析^[raw/articles/mistral-ai-news-ocr-4.md:37]。Agent 侧从读文档进到操作文档：表单填写、发票处理、合规检查^[raw/articles/mistral-ai-news-ocr-4.md:35]。
 
+### 基准失配审计：评分方法本身是被测对象
 
-- **更高质量的 chunking**：block classification 使得语义分块优于基于字符数的 naive splitting
-- **更好的 retrieval**：bounding boxes 支持 in-context highlighting，提升用户体验
-- **置信度驱动的质量控制**：低置信度区域可以触发 human review，而非盲目信任
+Mistral 没有只报喜：他们把 OlmOCRBench 与 OmniDocBench 上的失配样本逐条审计了一遍，结论相当反直觉——大多数失配并非模型错误，而是基准评分方式自身的 artifacts^[raw/articles/mistral-ai-news-ocr-4.md:67-69]。五类系统性问题里最刺眼的是 ground-truth 的缺陷：参考标注缺字多字、含拼写错误、甚至误转写了脱敏区域，此时模型读对了原文反而被判错^[raw/articles/mistral-ai-news-ocr-4.md:71]。其余失配源自评分粒度：渲染结果完全等价的 LaTeX 表达式因字符串不同而记 mismatch、同一公式拆成行内片段导致对齐失败、跨栏断词触发阅读顺序误判、以及页眉页脚剥离规则误伤恰好与标题同名的字符串^[raw/articles/mistral-ai-news-ocr-4.md:73-79]。
+
+这组发现有两层方法论含义：
+
+1. **总分是有损压缩**：失配集中在数学、科学与多栏文档，是结构性偏差而非均匀噪声——单一 aggregate 分数既可能低估也可能高估真实能力^[raw/articles/mistral-ai-news-ocr-4.md:81]
+2. **基准需要被审计而非被信仰**：公开评分缺陷、并据此把人工评估纳入评测组合，本身就是对"benchmark 分数即真相"评测文化的一次修正
+
+### 人工盲评：对自动化评分噪声的对冲
+
+为绕开自动基准的标注与格式噪声，Mistral 设计了 head-to-head 盲评：600+ 份文档全部来自第三方供应商、覆盖 12+ 语言、模拟真实行业使用场景，由独立标注者在不知输出来源的情况下逐份排名^[raw/articles/mistral-ai-news-ocr-4.md:51-55]。OCR 4 在所有受测系统上均取得过半胜率，平均胜率约 72%^[raw/articles/mistral-ai-news-ocr-4.md:17]。
+
+这类评估测的是"人类在真实文档上更偏好谁的输出"，与实际使用感受直接对应；代价是昂贵且难以作为高频回归工具。给使用者的推论：看到 SOTA 分数时应追问三件事——评测样本从哪来、评分是否盲评、失配样本是否被人工审计过。
+
+### 小型专用模型路线的单位经济性
+
+Mistral 明确将 OCR 4 定位为 small, focused model：不做通用 frontier 模型，而是紧凑到单容器即可部署，兼顾数据驻留、主权、合规与高吞吐批处理^[raw/articles/mistral-ai-news-ocr-4.md:11]^[raw/articles/mistral-ai-news-ocr-4.md:25]。客户数据佐证了这条路线的性价比：Rogo 在图表密集的金融 QA 数据集上测得与 agentic document parser 同等精度、约 1/8 成本与 1/17 延迟；Anaqua 测得每页速度约为原供应商的 4 倍，直接改善高吞吐 docketing 工作流^[raw/articles/mistral-ai-news-ocr-4.md:45-47]^[raw/articles/mistral-ai-news-ocr-4.md:60-62]。
+
+定价结构与之配套：API $4/千页、Batch API 半价 $2/千页、no-code 的 Document AI $5/千页^[raw/articles/mistral-ai-news-ocr-4.md:41]。组合起来的含义是：**专用小模型 + 自托管 + 批处理折扣**三层叠加，把批量文档处理的单位成本压到通用大模型路线难以企及的水平，与"用一个多模态大模型包打一切"的路线形成清晰分野。
+
+### 标注与脱敏：置信度驱动的人工环节
+
+官方给块类型与置信度列出三类用途：source-grounded citations、redactions、human-in-the-loop verification^[raw/articles/mistral-ai-news-ocr-4.md:19]。对标注作业即现成的预标注流水线：typed blocks 产出段落级候选标签，word 级置信度把人工注意力引向低置信片段而非整页通读^[raw/articles/mistral-ai-news-ocr-4.md:29]，标注员从"从头标注"转为"校对模型输出"。
+
+### 文档智能市场：从单点 OCR 到三层套件
+
+**引擎层**：OCR 4 是开源搜索框架 Search Toolkit 的 ingestion 组件，为 ingestion→retrieval→evaluation 提供 citation-ready 输入^[raw/articles/mistral-ai-news-ocr-4.md:21]。**应用层**：Mistral Studio 的 Document AI 是同一引擎的 no-code 入口^[raw/articles/mistral-ai-news-ocr-4.md:41]。**输入面**：PDF、DOC、PPT、OpenDocument 与 170 种语言，在竞品退化严重的 low-resource 语言上优势可测量^[raw/articles/mistral-ai-news-ocr-4.md:39]^[raw/articles/mistral-ai-news-ocr-4.md:23]。单点 OCR 卖调用次数，Mistral 用同一引擎卡住三层，以多语言长尾与自托管主权作切口。
 
 ## 实践启示
 

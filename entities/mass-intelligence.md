@@ -2,7 +2,7 @@
 title: "Mass Intelligence: AI 普及的拐点"
 description: "Ethan Mollick 分析 AI 进入「Mass Intelligence」时代：强大模型成本从 $50/M tokens 降至 $0.14/GPT-5 nano，GPQA 非专家 34% → PhD 74-81%，免费用户也能用顶级模型。"
 created: 2026-06-07
-updated: 2026-09-10
+updated: 2026-11-28
 type: entity
 tags: [ai-adoption, llm-economics, oneusefulthing, ethan-mollick, ai-efficiency, mass-intelligence]
 source: [[raw/articles/mass-intelligence]]
@@ -18,8 +18,6 @@ review_category: tech
 ---
 
 # Mass Intelligence: AI 普及的拐点
-
-> 原文存档：[[raw/articles/mass-intelligence|原文存档]]
 
 > **Core insight**: AI 正在经历从"稀缺智能"到"Mass Intelligence"的拐点——顶级模型成本两年内下降 350 倍（$50→$0.14/百万 tokens），GPT-5 的 Auto 路由使免费用户也能访问最强大模型，AI 普及的核心障碍从"获取成本"转向"如何使用"。
 
@@ -74,6 +72,18 @@ mass-intelligence 概念指向一个新现象：当 AI 能力被大规模分布�
 
 ### 5. 大众智能的负面外部性
 当所有人都能用 AI 生产"看起来专业"的内容时，信息噪音和信任成本急剧上升。验证比生产更重要的新均衡正在形成^[raw/articles/mass-intelligence.md]。
+
+### 6. 成本坍缩的经济学：普及由算术而非愿景驱动
+Mass Intelligence 的到来常被叙述为"民主化"的胜利，但原文给出的机制更冷峻：是单位成本的坍缩使普及成为商业上的必然。GPT-4 时代百万 tokens 约 $50，两年后能力更强的 GPT-5 nano 只需约 $0.14，降幅约 350 倍^[raw/articles/mass-intelligence.md:28-30]。关键变量是边际成本：服务每个新增用户的成本坍缩之后，广告支持等新商业模式才变得可行，免费用户得以运行两年前要花数美元的 prompt——十亿人获得强大 AI，并非出自某种宏大的民主化倡议，而是因为经济学终于允许^[raw/articles/mass-intelligence.md:34-34]。能效曲线同步佐证这一趋势：Google 报告单 prompt 能效一年提升 33 倍，标准 prompt 的边际能耗约 0.0003 kWh^[raw/articles/mass-intelligence.md:32-32]。这意味着"谁用得起 AI"的问题已被成本曲线关闭，剩余问题全部集中到使用质量与制度适应上——[[concepts/ai-cost-optimization-framework]] 所关注的推理成本工程，正是同一趋势在工程侧的投影。
+
+### 7. 验证成为瓶颈：生产成本趋零后的价值链倒挂
+当生产端成本坍缩，价值链的瓶颈就从"制造"移到"鉴定"。原文的对照数据最能说明问题：GPQA 上非专家加互联网得 34%，领域内 PhD 得 74-81%^[raw/articles/mass-intelligence.md:30-32]——两者之间约 40 个百分点的差距，恰恰是"验证与判断"的价值区间。当所有人都能生成看起来专业的内容——图像模型几秒产出逼真编辑，即便专家之眼仍能挑出瑕疵，普通用户已经无法区分^[raw/articles/mass-intelligence.md:50-52]——稀缺资源就从生产能力转移到识别能力。这与第 5 节的信任问题互为表里：负面外部性是验证瓶颈的社会表现，验证瓶颈是其经济结构。机构层面的应对不是试图恢复稀缺，而是建立分层的验证基础设施——AI 预筛、同行评审、人类抽查的混合机制，其成本结构必须匹配 AI 生产近乎为零的现实，否则验证环节本身会变成新的成本中心^[raw/articles/mass-intelligence.md:66-68]。
+
+### 8. 分发与生产的倒置：路由器成为新的守门人
+原文最容易被忽视的结构性变化是：GPT-5 实际上是一个路由器（router），自动决定问题由较小较快的模型处理，还是交给更强大的 Reasoner^[raw/articles/mass-intelligence.md:22-26]。此前用户需要自己知道从菜单里选 o3 才能得到 Reasoner，结果是付费客户中定期选择 o3 的不足 7%——连 power users 都在错过^[raw/articles/mass-intelligence.md:18-20]。路由器把"选哪个模型"的认知负担从用户转移到系统，几天内付费用户使用 Reasoner 的比例从 7% 升至 24%，免费用户使用最强模型的比例从近零升至 7%^[raw/articles/mass-intelligence.md:26-26]。这在产业组织上含义深远：当分发层（哪个用户、哪个问题、分配多少算力）成为能力抵达用户的必经之路，分发层的设计者就继承了过去模型选择者的守门人角色。路由质量直接决定用户实际获得的能力上限——发布初期路由不稳时，同一个 GPT-5 一人得到聪明答案、另一人得到糟糕答案。评价一个 AI 产品，从此不只是评价其模型，而是评价其分配策略。
+
+### 9. 制度滞后：为稀缺智能设计的机构遭遇已到来的富余
+原文最尖锐的判断是一个时间差：学校、医院、法院、公司、政府——每个机构都是为"智能稀缺且昂贵"的世界而建的，而富余已经到来^[raw/articles/mass-intelligence.md:66-66]。制度适应以年计，成本坍缩以月计，这个速度差本身就是 Mass Intelligence 时代的主要风险源。更值得注意的是，接口的同步简化在放大这一落差：chain-of-thought 等 prompt 技巧经实验证实不再真正有帮助，威胁或讨好模型平均上也无济于事，模型已能自行弄清你想要什么^[raw/articles/mass-intelligence.md:38-38]；图像模型则能可靠遵循 plain language 指令^[raw/articles/mass-intelligence.md:40-40]。使用门槛的消失使冲击同时抵达所有机构——课堂、法庭、董事会里大量机会与问题即将同时出现^[raw/articles/mass-intelligence.md:68-68]，没有任何行业能靠"等待技术成熟"获得缓冲期。这与 [[entities/co-existence-paradigm-shift-agentic-ai-mollick-2026]] 的共存范式一致，也与 [[entities/management-as-ai-superpower-mollick]] 互补：当使用不再需要专业训练，管理 AI 的能力就成为个体与机构共同面对的稀缺能力。
 
 ## 实践启示
 
