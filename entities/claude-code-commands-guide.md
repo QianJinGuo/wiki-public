@@ -2,7 +2,7 @@
 
 title: "Claude Code 命令完全指南"
 created: 2026-04-30
-updated: 2026-09-07
+updated: 2026-11-29
 type: entity
 tags: [claude-code, commands, workflow, productivity]
 review_value: 9
@@ -18,6 +18,8 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+
+# Claude Code 命令完全指南
 
 ## 概述
 Claude Code 命令系统化指南——5 分类（会话/模型/权限/扩展/高阶）+ 分阶段优先级 + 速查表。核心理念：命令不是拿来背的，知道什么时候用、为什么用才关键。 ^[raw/articles/claude-code-commands-usage-guide.md]
@@ -111,11 +113,22 @@ Claude Code 命令系统化指南——5 分类（会话/模型/权限/扩展/�
 不要为了"高级"而高级——先解决真实问题，再选择合适命令。 ^[raw/articles/claude-code-commands-usage-guide.md]
 
 ## 深度分析
-1. **五类命令体系本质是一套决策框架，而非工具清单** — 会话管理回答"在哪"，模型选择回答"派谁"，权限体系回答"能干啥"，扩展能力回答"怎么积累"，高阶命令回答"怎么放大"。这五个维度覆盖了从单次交互到长期工作流建设的完整路径 ^[raw/articles/claude-code-commands-usage-guide.md]
-2. **`compact` 被单独强调为最被低估的命令，揭示了上下文管理是日常高频痛点** — 许多人遇到上下文膨胀第一反应是 `clear` 重开，但作者认为更优策略是先评估任务是否真的需要重开，还是只需要"瘦身"。这个建议直接针对实际工作流中的效率损耗 ^[raw/articles/claude-code-commands-usage-guide.md]
-3. **权限体系的三层设计（permissions/auto mode/sandbox）体现了安全与效率的系统性平衡** — permissions 是静态规则边界，auto mode 是运行时放行策略，sandbox 是执行时的物理限制。三者分工明确而非重叠，反映了 Claude Code 在多用户/多场景环境中的成熟度 ^[raw/articles/claude-code-commands-usage-guide.md]
-4. **第五类高阶命令的存在说明 Claude Code 正从"单次问答工具"向"可持续工作流平台"演进** — `batch`、`schedule`、`autofix-pr`、`team-onboarding` 这些命令的存在，使得 Claude Code 不再只是临时辅助工具，而是可以承担持续性工程角色的平台 ^[raw/articles/claude-code-commands-usage-guide.md]
-5. **速查表设计将认知模式从"记命令"转变为"记场景"** — 传统学习是记命令名称（inductive），速查表是记场景反查命令（deductive），大幅降低了使用时的认知负担，让命令从"需要背"变成"能快速查" ^[raw/articles/claude-code-commands-usage-guide.md]
+
+### 决策树视角：五类体系回答五个不同的问题
+
+五分类表面上是功能归类，实质上是一棵按顺序追问的决策树。会话与上下文管理回答"当前的对话状态还值不值得继续"——速查表把"会话聊乱了"的第一反应设计为先 `context` 查看、再 `compact` 瘦身、最后才 `clear` 重开 ^[raw/articles/claude-code-commands-usage-guide.md:50]，这个排序本身就是一条"先观测、后收缩、最后丢弃"的决策链，而非三个并列选项。模型与成本类回答"派谁、用多大力气" ^[raw/articles/claude-code-commands-usage-guide.md:19-23]，其中 `effort` 的原则被明确写成"不是越高越好"，而是随任务明确度调节 ^[raw/articles/claude-code-commands-usage-guide.md:21]——核心不是"选最强模型"，而是能力与任务难度匹配。权限类回答"边界在哪、问题卡在哪一层" ^[raw/articles/claude-code-commands-usage-guide.md:24-31]；扩展类回答"什么值得沉淀下来" ^[raw/articles/claude-code-commands-usage-guide.md:32-38]；高阶类回答"单点效率如何放大为批量产出" ^[raw/articles/claude-code-commands-usage-guide.md:39-46]。把追问顺序与四阶段优先级对照 ^[raw/articles/claude-code-commands-usage-guide.md:63-67]，可以看到一条清晰的成熟路径：先管住日常体验（`compact`/`permissions`/`model`/`effort` 被列为第一优先级 ^[raw/articles/claude-code-commands-usage-guide.md:64]），再建立反馈回路（`context`/`stats`/`cost`/`doctor`/`debug`），然后进入沉淀（`skills`/`hooks`/`agents`），最后才是场景化自动化（`mcp`/`schedule`/`batch`）。命令学习曲线的合理形状因此是"由内向外"：先管好单次会话的体验与成本，再谈工作流建设。这与 [[entities/claude-code-architecture|Claude Code 架构解析]] 对分层设计的理解互为印证。
+
+### 上下文即资源：从"重开一局"到"经营存量"
+
+会话类命令的细节透露出把上下文当作有成本资源来经营的态度。`clear` 与 `compact` 的区别被概括为"彻底清空重新开始"与"压缩上下文保留主线" ^[raw/articles/claude-code-commands-usage-guide.md:13-14]，且后者"比 clear 更该高频使用"——上下文不是无限缓冲区，而是丢掉就难恢复的存量资产。`rewind` 与 `recap` 补全了这条时间轴：前者提供"精细化回退而非全盘重开"的节点级撤销 ^[raw/articles/claude-code-commands-usage-guide.md:17]，后者用一句话摘要做阶段性收口 ^[raw/articles/claude-code-commands-usage-guide.md:18]。四个命令合起来看，实际提供了三层粒度的上下文操作——查看（`context`）、收缩（`compact`）、回退/归档（`rewind`/`recap`）——只有细粒度手段全部不适用时，`clear` 这种破坏性操作才合理。这种"先诊断再动手"的次序，与 [[entities/claude-code-prompt-context-harness|Claude Code Prompt/Context/Harness]] 讨论的上下文工程问题同源，也与 [[entities/claude-code-subagent-context-hygiene|Claude Code Subagent 上下文卫生]] 的卫生实践互补：上下文管理不是一次性清理动作，而是贯穿任务全程的持续经营。
+
+### 三层权限模型：确定性规则、运行时策略与物理兜底的分工
+
+权限类拆分体现了清晰的正交设计。第一层 `permissions` 管理 allow/ask/deny 三类规则，deny 优先级最高 ^[raw/articles/claude-code-commands-usage-guide.md:25]——把最保守的判断压在规则引擎最底层，保证危险操作永远无法被运行时策略"放行"。第二层 auto mode 被刻意定位为"运行时尽量少打断，不替代 permissions 静态边界" ^[raw/articles/claude-code-commands-usage-guide.md:26]，"不替代"三字是关键：它是打断频率策略，不是边界的来源，二者正交而非替代。第三层 sandbox 是物理兜底——"减少低价值确认，同时保留执行边界" ^[raw/articles/claude-code-commands-usage-guide.md:29]，即使放行，执行也被限制在项目目录与有限网络内。更值得注意的是 `fewer-permission-prompts` ^[raw/articles/claude-code-commands-usage-guide.md:31]：它基于历史使用记录把低风险高频确认沉淀成 allowlist，说明这套权限体系被设计成可从使用数据中自适应收敛，而非一次配置后永远静态。横向的 `security-review` 在涉及权限、数据、文件、外部输入时补一轮检查 ^[raw/articles/claude-code-commands-usage-guide.md:30]；纵向排障按"先体检再排障"用 `doctor` 诊断配置、用 `debug` 定位问题卡在哪一层 ^[raw/articles/claude-code-commands-usage-guide.md:27-28]。这套"三层加一横一纵"的结构，与 [[concepts/agent-sandbox|Agent 沙箱]] 和 [[concepts/agent-security-architecture|Agent 安全架构]] 中的分层安全模型属于同一设计范式。
+
+### 沉淀逻辑：从个人工具到可演进的工作流平台
+
+扩展类与高阶类的分界，本质是"是否产生持久资产"。扩展类按沉淀对象给出互斥的判断标准：长期事实归 `memory`（且强调"只放长期稳定信息，不要当会话垃圾桶" ^[raw/articles/claude-code-commands-usage-guide.md:33]）、操作流程归 `skills`、专门角色归 `agents`、固定时机归 `hooks`、外部连接在优先 CLI 的前提下才考虑 `mcp`、周期任务归 `schedule` ^[raw/articles/claude-code-commands-usage-guide.md:34-38]。其中 `agents` 的描述"主会话变协调者" ^[raw/articles/claude-code-commands-usage-guide.md:35] 标志着使用形态的转变：人从操作者退到调度位。高阶命令把这种资产化推向团队与批量维度——`batch` 用并行后台 agent 配合独立 git worktree 处理大规模改造 ^[raw/articles/claude-code-commands-usage-guide.md:40]，`autofix-pr` 把 CI 失败与 reviewer 评论变成自动修复的触发器 ^[raw/articles/claude-code-commands-usage-guide.md:43]，`team-onboarding` 甚至从使用历史反推出团队上手指南 ^[raw/articles/claude-code-commands-usage-guide.md:44]。但原文同样给自动化划定了保守起点：`schedule` 要"先从读/查/汇总开始" ^[raw/articles/claude-code-commands-usage-guide.md:38]，`loop` 优先用于"看"和"查" ^[raw/articles/claude-code-commands-usage-guide.md:42]——自动化的第一步永远是低风险只读动作，写操作等信任建立后再上。这条"只读先行"原则是全文最可迁移的工程判断之一，与 [[concepts/agent-role-specialization|Agent 角色专业化]] 的角色拆分思路以及 [[entities/cat-wu-claude-code-pm|Cat Wu: Claude Code PM 工作流]] 的真实工作流实践相互印证。
 
 ## 实践启示
 1. **建立成本意识：用 `cost` 和 `stats` 定期审视 Token 消耗** — 很多用户只关注功能是否达成，从不关注成本。建议每周或每项目用 `stats` 看一次 Token 结构，识别异常消耗模式，调整 `model` 和 `effort` 使用策略 ^[raw/articles/claude-code-commands-usage-guide.md]
@@ -137,3 +150,5 @@ Claude Code 命令系统化指南——5 分类（会话/模型/权限/扩展/�
 - [[entities/claude-code-20000-char-source-analysis|两万字详解Claude Code源码核心机制]]
 - [[entities/claude-code-subagent-context-hygiene|Claude Code Subagent 上下文卫生]]
 - [[moc/workflow-orchestration|MOC]]
+
+→ [[raw/articles/claude-code-commands-usage-guide.md|原文存档]]

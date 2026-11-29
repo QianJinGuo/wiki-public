@@ -1,7 +1,7 @@
 ---
 title: "LLM Post-Training全景指南：从RLHF到GRPO再到AgenticRL"
 created: 2026-04-25
-updated: 2026-09-07
+updated: 2026-11-29
 type: entity
 tags: [llm, post-training, rlhf, dpo, grpo, rlvr, sft, agentic-rl, deepseek-r1, dapo, reward-model]
 sources: [raw/articles/llm-post-training-full-guide]
@@ -11,8 +11,9 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+# LLM Post-Training全景指南：从RLHF到GRPO再到AgenticRL
 ## 核心框架
-**SFT教模型"说什么"**，偏好优化教模型"怎么选"，**RL教模型"怎么想"**——三者层层递进，构成完整Post-training体系。 ^[raw/articles/llm-post-training-full-guide.md]^[raw/articles/llm-post-training-full-guide.md]
+**SFT教模型"说什么"**，偏好优化教模型"怎么选"，**RL教模型"怎么想"**——三者层层递进，构成完整Post-training体系。 ^[raw/articles/llm-post-training-full-guide.md]
 
 ## 训练方法演进
 ### SFT（监督微调）
@@ -43,17 +44,17 @@ SFT冷启动 → RL推理训练(GRPO/DAPO+RLVR) → 偏好对齐(DPO/RLHF) → �
 - **Synthetic Data**："生成-验证-训练"循环成为标准范式
 
 ## 深度分析
-### 从SFT到RL的范式跃迁
-SFT本质是模仿学习，模型只能学会训练数据中已经存在的知识和能力，无法涌现新能力。RL则是真正让模型学习"决策"——在给定状态下探索不同动作，根据奖励信号调整策略。这解释了为什么DeepSeek-R1-Zero能通过纯RL涌现出训练数据中并不存在的"Aha moment"自我反思能力。 ^[raw/articles/llm-post-training-full-guide.md]^[raw/articles/llm-post-training-full-guide.md]
+### SFT的能力天花板与RL的探索机制
+SFT用交叉熵损失拟合高质量(prompt, response)数据对，本质是最大似然式的模仿学习：概率质量被推向训练分布里已有的写法，所以原文直接判定它"无法让模型学会超越训练数据的能力"，只能负责注入指令跟随、领域专业与多轮对话这类"数据里已有"的东西。推理能力必须交给RL——在动作空间里探索、按奖励信号调整策略。DeepSeek-R1的两条路线把这个分界演示得很干净：R1-Zero完全跳过SFT做纯RL，自发涌现自我反思、问题分解、多路径探索（"Aha moment"），回答长度随训练自然增长；正式版R1在纯RL之上补回SFT冷启动，换来的是格式规范性与可读性更优。换言之，SFT不产生新能力但决定能力的表达质量，与RL是互补而非替代关系。 ^[raw/articles/llm-post-training-full-guide.md:29-33]^[raw/articles/llm-post-training-full-guide.md:51-53]
 
-### GRPO vs PPO：计算效率的实质
-GRPO用相对排序替代PPO的Critic模型，节省30%~50%计算开销，但核心价值不在节省资源，而在于打破了PPO的四模型架构对探索空间的限制。当Critic模型拟合价值函数时，它天然会抑制那些Reward Model评分接近的回答，压缩策略熵。GRPO直接用G个样本的相对排序计算Advantage，绕过了价值函数的中间层，允许策略更自由地探索。 ^[raw/articles/llm-post-training-full-guide.md]^[raw/articles/llm-post-training-full-guide.md]
+### PPO四模型架构与GRPO的减法
+PPO的结构性成本在于四模型架构：Policy（被训练、参与更新）、Reference（冻结，用KL散度约束策略偏移）、Reward（冻结，输出标量分）、Critic（参与更新，估算预期回报算Advantage）——两个更新、两个只推理，显存与算力都翻倍。GRPO（DeepSeek，2025）的改动只有一处：每个prompt采G个回答，用Reward Model打分后按组内相对排序计算Advantage，整个Critic被移除，节省30%~50%计算开销与显存。这条减法还牵出一条隐含主线：Reference Model的KL正则并未随架构简化而消失——DPO同样靠reference model做正则化，SimPO则干脆移除reference log-ratio换取更稳的梯度。奖励来源也同步演化：人类标注（RLHF）→AI反馈（RLAIF，Constitutional AI为代表）→可验证奖励（RLVR），DeepSeek-R1正是GRPO+RLVR的组合在数学/代码这类有标准答案域上的落地。 ^[raw/articles/llm-post-training-full-guide.md:39-49]^[raw/articles/llm-post-training-full-guide.md:54-62]^[raw/articles/llm-post-training-full-guide.md:36-38]
 
-### DAPO对Entropy Collapse的针对性修复
-熵坍塌是RL训练中策略快速收敛到确定性策略的现象。传统PPO/GRPO的clipping机制只限制负advantage的采样，对正advantage样本的过度利用没有约束。DAPO的Clip-Higher策略专门放宽正样本上界，本质上是鼓励策略在已被证明有效的动作附近保持一定的随机性，而不是迅速收敛到单一最优动作。这是一种有节制的" exploitation with controlled exploration"平衡。 ^[raw/articles/llm-post-training-full-guide.md]^[raw/articles/llm-post-training-full-guide.md]
+### 熵坍塌的连锁反应与DAPO四项修复的分工
+原文把熵坍塌列为最严重的问题：随训练推进策略熵快速下降，G个回答变得几乎完全相同——这对GRPO是釜底抽薪，因为组内相对排序失去区分度，Advantage的计算基础被抽空。DAPO四项改进各对付一环：Clip-Higher对正advantage回答放宽clipping上界，保住"已被验证有效的动作附近继续尝试"的余地；Dynamic Sampling过滤全对或全错的prompt，这类prompt组内无区分度、产生不了有效梯度；Overlong Filtering把超长回答的reward设为0而非负奖励，防止策略学成"回避长回答"的奖励黑客；Token-level Loss按token而非sequence计算损失，避免长序列被过度加权。平行还有一条修复线：Dr.GRPO处理length normalization引入的length bias。两项工作共同指向同一诊断——默认的长度归一与序列级损失会系统性惩罚长回答，放大length bias。 ^[raw/articles/llm-post-training-full-guide.md:63-70]
 
-### Agentic RL的核心挑战
-从单轮问答到多轮工具调用，Agentic RL面临三个根本性挑战：多轮交互的credit assignment（如何将最终奖励归因到中间每一步动作）、稀疏奖励（不像数学/代码有明确验证器，多数场景缺乏可计算的奖励信号）、推理与工具使用的资源竞争（CoT消耗token预算，影响实际任务完成效率）。这些挑战决定了Agentic RL短期内难以成为主流训练范式，更多是特定垂直场景的定制化方案。 ^[raw/articles/llm-post-training-full-guide.md]^[raw/articles/llm-post-training-full-guide.md]
+### Offline偏好优化的设计谱系与边界
+DPO绕开RL循环，直接最大化preferred相对rejected的对数概率优势，靠reference model正则化防漂移；但它是offline方法，无法从自身探索中学习，提升推理能力不如online RL——这划定了它的边界：负责对齐与风格，不负责推理上限。四个变体则构成一张"数据条件→损失设计"的映射：SimPO移除reference log-ratio、梯度更稳，面向噪声数据与众包标注；ORPO在odds-space优化、处理类别不平衡，适合多语言与长尾数据；KTO按前景理论设计不对称损失，只需Pointwise好/坏标签（免去成对标注），面向法律、医疗等高风险领域。选型逻辑与RLHF→RLAIF的降本思路一致：数据质量与标注形式决定用哪把钥匙。原文的关键认知也给出折中——Online RL与Offline偏好优化各有所长，实践中通常两者结合。 ^[raw/articles/llm-post-training-full-guide.md:54-62]^[raw/articles/llm-post-training-full-guide.md:97]
 
 ## 实践启示
 1. **训练路线选择**：若目标是在数学/代码等可验证领域提升推理能力，优先考虑GRPO+RLVR组合，跳过SFT冷启动；若需要对齐通用对话风格，则保留SFT作为冷启动。 ^[raw/articles/llm-post-training-full-guide.md]^[raw/articles/llm-post-training-full-guide.md]

@@ -3,7 +3,7 @@ title: "Notes on pretraining parallelisms and failed training runs."
 type: entity
 tags: [dwarkesh]
 created: 2026-05-19
-updated: 2026-09-10
+updated: 2026-11-30
 review_value: 7
 review_confidence: 9
 review_recommendation: worth-reading
@@ -23,28 +23,29 @@ review_category: tech
 → [[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs|原文存档]]^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
 
 ## 深度分析
-### 因果性破坏（Causality Breaking）
-**专家路由中的因果破坏**是当前 MoE 训练失败的核心原因之一。在专家路由中，Token 分配本应在严格因果顺序下进行，但 Expert Choice 机制允许后续 Token 的路由决策反向影响先到 Token 的分配结果。这导致训练阶段看到的梯度分布与推理阶段实际运行时不一致。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
-**Token Dropping 的危害**：某些专家在处理批次时忽略排名不强的 Token以节省计算资源，但这同样打破了因果性——后续更匹配的 Token 可能导致早期 Token 被忽略。这种偏差在大规模训练中会系统性累积。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+### 因果性破坏：MoE 路由的系统性风险
+Token Routing 为每个 token 分配 top-k 专家，问题可能是专家间负载严重失衡；Expert Choice 只在训练阶段可用，从专家视角划分 token、保证负载均衡，但代价是破坏因果性——token n 分到哪个专家，取决于 token n+k 会被路由到哪里。训练时据此更新的信息在部署推理时根本看不到，训练与推理的数据分布系统性错位。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+有传言称这正是 Llama 4 表现不及预期的原因。Token Dropping 是另一条破坏因果性的路径：专家为不超出 padding 预算而忽略排名不强的 token，后续更匹配的 token 可能反过来挤掉更早的 token，Gemini 2 Pro 据称踩过这个坑。
 
-### 数值精度问题：比方差更危险的偏差
-FP16 在集合运算（All-Reduce）中的精度问题揭示了一个反直觉的事实：**偏差（Bias）比方差（Variance）危害更大**。方差不论正负，最终可以通过均值化消除；但偏差会系统性叠加，最终导致模型参数严重偏离真实值。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
-GPT-4 训练初期的一个致命 Bug 正是源于此：FP16 的尾数位在数值较大时精度骤降，当多个小梯度累加到 1024 及以上时，相邻可表示间隔扩大到多个整数值，导致累加结果被截断回原值。这个 Bug 极难发现，因为梯度值在 1024 以下时表现完全正常。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+### FP16 累加器 Bug：偏差如何伪装成正常
+FP16 的精度按对数密度分布：1024 以上时相邻可表示数的间隔扩大到多个整数值。把 1 累加 10000 次的集合通信会因此出错——过 1024 后每次加 1 都被舍回 1024，最终计算值与真实值可差 10 倍。GPT-4 训练初期正因在 all-reduce 上用 FP16 而受此拖累；bug 极难定位，因为累加值在 1024 以下时一切表现完全正常。偏差比方差更危险：方差会均值化消除，偏差单向叠加，对累加大量小梯度的场景是致命的。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
 
-### 并行策略的权衡框架
- Horace He 的讲座提供了一个清晰的决策链条： ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+### 通信量算术：FSDP 为什么是默认首选
+起点是 pretraining flops = 6ND（backward 是 forward 的 2 倍）。单卡放不下后最直接的方案是数据并行——每卡复制权重、各处理一部分 batch；但 HBM 容量（B300 也只有 288GB）撑不住越来越大的权重和激活。
+FSDP 让每卡只存每层 1/N 参数，处理前 all-gather、用完即弃。它是默认首选：通信的只有权重、不依赖上一层结果，下一层的 all-gather 可与当前层计算完全 overlap；tensor/expert parallelism 则必须先共享激活。
+FSDP 的通信量并不像表面昂贵：vanilla DP 本就要在 backward 每层后 all-reduce 梯度（params × 2）；FSDP 增加 forward/backward 各一次 all-gather，而 all-gather 只有 all-reduce 一半的通信量，naive FSDP 总量 params × 4；换成 reduce-scatter 可降到 params × 3——只比 vanilla DP 多 50%。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
 
-- **FSDP 是默认首选**：因为 weight all-gather 与计算可完全 overlap，通信与计算可以隐藏
-- **FSDP 的通信开销**：看似昂贵的 all-gather（每层 forward + backward 各一次）实际只相当于 vanilla DP 50% 的额外开销，因为 all-gather 成本是 all-reduce 的一半
-- **FSDP 的失效场景**：
-  - 当 GPU 数量增加导致 compute time 下降速度快于 comms time 时，MFU 崩塌
-  - 当 batch size 过小（单序列 token 数 × 序列数低于临界值）时，无法充分利用数据并行 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+### 交叉点方程与层级化集合通信
+compute time = (6 × token 数 × active params) / (单卡算力 × GPU 数)，随 GPU 数增加而下降；comms time = (总参数量 × 3) / (NVLink domain 规模 × InfiniBand 带宽)，不随域数增加而下降。GPU 数持续增加时 compute time 跌得更快，MFU 崩塌，须引入流水线并行。
+增加 NVLink domain 数不会让跨域 all-reduce 变慢：ring 算法把消息按参与者切片，域越多每跳的块越小；块小到 per-hop 延迟占主导时才退化、需切 tree 算法。跨域的正解是层级化集合通信：域内 reduce-scatter、跨域 all-reduce、最后域内 all-gather——每张 GPU 都有独享的 InfiniBand 带宽，尽量在 scale-up 域内消化通信，把 comms time 线下移、crossover 右移。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
 
-### 流水线并行的新问题
-流水线并行在解决 FSDP 局限的同时引入了**气泡（Bubbles）**问题：由于梯度聚合与权重更新必须在下一批次开始前完成，前序层和后序层 GPU 在批次交接处必然存在空闲时间。此外，流水线打破了跨层的残差连接设计（如 Kimi 的 attention-to-residuals），限制了对模型架构的探索。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+### Batch Size 下限与流水线气泡
+FSDP 是数据并行，每卡至少处理一条完整序列，attention 在序列内部计算、难以跨卡切分：若关键 batch size 是 10M token、序列长度 10K，整个 batch 只有 1K 条序列——即使通信带宽富余，纯 FSDP 也无法扩展到 1K 卡以上。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+流水线的气泡是：批次开始时后段层的 GPU 空闲、结束前前段层的 GPU 空闲；不能靠批次间 overlap 消除，因为必须先聚合梯度、更新权重才能处理下一批。Kimi 的 attention-to-residuals 在 residual 分布于不同流水线阶段时很难实现，交错 sliding-window 与 global attention 也可能负载不均——这些约束拖慢研究迭代，这是最大的代价。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
 
-### RL 推理与用户推理的本质差异
-在 RL 生成推理中，训练引擎与推理引擎之间的数值漂移会引入微妙的 Off-Policy 偏差，这对高质量训练影响巨大，但在纯用户推理场景中不成问题。这提示基础设施团队不能简单复用同一套推理优化。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+### 失败模式的开放集合与自动化边界
+训练失败是像"人类死于衰老的 5 种方式"一样的有限集合——搞定 numerics 后一帆风顺，还是每个规模层级都会涌现新的定制化问题？对方认为是后者：仅 numerics 内出错方式就已足够多，新的还会随规模持续出现——过程纪律必须长期化。
+对 AI 自动化写内核持看空态度："哪个 kernel 让 attention/MLP 跑得最快"是超可验证域、看似适合 RL 训到超人类水平，但拥有最好内核工程师的 Nvidia 也花了很久才为 Blackwell 优化完毕，说明该问题接近 AGI-complete。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
 
 ## 实践启示
 1. **建立严格的数值精度审计流程**：在所有 All-Reduce 和 All-Gather 关键路径上增加精度校验节点，特别是当梯度累加值跨越 1024 等 2 的幂次边界时。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
@@ -53,3 +54,5 @@ GPT-4 训练初期的一个致命 Bug 正是源于此：FP16 的尾数位在数�
 4. **内核工程不可完全依赖自动化**：即使是最好的 AI 辅助工具，在新硬件架构（如 Blackwell）上的内核优化仍需要顶级工程师的领域知识积累。RL 自动化方法可能在已有成熟架构上有效，但无法完全替代硬件特定优化。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
 5. **多计算因子叠加时必须逐项校验**：累积多个 compute multiplier 时，每一步都需要独立验证偏差引入风险。系统性的 Process Discipline 是防止 subtle bias 累积的唯一防线。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
 6. **RL 推理系统需独立于用户推理系统构建**：两者对数值漂移的敏感度完全不同，不应共用基础设施。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+7. **扩展纯 FSDP 前先算清序列数预算**：关键 batch size（token 数）除以序列长度即序列数，也就是纯 FSDP 的 GPU 数上限——attention 难以跨卡切分，超过该上限就必须提前引入流水线并行，而不是等 MFU 崩塌后再被动补救。规划集群规模时应把这个下限当作硬约束核算，并随 batch size 与稀疏度的调整重新核算 crossover 位置。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]
+8. **集合通信按"先域内、后跨域"分层调度**：每张 GPU 都有自己独享的 InfiniBand 带宽，应先用 reduce-scatter 在 scale-up 域内归约、再跨域 all-reduce 对应分片、最后域内 all-gather，把 comms time 线整体下移以右移 crossover；同时监控 ring 算法的分块退化——当块小到 per-hop 延迟占主导时应切换 tree 算法，避免跨域 all-reduce 反而变慢。 ^[raw/articles/notes-on-pretraining-parallelisms-and-failed-training-runs.md]

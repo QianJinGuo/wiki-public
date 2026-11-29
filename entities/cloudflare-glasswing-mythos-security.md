@@ -4,7 +4,7 @@ title: "Project Glasswing: what Mythos showed us"
 type: entity
 tags: [robotics, ai, security, llm, vulnerability-research, cloudflare, anthropic]
 created: 2026-05-19
-updated: 2026-09-07
+updated: 2026-11-29
 confidence: 0.8
 provenance_state: extracted
 sources: [raw/articles/cloudflare-glasswing-mythos-security]
@@ -92,11 +92,22 @@ Cloudflare 总结出四方面经验，最终形成八阶段管道 ： ^[raw/arti
 - 能够同时将修复部署到代码运行的每一个位置，而非等待各团队独立部署 
 
 ## 深度分析
-1. **安全 LLM 的能力跃升不是增量而是质变** — Mythos Preview 的 Exploit Chain Construction 将传统安全扫描的"报告孤立漏洞"升级为"构造完整利用链"，这意味着同样一批低危漏洞，Mythos 可以将其链式组合为可远程利用的高危漏洞，使原本被忽略的 backlog 变成真实攻击面 ^[raw/articles/cloudflare-glasswing-mythos-security.md]
-2. **有机拒止是真实但不可靠的安全边界** — 模型涌现的拒止行为确实存在，但因上下文敏感性、表述方式和概率特性而不一致。这意味着部署安全 LLM 时必须叠加额外的规则层和人工审核，而非假设模型自身能正确拒止所有恶意请求 ^[raw/articles/cloudflare-glasswing-mythos-security.md]
-3. **Agent 形态决定漏洞挖掘质量上限** — 通用编码 Agent 的单流、长程、穷举式交互范式与漏洞研究的窄作用域、多假设、并行验证需求存在根本性错配；瓶颈不在模型能力而在交互架构本身 ^[raw/articles/cloudflare-glasswing-mythos-security.md]
-4. **Reachability（可达性）是漏洞发现的核心分水岭** — Cloudflare 八阶段管道中最关键的是 Trace 阶段——将"代码存在缺陷"转化为"缺陷从系统外部可达"。无法 reach 的漏洞实际攻击价值极低，这一筛选步骤直接决定安全团队资源的分配效率 ^[raw/articles/cloudflare-glasswing-mythos-security.md]
-5. **速度型响应 SLA 是危险的误导** — 两小时 CVE 到生产修补的 SLA 隐含假设是漏洞披露与修补之间的窗口是主要风险来源；但如果为此跳过回归测试或放弃架构防御，实际上是在加速引入更严重的 bug ^[raw/articles/cloudflare-glasswing-mythos-security.md]
+
+### 能力跃升的本质：从「发现缺陷」到「闭环证明」
+Mythos Preview 的跃升不是扫描器灵敏度的提升，而是工具形态的切换：把攻击原语链式组装为可工作的 Proof（如 use-after-free → 任意读写 → 劫持控制流 → ROP 接管），关键在其 Proof Generation 闭环——写触发代码、沙盒编译运行、按失败修正假设重试——在模型内部闭合了「可疑缺陷」与「可行动漏洞」的鸿沟。用同一 Harness 测试其他前沿模型时，它们能找到大量相同的底层漏洞，但都止步于拼装环节：写出影响描述后即停止。安全含义：backlog 中沉淀的低危漏洞从「已知但可容忍」变成现成的攻击原料。^[raw/articles/cloudflare-glasswing-mythos-security.md:26-28]
+
+### 有机拒止是真实现象，却不能充当安全边界
+Glasswing 版本不含 Opus 4.7、GPT-5.5 等通用版本的额外护栏，但模型仍涌现出对合法研究请求的主动推回。问题在于不一致：代码未变，仅因无关的环境改动，模型从拒绝转为同意；确认多个严重内存漏洞后拒绝写演示 Exploit，换一种措辞即放行；同一请求跨运行因概率特性产生相反结果。语义等价任务因表述与时机不同而输出相反——模型自身行为不能充当完整安全边界。工程结论：未来公开发布的 cyber frontier model 必须在此基线上叠加确定性护栏才适用于受控研究之外的场景；内部部署同样需要规则引擎加人工审核的双重关卡——有机拒止的触发条件不可枚举。^[raw/articles/cloudflare-glasswing-mythos-security.md:30-35]
+
+### 信噪比是分流队列的经济学问题
+噪声率由两个因素主导。语言因素：C/C++ 的直接内存控制引入缓冲区溢出、越界读写等漏洞类，Rust 在编译期消除它们，内存不安全语言项目误报率持续偏高。模型偏见因素：人类研究员会报告发现与置信度，模型不会——无论代码有无问题都回答「有」，输出被 "possibly"、"could in theory" 等修饰词淹没。对分流队列是灾难：每条试探性发现都消耗人工注意力与 Token，成本随发现数量复利累积。Mythos Preview 的改善：修饰性发现更少、复现步骤更清晰、到达「修复或否决」决策的代价更低；自带 PoC 的发现可直接行动，压缩「这到底是不是真的」的验证开销。Cloudflare 的 Harness 刻意调向 over-report 以求不漏报——噪声是主动换覆盖率的代价，由独立 Validate 阶段消化。^[raw/articles/cloudflare-glasswing-mythos-security.md:38-42]
+
+### Agent 形态错配：瓶颈在交互架构而非模型能力
+把通用编码 Agent 指向仓库的本能做法能产出发现，却无法产生有意义的覆盖率。Context 错配：编码 Agent 为单一聚焦工作流调优，一次持有一个假设；漏洞研究天然窄而并行——研究员每次深挖一个问题，再重复数千次。单会话对十万行仓库的有效覆盖率约千分之一，且上下文填满触发 compaction 后可能丢弃本已重要的发现。Throughput 错配：单流 Agent 一次做一件事，真实代码库需要多假设多组件并行并随时扇出；驱动到极限后，限制从模型转移到交互形态本身。Cloudflare 的转折点是「停止让模型做错误的工作」，转向构建 Harness。四条经验——窄作用域优于自由漫游、两个 Agent 的刻意分歧比让一个 Agent 小心更有效、把「有缺陷吗」与「外部能否 reach」拆开问各自表现更优、多窄任务并行加事后去重优于单一穷举——共同描述了一个不再是聊天界面的东西。^[raw/articles/cloudflare-glasswing-mythos-security.md:44-53]
+
+### Trace 可达性与「速度不够」的架构结论
+八阶段管道中 Cloudflare 明言最重要的是 Trace：对共享库中每个确认发现，Tracer Agent 按消费仓库扇出，借跨库符号索引判定攻击者控制的输入是否真正从系统外部到达缺陷——把「存在缺陷」转化为「存在可达漏洞」。无法 reach 的漏洞实际攻击价值极低，这一步直接决定修复资源的分配。业界反应集中于速度——已有团队实施 CVE 发布到生产修补的两小时 SLA——但 Cloudflare 认为许多团队将付出昂贵代价才学到「更快并不够」：加快修补不改变产生补丁的管道形态——回归测试需一天时，两小时 SLA 必然以跳过回归为代价，而这样发布的 bug 往往比被修补的更糟；让模型自写补丁的实验中，原 bug 修好却悄悄破坏了代码其他依赖。真正的命题是漏洞周边的架构：让漏洞即使存在也更难被利用——应用前方防御阻断 reach、局部缺陷不波及其他部分的隔离设计、同一时刻把修复推向所有运行位置的统一部署。^[raw/articles/cloudflare-glasswing-mythos-security.md:69-78]
+
 
 ## 实践启示
 1. **为安全 LLM 构建专用 Harness 而非直接对话** — 采用 Cloudflare 的八阶段管道思路：Recon（建立共享上下文）→ Hunt（多窄任务并行找漏洞）→ Validate（对抗性审查过滤噪声）→ Trace（可达性验证）→ Feedback（闭环迭代），而非让单一 Agent 自由探索代码库 ^[raw/articles/cloudflare-glasswing-mythos-security.md]

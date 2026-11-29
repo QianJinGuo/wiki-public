@@ -1,7 +1,7 @@
 ---
 title: "Graphsignal: LLM Inference Profiler"
 created: 2026-06-25
-updated: 2026-09-07
+updated: 2026-11-29
 type: entity
 tags: ["mlops", "profiling", "llm", "observability", "inference"]
 provenance_state: inferred
@@ -47,45 +47,41 @@ Graphsignal 支持两种安装模式：^[raw/articles/graphsignal-inference-prof
 
 ## 深度分析
 
-### 推理可观测性 vs 传统 APM
+### Token 级延迟为何不同于经典 APM 模型
 
-传统 APM 工具（Datadog APM、New Relic）的 tracing 粒度停留在 HTTP 请求/RPC 调用层面。LLM 推理的独特挑战在于：^[raw/articles/graphsignal-inference-profiler.md]
+经典 APM 把一个请求的延迟当作单个分布来度量：wall time + 状态码 + 采样 trace。LLM 流式推理打破了这个模型——用户体验被拆成两个正交指标：
 
+- **TTFT（time to first token）**：由 prefill 主导，compute-bound，延迟取决于输入长度与 batch 排队情况，决定"响应是否跟手"的体感。
+- **Inter-token latency（ITL/TPOT）**：decode 阶段逐 token 产生，memory-bound，瓶颈在权重与 KV cache 带宽，决定"打字机流畅度"的体感。
 
-- **异构延迟结构**：prefill 阶段（compute-bound）与 decode 阶段（memory-bound）有完全不同的性能特征
-- **token 级粒度**：一个请求可能生成数百个 token，每个 token 的生成时间都不同
-- **batch 调度影响**：continuous batching 下，单个请求的延迟受其他请求影响
-- **硬件异构性**：同一模型在 A100 vs H100 vs L40S 上表现差异巨大
+两者的百分位数必须分开统计：P99 TTFT 与 P99 ITL 退化原因完全不同（前者多为调度/排队，后者多为显存压力或 batch 过大），合并成一个"平均延迟"指标会同时掩盖两类回归；而流式请求的总延迟还乘上输出长度，按请求聚合的数字不可比，按 token 计的吞吐与分位数才是可比口径。^[raw/articles/graphsignal-inference-profiler.md]
 
-Graphsignal 的价值在于将这些 LLM 特有的性能维度纳入可观测性框架，而非简单套用传统 APM 的 request-response 模型。^[raw/articles/graphsignal-inference-profiler.md]
+### Profiling 在 serving 栈中暴露什么
 
+从上到下，推理性能问题分布在四个层面，profiling 的价值在于把四者放进同一条时间线：
 
-### 在 MLOps 工具链中的定位
+- **Batching 调度**：continuous batching 下，单个请求的 ITL 尖刺往往不是自身问题，而是新请求合入 batch、或长请求被抢占/换出的瞬间。只有 per-step 时间线能区分"我的 token 变慢"与"整个 batch 这一步都变慢"。
+- **KV cache 行为**：显存水位、prefix cache 命中率、cache 不足导致的 retraction 事件直接决定高并发下的 P99——在 metric 曲线上只是脉冲，在时间线上能定位到具体请求。
+- **GPU kernel 执行**：attention/GEMM/反量化 kernel 的耗时占比判断瓶颈在算子还是调度；换 kernel 或量化方案的效果只有在此粒度下才可量化。
+- **框架开销**：tokenizer/detokenizer、Python 调度循环、CPU-GPU 同步间隙。"GPU 利用率不高但吞吐也上不去"的典型症状，就是步进时间里 kernel 之间的空隙，只有 profiling 时间线能直接看到。
 
-```
-┌─────────────────────────────────────────────┐
-│              应用层 (Agent/App)               │
-├─────────────────────────────────────────────┤
-│  Graphsignal ← 推理 profiling + 可观测性    │
-├─────────────────────────────────────────────┤
-│  推理引擎 (vLLM / TGI / TensorRT-LLM)       │
-├─────────────────────────────────────────────┤
-│  基础设施 (GPU / Kubernetes / 云)            │
-└─────────────────────────────────────────────┘
-```
+### 可观测性、Profiling 与 Tracing 的三层分工
 
-Graphsignal 填补了推理引擎与基础设施监控之间的空白。与 MLOps 生态中的其他工具互补：^[raw/articles/graphsignal-inference-profiler.md]
+LLM 应用的诊断工具链实际分为三层，各有不可替代的问题域：
 
-- **Weights & Biases**：训练侧实验追踪
-- **LangSmith / LangFuse**：应用侧 LLM tracing（prompt/completion 级别）
-- **Graphsignal**：推理引擎侧性能 profiling（GPU/kernel 级别）
+- **应用层 tracing**（LangSmith/LangFuse）：回答"哪个 prompt、哪次调用、花了多少钱"，能看到 agent 每步的工具调用与模型往返。
+- **推理引擎 profiling**（Graphsignal 的定位）：回答"这一次生成在引擎内部慢在哪"，粒度是 step/kernel，把 token 吞吐与 GPU 操作直接关联，并覆盖引擎异常与设备级错误。^[raw/articles/graphsignal-inference-profiler.md]
+- **系统级 metrics**（DCGM/云监控）：回答"硬件是否健康"，无法归因到具体请求或算子。
 
-### 关键差异化
+三层不可互相替代：应用层 trace 看不到 batch 内邻居的影响，系统 metrics 看不到 per-step 退化，profiling 看不到业务语义。生产栈的正确做法是三者以 request id 贯通——Graphsignal 的 agent 遥测扩展，本质上就是把一次 agent run 与其触发的多次引擎 profile 关联起来。
 
-1. **连续 profiling**：非采样，全量捕获推理操作的时序数据
-2. **硬件关联**：将推理延迟与 GPU kernel 执行直接关联
-3. **LLM 特有指标**：token/s、TTFT、inter-token latency 等原生支持
-4. **Agent 场景扩展**：支持多轮 agent 对话的端到端延迟分析
+### 落地建议
+
+- **先建基线再动引擎**：升级 vLLM/切换量化方案/调整 `max-num-seqs` 前，用灰度流量捕获 P50/P95/P99 TTFT 与 ITL 双分布基线，升级后按同口径对比。调度层面权衡另见 [[entities/state-of-routing-in-model-serving|Model Serving Routing]]。
+- **盯两类高频退化**：并发爬升时 ITL 尾部拉长（通常是 KV cache 压力或 batch 过大）；部署变更后 TTFT 整体抬升（通常是 prefill 优先级或 prefix cache 失效）。
+- **低侵入集成**：`graphsignal.watch()` 一行接入即可获得连续 profiling；自建引擎先确认生成 tracing 适配是否存在，避免只有系统指标没有 token 级分解。
+- **agent 工作流单独评估**：多轮 agent 延迟由"模型往返 × 轮数 + 工具执行"构成，应按轮次拆分 profiling 数据定位慢调用。可结合 [[concepts/harness-engineering-framework|Harness Engineering]] 把 profiling 发现转化为回归门禁。
+
 
 ## 实践启示
 

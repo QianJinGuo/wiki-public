@@ -3,7 +3,7 @@
 title: "Memory Prices - Stanford DAM Interactive Dataset"
 type: entity
 created: 2026-06-30
-updated: 2026-09-10
+updated: 2026-11-29
 source: "[[raw/articles/memory-prices-stanford]]"
 tags: [hardware, memory, data-visualization, economics, DRAM, supply-chain, HBM]
 confidence: 0.85
@@ -46,31 +46,33 @@ Stanford Digital Art Museum (DAM) 维护的交互式数据集，追踪 1957 年�
 
 ## 深度分析
 
-### 方法论与数据可靠性
+### 数据层级与可靠性边界
 
-数据来源分为四个层级，可靠性递减：
+数据由四层来源拼合，可靠性从"参考级"到"稀疏估计"递减，这决定了每条曲线能支撑什么样的结论：
 
-| 类别 | 追踪内容 | 来源与方法 | 可靠性 |
-|------|----------|------------|--------|
-| DRAM $/GB | 最便宜零售 $/GB，按代际分类 | 深度历史（1957–2024）：McCallum 数据集（经 Internet Archive）；2024 年中起：Keepa 月度最便宜新消费 DIMM | 参考级 + 实时 |
-| NAND $/GB | 最便宜零售 SSD $/GB | 2016 起：Keepa 消费级 NVMe SSD 月度最低价；2010–2016：四个近似锚点 | 实时 + 近似 |
-| HBM 支出与成本分解 | 季度 HBM 支出（$B）及组件份额 | Epoch AI（CC-BY）：建模估计，跨四大加速器设计商的产量加权平均 | 外部估计 |
-| HBM $/GB 按代际 | 每 GB 和每 TB/s 带宽价格 | TrendForce / SemiAnalysis 行业分析师估计（HBM 无公开现货市场） | 稀疏估计 |
+- **DRAM $/GB**：1957–2024 主干来自 McCallum 数据集（经 Internet Archive，参考级）；2024 年中起为 Keepa 月度最便宜新消费 DIMM（实时）。整条曲线是**零售最低价**——非合同价、均价或通胀调整价。
+- **NAND $/GB**：2016 起为 Keepa 消费级 NVMe SSD 月度最低价（排除 SATA 与企业级）；2010–2016 仅有四个近似锚点，该窗口内任何斜率拟合都是低置信度的。发布错误已过滤（某月标价低于自身典型价 60% 以上即剔除）。
+- **HBM 支出与成本分解**：Epoch AI 建模估计（CC-BY），按产量加权横跨 Nvidia/AMD/Google/Amazon，仅聚合值、无单家拆分。
+- **HBM $/GB 按代际**：TrendForce / SemiAnalysis 分析师估计。HBM 只按保密合同卖给加速器厂商，**没有公开现货市场**，不存在真实交易价可比对；HBM4 为预测值（2026 Q3 发布）。
 
-### 关键 Caveats
+### 长周期趋势与机制转换
 
-- **$/GB 是名义美元最低零售价**：非合同价、均价或通胀调整价，零售价滞后于合同价
-- **最便宜列表往往追踪的是停产清仓的上一代产品**，而非最新一代——按代际图表清楚展示了这一点
-- **HBM 数据是建模估计**（成本份额和支出），非实际交易价格；HBM4 为预测值（2026 Q3 发布）
-- **DRAM 曲线在 2024 年中拼接了两个数据源**（McCallum → Keepa），可能存在小幅跳变
-- SSD 数据已过滤明显发布错误：任何月份某驱动器标价**低于其典型价格 60% 以上**的记录被剔除
+对数刻度下 DRAM 与 NAND 的 $/GB 近似线性，即价格按指数速率下降——跨越近 70 年的"学习曲线"行为，也是数据集最核心的发现。但读这条曲线要注意三个结构性扭曲：其一，名义美元计价意味着**真实（购买力）下降速率比曲线显示的更陡**；其二，"最便宜零售价"往往追踪**停产清仓的上一代产品**而非前沿代际——按代际图表中 DDR4 清仓价长期低于 DDR5 即为直接证据，聚合曲线系统性低估前沿成本；其三，零售价滞后合同价，用于采购成本推断会引入滞后偏差。
 
-### 价格趋势的核心发现
+曲线上可辨识出多次**机制转换**而非平滑延续：存储技术世代更替（磁芯/SDRAM → DDR 各代 → NAND → HBM）表现为曲线系列本身的更换；2017–2018 DRAM 供应短缺造成明确的价格飙升，说明存储价格在短周期上是**周期性的**（景气/短缺交替），指数下降只在足够长的时间窗内成立。此外 DRAM 曲线在 2024 年中拼接两个来源（McCallum → Keepa），拼接点预期存在小幅跳变——Amazon 清仓价可能低于 McCallum 的代表性低点，跨 2024 拟合趋势模型应把该点视为断点而非信号。
 
-1. **摩尔定律验证**：内存价格遵循指数下降，DRAM 和 NAND $/GB 在对数刻度上近似线性
-2. **HBM 溢价**：HBM 价格显著高于标准 DRAM，但同样在持续下降
-3. **供应冲击**：价格曲线清晰显示 2017–2018 DRAM 供应短缺导致的价格飙升
-4. **代际技术迁移**：从 SRAM 到 DRAM 到 NAND 到 HBM 的技术世代转换在价格曲线上清晰可见 ^[raw/articles/memory-prices-stanford.md]
+### HBM 的特殊市场结构：合同定价与 $/TBps
+
+HBM 与 commodity DRAM 的定价机制根本不同：无现货市场、无公开报价，价格只存在于加速器厂商与供应商的保密合同中。方法论后果有二：公开的 HBM "价格"本质是分析师对合同价的估计（稀疏、误差区间宽）；HBM 供给与加速器需求（而非消费电子）联动，其价格周期可能与 DRAM 周期**脱钩**。数据集提供的 **$/TBps（每 TB/s 带宽成本）** 是比 $/GB 更贴切的指标：随每栈带宽代际跃升（HBM2e → HBM3 → HBM3e → HBM4），$/TBps 下降快于 $/GB——而 LLM 解码阶段的瓶颈资源正是带宽，$/TBps 才是与推理吞吐直接挂钩的经济量。
+
+### 对 LLM 推理经济学与 KV-cache 规划的推论
+
+- **推理边际成本的主导变量**：HBM 约占加速器 BOM 成本 40%（Epoch AI 分解），HBM 合同价趋势直接决定推理边际成本曲线。用零售 $/GB 做 HBM 成本建模是错误的——应使用分析师估计并保留较宽误差带。
+- **KV-cache 容量规划应按前沿成本计价**：KV-cache 占用随上下文长度 × 并发数线性增长。规划长上下文内存预算时，最便宜零售价会误导——清仓的上一代不构成未来产能，应按当期前沿代际（DDR5/HBM3e/HBM4）价格水平加安全边际估算。
+- **周期性意味着情景区间而非单一趋势线**：2017–2018 式供应短缺会重演（AI 需求集中爆发正是典型的短缺催化剂），内存成本模型应输出乐观/基准/短缺三档情景。
+- **长上下文的成本约束持续放松**：$/GB 与 $/TBps 的长期指数下降不断降低长上下文与超大 KV-cache 的经济门槛，也让 KV 分层卸载（HBM → DRAM → NAND）的每层价格梯度越来越值得利用——详见 [[concepts/context-window-economics|上下文窗口经济学]] 与 [[concepts/inference-optimization|推理优化]]。
+
+^[raw/articles/memory-prices-stanford.md]
 
 ## 实践启示
 
@@ -97,4 +99,3 @@ DRAM 和 NAND $/GB 从 Keepa **月度刷新**；HBM 季度更新（Epoch AI）�
 ---
 ## 关联
 - 相关概念: [[concepts/harness-engineering-framework|Harness Engineering]] ^[raw/articles/memory-prices-stanford.md]
-

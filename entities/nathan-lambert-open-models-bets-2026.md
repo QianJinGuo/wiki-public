@@ -3,7 +3,7 @@
 title: "Nathan Lambert's Mid-2026 Open Models Bets"
 description: "Nathan Lambert 2026 春季对开放权重模型生态的 13 个可证伪预测：能力差距未扩大、RL 时代闭源主导、Chinese labs 资金压力 2026 下半年显现。"
 created: 2026-06-07
-updated: 2026-09-10
+updated: 2026-11-29
 type: entity
 tags: [open-models, nathan-lambert, interconnects, prediction, open-vs-closed, chinese-ai-labs, ai-economics, rl-training]
 source: "[[raw/articles/my-bets-on-open-models-mid-2026]]"
@@ -100,20 +100,51 @@ Nathan 的核心论点： ^[raw/articles/my-bets-on-open-models-mid-2026.md]
 
 ## 深度分析
 
-### 1. 可证伪命题的学术价值
-Lambert 对 2026 年开源模型预测的关键特征是"可证伪性"——他给出了明确的时间线（"early 2027"）和可验证的指标。这使得他的预测不是观点而是假说，可以被后续数据证实或推翻，对政策讨论的实际价值远超模糊的乐观/悲观声明。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+### 1. 13 个预测的可证伪性分级：哪些能被什么时候证伪
 
-### 2. 开源-闭源差距的动态建模
-Lambert 的预测模型是动态的：他承认通用能力差距在扩大（闭源领先），但同时认为窄域能力差距在缩小。这与 [[nathan-lambert-claude-mythos-open-weights]] 中的论点一致，但提供了更精确的时间线预测。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+13 条可证伪强度不均等，可分四档（"later this year"、"early 2027" 等时间窗口是分级依据）：
 
-### 3. 开源模型的经济学约束
-预测中隐含的经济学假设是：开源模型的训练成本持续降低（更高效的训练方法、更多公开数据），但推理成本仍受制于硬件。如果硬件成本不降（GPU 短缺持续），最大开源模型的参数量可能触及天花板。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+**强可证伪、时间明确**：预测 5（Chinese 开放权重实验室率先遭遇资金困难）给出双重时间线——资金压力 "as soon as later this year"（2026 下半年），再经 3-9 个月延迟反映为能力轨迹分化，2027 年年中即可裁决。预测 9（美国 2027 年初重获 adoption 指标优势）是硬时间点，Gemma 4、Nemotron、Arcee AI 是前导信号。预测 1（闭源模型自 2025 下半年至今未按算力差距扩大能力边际）是过去时态陈述，今天就能用 benchmark 数据核验。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
 
-### 4. 中国实验室的持续领先
-Lambert 的预测再次确认中国实验室在开源模型领域的领先地位——Ling 2.5-1T 等最大开源模型来自中国实验室。这一领先是否可持续取决于算力获取、数据质量和人才流动。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+**事件型可证伪**：预测 8（禁令实际无法执行）的证伪条件：某辖区有效禁止超阈值开放模型且无境外替代发布；预测 10（更强闭源模型引发安全冲击）可按事件计数——Claude Mythos 式反应是否随更强模型发布增多。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
 
-### 5. 对政策制定者的信号
-可证伪的预测为政策制定提供了比"AI 太危险"或"开源是未来"更实用的参考框架。政策应基于"差距如何变化"而非"差距是否存在"来设计。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+**持续观察型**：预测 2（成熟 benchmark 持续紧跟）、6（闭源在真实 agent 分布上拉开）、7（开放模型在重复性自动化任务的 API 份额上升）没有单一截止日，靠连续追踪累积证据。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+
+**弱可证伪**：预测 11、12 周期太长、判据太软；预测 13（本地 agent"暗物质"市场）最弱——Lambert 自己承认这是 "to date, mostly ignored" 的市场，连度量口径都不存在，几乎无法证伪。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+
+### 2. 经济 > 能力：论题的真实结构
+
+Lambert 的结构性事实：需求与供给脱钩。需求端有大量个人、组织、主权实体需要开放模型；供给端完全由经济学决定——"哪些商业策略支撑开放发布"在 mid-2026 仍悬而未决。这解释了他为何拒绝"中国必将赶超"式简单叙事：能力追赶只是表象，底层是"真实 AI 收入 → 更多投资 → 持续快速改进模型的能力"这条经济链。经济现实尚未真正冲击开放模型的扩展——2026 春季的追赶是在"账单未到期"状态下取得的。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+
+推论：open vs closed 的 benchmark 竞赛本质是"经济持续力 + fast-following"的游戏，直到市场结构收缩——谁先缺钱，谁的能力轨迹先变形。他把第一个压力点放在 Chinese 开放权重实验室身上，并给出资金困难 → 能力轨迹的 3-9 个月传导延迟，这是把经济学转化为可观察指标的桥。注意一层内部张力：Chinese 实验室对 benchmark 的额外关注（预测 3）本身就是融资叙事的产物，所以追赶强度反而是资金压力的领先指标；distillation 不是万灵药，对其监管变化也不会决定能力平衡。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+
+### 3. mid-2026 的开源-闭源动态：benchmark 平面之下的双层分化
+
+Raw 最关键的经验观察是反直觉的：尽管训练与研究算力差距明显，顶级闭源模型在 2025 下半年至今并未拉开能力边际；开放实验室在成熟 benchmark 上技术极强，反映"人才充足 + 算力足够"的平衡而非算力碾压。但 Lambert 同时给出另一半：闭源模型在难以量化的品质上更 robust、对全新挑战更通用——这些品质恰恰是现有 benchmark 捕捉不到的，只在"用户每天抛出新问题"的知识工作者助手场景才显形。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+
+因此 mid-2026 的真实图景是双层分化：benchmark 平面上双方贴身，benchmark 之下闭源正用 RL 时代的新杠杆构筑隔离带。RL 主导训练后，"分布是否贴近真实使用场景"成为能力持续提升的关键——Claude Code、Codex 这类处理用户真实工作的 agent 是闭源侧的分布优势，且可通过在线 RL 从用户反馈学习（例：Cursor）。开放阵营的地盘在另一端：重复性自动化、AI-native 应用、业务后台自动化，其成功会反过来驱动领域特定、高效开放模型的投资。两个阵营各自强化自己的分布。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+
+监管与安全侧是第三层：禁令无法落地，因为训练次 frontier 强模型相对大规模部署成本很小，单边禁止只会让其他主权实体训练并以更少监管进入美国市场；更强闭源模型会周期性触发"开放权重版本永远不应存在"的安全冲击，而主权实体对"超强大 AI 不能落入一两家公司之手"的担忧又长期利好开放模型。压制与刚需两股反向的力同时作用，这是他把全文关键词刻意定为 "complex" 的主因。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+
+### 4. 什么会证明 Lambert 错了
+
+- **预测 1/2 被证伪** = 2026 年间闭源在标准 benchmark 重新且持续拉开差距：能力分化重新由算力主导，"经济决定论"失去前提。
+- **预测 4 被证伪** = 开放模型在知识工作者助手场景达到闭源同级 robustness：闭源"难以量化优势"护城河消失，分化图景瓦解。
+- **预测 5 被证伪** = 2026 年底 Chinese 实验室未现资金困难，或 2027 年中能力轨迹未见分化：动摇"经济 > 能力"整条论题链。
+- **预测 8 被证伪** = 某辖区有效禁止开放模型且无境外替代供给：监管执行力远超其判断。
+- **预测 9 被证伪** = 2027 年初美国 adoption 指标未回升、中国 velocity 未减速："二阶导已转向"判断错误。
+- **预测 6 被证伪** = 开放实验室通过共享轨迹数据或社区侧在线 RL 补齐真实使用分布差距（后训练证据可对照 [[entities/how-harnesses-and-post-training-close-the-open-weight-bug-finding-gap-20260606]]）。
+
+反向确认信号：2026 下半年头部 Chinese 实验室出现明确融资收缩，3-9 个月后 benchmark 节奏放缓——同时坐实预测 5 与经济传导链。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
+
+### 5. 相关 entity 交叉验证
+
+- [[entities/nathan-lambert-claude-mythos-open-weights]]：预测 10 的前史，安全冲击模式的现成样本。
+- [[entities/how-far-behind-are-open-models-2026]]：预测 1 的量化底座，能力差距怎么测。
+- [[entities/anthropic-vs-dow-open-models-power-equilibrium-2026]]：预测 11 的展开，主权实体与公司权力均衡。
+- [[entities/interconnects-the-inevitable-need-for-an-open-model-consortium]]：预测 12 的展开，新资金结构。
+- [[entities/chinese-ai-lab-insights-nathan]]、[[entities/notes-inside-china-ai-labs-lambert]]：预测 3/5 的中国实验室侧观察。
+- [[entities/gemma-4-and-what-makes-an-open-model-succeed]]：预测 9 的前导信号之一。 ^[raw/articles/my-bets-on-open-models-mid-2026.md]
 
 ## 实践启示
 

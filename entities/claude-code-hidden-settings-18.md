@@ -15,7 +15,7 @@ types: [claude-code-config, agent-engineering]
 review_value: 7
 review_confidence: 7
 created: 2026-05-25
-updated: 2026-09-07
+updated: 2026-11-29
 sources:
   - raw/articles/claude-code-hidden-settings-18
 reviewed: 2026-09-07
@@ -160,21 +160,29 @@ jq '.cleanupPeriodDays // 30' ~/.claude/settings.json ^[raw/articles/claude-code
 
 ## 深度分析
 
-### 成本控制的层级思维
+### 配置面与文档面的缺口
 
-这18个设置揭示了一个核心模式：Claude Code的成本优化本质上是**信息路由与缓存策略的工程问题**。enabledPlugins、mcpServers、cleanupPeriodDays 都围绕同一个目标——减少每次会话的 token 消耗。^[raw/articles/claude-code-hidden-settings-18.md]
+这 18 个设置的清单价值首先来自一个结构性事实：settings.json 有 125+ 配置项，官方文档只覆盖其中 40 个，本文筛出的 18 个按 Claude.ai（8 个）、Claude Code settings.json（7 个）、API/Console（3 个）三层分布。^[raw/articles/claude-code-hidden-settings-18.md:19-19] 这意味着"隐藏设置"不是冷门技巧的堆叠，而是**文档覆盖率缺口里被实践检验过的成本与效果杠杆**——超过三分之二的配置项没有官方语义说明，谁在用、怎么用完全依赖社区经验的沉淀。
 
-**插件与 MCP 的 token 陷阱**最容易被忽视。每个插件加载3K-8K token，每个 MCP server 的 schema 吃800-6000 token。这些是静默成本——不会触发任何警告，但累计效应显著。12个MCP连接里可能只有3个真正在用，剩下9个每次会话消耗25K-40K token，这是一个月120万token级别的浪费。 ^[raw/articles/claude-code-hidden-settings-18.md]
+由此推出的分析框架是按作用面分层：Claude.ai 层影响会话体验与输出契约，Claude Code 层影响每次会话的 token 预算与安全边界，API 层影响账单结构本身。三层杠杆性质完全不同，混为一谈会导致优化动作错配——比如在 API 层精修 cache_control 断点的同时，在 Claude Code 层却放任插件与 MCP 的静默消耗。
 
-**缓存控制的断点选择**是单一最大杠杆。cache_control 放在系统提示词后而非用户消息后，缓存读取仅需10%基础价格。被引用2次以上就划算，用1h TTL做跨会话不变的系统提示词，这是工程层面的精准控制。 ^[raw/articles/claude-code-hidden-settings-18.md]
+### 静默成本模型：插件、MCP 与 transcript 保留
 
-### 模型选择的成本经济学
+Claude Code 层的三个设置（enabledPlugins、mcpServers、cleanupPeriodDays）共享同一个成本模型：**成本不在计算，而在上下文预算**。enabledPlugins 的关键设计是 false 表示"保持安装但不加载"，而非卸载——这让试错几乎免费，需要时可随时重新打开。^[raw/articles/claude-code-hidden-settings-18.md:23-23] mcpServers 同理采用 enabled 标志，且每个 server 的 schema 要吃掉 800-6000 token，连接越多，每次会话的固定开销越大。^[raw/articles/claude-code-hidden-settings-18.md:26-26]
 
-per-project model 覆盖的精髓在于**用正确规模的模型处理对应复杂度的问题**。Haiku处理文档编辑（成本1/20 Opus），Opus处理核心引擎逻辑。这是token分配的基本效率——用Opus价格做Haiku能搞定的事是纯粹的浪费。 ^[raw/articles/claude-code-hidden-settings-18.md]
+这类成本的隐蔽性在于它是**乘性的**：每个插件、每个 server 的开销按会话次数累加，却不触发任何单独的警告。cleanupPeriodDays 从默认 30 天改到 180 天揭示了同一模型的另一面——transcript 既是磁盘成本，也是 Dreaming 和过往对话搜索的信号资产，保留窗口直接决定可挖掘的历史信号量。^[raw/articles/claude-code-hidden-settings-18.md:27-27] 成本与资产在同一配置项上并存，是纯支出型配置之外的第三类形态。
 
-### Hook 机制的失控风险
+### 缓存经济学：断点位置与账单结构
 
-hooks.SessionStart 按分支加载 context 是聪明的设计，但它也是双刃剑。disableAllHooks 作为紧急开关的存在说明80%的怪现象源自某个hook乱触发。hook机制强大但脆弱，需要谨慎管理。 ^[raw/articles/claude-code-hidden-settings-18.md]
+API/Console 层的最大杠杆是 cache_control 断点位置：放在稳定系统提示词之后而非用户消息之后，账单可降 30-90%。^[raw/articles/claude-code-hidden-settings-18.md:32-32] 其经济学逻辑是缓存命中把重复前缀的价格压到远低于全价，因此断点必须钉在**跨请求不变的内容**末端；断点放错位置等于每轮全价重算系统提示词。配套的两个杠杆同样作用于账单结构：inference_geo 不设置可省 10% 的 Opus 数据驻留溢价，仅在合规合同明确要求时才值得付出；^[raw/articles/claude-code-hidden-settings-18.md:33-33] workspace 级速率限制用 per-feature 上限防止批处理任务饿死交互式接口。^[raw/articles/claude-code-hidden-settings-18.md:34-34]
+
+三个设置合起来构成一个"账单解剖"视角：成本不是单一总数，而是缓存命中率、地域溢价与限流策略三个独立变量，任何一个不审计都是隐性溢价。
+
+### 失控边界与模型分层：安全、hooks 与 per-project 路由
+
+permissions.deny 的已知 bug 是整套配置里唯一需要防御纵深思维的地方：deny 规则有时不生效，必须配合 chmod 600 的 OS 层权限作为备份防线。^[raw/articles/claude-code-hidden-settings-18.md:24-24] 结论是**声明式配置不能作为安全的唯一依托**——工具层规则与 OS 层权限必须同时成立。hooks.SessionStart 按分支加载 context 文件则是另一处双刃剑：它防止 CLAUDE.md 滚雪球，但 hook 本身是任意命令执行面，需要与 deny 一样纳入审计。^[raw/articles/claude-code-hidden-settings-18.md:25-25]
+
+模型选择的 per-project 覆盖把成本纪律推到路由层：docs→Haiku、infra→Sonnet、core→Opus 的映射本质上承认**问题复杂度与模型价格应线性对齐**。^[raw/articles/claude-code-hidden-settings-18.md:28-28] 这与前文 Claude.ai 清单的取向一致——所有层级的共同模式是：把默认配置的隐性溢价逐项显式化，再用配置把它钉死。
 
 ## 实践启示
 

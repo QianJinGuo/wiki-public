@@ -3,7 +3,7 @@ title: "新程Alpha认知模型：4B参数端侧部署，群体智能以小搏�
 type: entity
 tags: [cognitive-model, on-device, nextie, group-intelligence, harness, xiaoice, reasoning, paradigm-shift]
 created: 2026-06-10
-updated: 2026-09-10
+updated: 2026-11-29
 review_value: 8
 review_confidence: 7
 review_recommendation: strong
@@ -46,21 +46,35 @@ Nextie（明日新程）推出行业首个认知模型「新程Alpha」——仅
 
 ## 深度分析
 
-### 认知模型 vs 知识型推理模型：架构分叉点
+### 训练范式才是分水岭：认知模型与知识型推理模型的架构分叉
 
-新程Alpha的核心创新不在参数规模而在**训练范式**——用RL在开源推理模型上强化"如何思考"而非"记住什么"。这与Karpathy的"认知核心"论高度吻合：1B参数足以承载推理算法，剩余参数主要承载事实记忆。4B的"黄金尺寸"选择暗示：认知核心≈1B + 少量领域适配≈3B，恰好卡在端侧部署阈值。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md]
+新程Alpha的赌注不在参数规模，而在训练目标的重新定义：在开源推理模型上做强化学习，把"记住什么"从目标函数中剥离，只强化"如何思考"——泛化与抽象。这相当于承认基础模型已经解决了知识压缩问题，剩下的瓶颈是知识的组织方式。卡帕西"认知核心"的判断（约1B参数足以承载推理算法）与此互为印证，而且两家几乎是同期独立得出同一结论：Nextie在去年12月奇绩创坛Demo Day上就提出"AI进化终点不是更大的单体大模型"，属于押注在先、兑现在后。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:26-30] ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:44-58]
 
-### 群体智能五维评估框架的工程价值
+Scaling困境的失败模式值得细看：知识型推理模型在数学、编程等知识密集任务上表现出色，却在"200元取钱""strawberry里有几个r"这类逻辑陷阱上翻车，长程任务中错误还会滚雪球式指数放大——说明庞大的知识库并不能产生正确的推理控制流。认知模型的差异化主张正是自主思考与跨域泛化：原文用围棋九段做类比，真正掌握博弈本质的棋手换赛道打扑克也能拿世界冠军，对应的是思维策略在无关领域间的迁移，而非知识检索。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:46-50] ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:60-66]
 
-五维评估（视角完备性/隐含诉求满足度/辩证深度/落地实操性/决策可解释性）实际上提供了一个**Harness多智能体系统的质量门控标准**——传统多Agent系统缺乏统一的决策质量度量，导致输出一致性差。这五个维度可以直接映射为Harness的验收条件，是"认知模型+群体智能"落地的关键桥梁。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md]
+选择在开源推理模型上做RL而非从零预训练，是工程理性：不重复造模型，把全部成本押在认知凝练这一层。这与社区 [[concepts/rlvr-reinforcement-learning-verified-reasoning|RLVR]]、[[concepts/reinforcement-fine-tuning-rft|强化微调]] 的路线一致——用可验证的奖励信号改写模型行为，而不是靠堆数据重训。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:88-90]
 
-### 小参数路线的历史验证
+### 220年学术语料的隐性方法论价值
 
-3.6B rinna击败65B Llama（20倍参数差）+ 新程Alpha 4B比肩GPT-5.4，两次验证了"小参数+高质量架构"路线的可行性。这呼应了DeepSeek-V4的MoE稀疏架构思路——不是参数越多越好，而是**参数用在正确的认知功能上**。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md]
+先梳理1800-2020年跨越220年的学术论文、再定义评估维度，是整条技术路线里最容易被忽视、却可能是最关键的一步。团队没有吃互联网数据，而是从人类通过辩论、反思、挑战、投票做出更好决策的历史记录中归纳群体智能的演化脉络，进而提出五个评估维度（视角完备性、隐含诉求满足度、辩证深度、落地实操性、决策可解释性）。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:76-84]
 
-### Proactive Agent的经济可行性突破
+这个次序有因果含义：五维不是拍脑袋定出的产品指标，而是从220年群体决策实践中蒸馏出的先验。对多智能体系统而言，这补上了长期缺失的一环——[[entities/agent-harness-architecture|Agent Harness]] 体系中各Agent的输出质量缺乏统一度量，导致复杂决策的一致性差，而五维可直接映射为Harness的决策质量门控标准。数据策略本身也是小模型路线的注脚：与其用海量低质数据换规模，不如用高信息密度语料换取认知先验，这与 [[entities/model-size-scaling-in-2023-2031|模型尺寸Scaling]] 研究中"参数不是唯一杠杆"的判断相互呼应。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:84-86]
 
-Proactive Agent长期受限于推理成本——7×24运行千亿参数模型的Token费用不可承受。4B端侧模型将单次推理成本压到"几格电池"，这是**从实验室概念到产品化**的关键拐点。具身智能（家庭机器人）是最直接受益场景。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md]
+### 4B黄金尺寸的经济学：从Token账单到交电费
+
+4B不是随手选的：大到足以承载复杂的思考算法，小到能在MacBook和具身智能设备上直接部署。这一尺寸把推理成本压低了一个数量级，从"烧显卡"变成"交电费"。原文给的对照有说服力：用常见推理大模型让机器人做家务，稍微思考就是海量Token，家庭"还不如请一个真人保姆"——成本上限直接决定了一个场景是否存在。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:92-96] ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:104]
+
+成本断崖的连锁反应比单点省钱更重要。Reactive Agent大部分时间闲置，因为让大参数模型7×24运行的费用不可承受；4B端侧运行后，Proactive场景首次具备规模化条件，Agent得以不间断自主规划执行。这与 [[concepts/proactive-ai-6a-framework|Proactive AI]] 的判断一致：主动性是被成本约束锁死的能力，而非模型能力不足。亚马逊因员工AI用量过大被迫关停内部排行榜的例子说明，即便是大厂，云端推理预算也存在硬顶。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:106] ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:52]
+
+由此可以得出一个结构性判断：参数量不构成长期壁垒，认知架构才是。4B在群体智能任务上比肩GPT-5.4的意义，不在"小模型打败大模型"这个单点结果，而在它证明同等认知质量可以用小一个数量级的部署footprint达成——这为 [[entities/minicpm5-2b-multi-agent-edge-4b-tier-training-open-source-paperweekly-2026|端侧4B级多Agent训练]] 等后续工作提供了范式参照。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:96-100]
+
+### 小冰系谱：小参数路线的第三次验证与一体化布局
+
+把时间线拉长，新程Alpha是同一条路线的第三次验证：2023年初的X-CoTA（小冰链）用GPT-3约2%的参数实现透明思维链，并能在推理中实时获取外部信息、做行动决策；2023年底3.6B开源模型rinna击败65B Llama、登顶日本Hugging Face排行榜（参数差近20倍）；再到4B新程Alpha比肩GPT-5.4。三次迭代共享同一个内核主张——在参数与架构之间，架构优先。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:128-134]
+
+团队的不变量同样清晰：从"小冰之父"李笛到曾敏、王文斓，小冰时代回答的是"一个智能体怎么聊天"，Nextie回答的是"一群智能体怎么聊天"。团子多Agent平台与新程Alpha先后落地，被定位为Harness多智能体的一体两面——让Agent长脑子（认知模型）与让Agent会合作（群体智能），互为引擎。这解释了为何一家成立仅半年的公司敢做"行业首个"：[[concepts/multi-agent-collaboration-patterns|多智能体协作]] 的地基在小冰时代已经铺好，Nextie是在旧地基上盖新楼。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:118-126] ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:136-138]
+
+外部时机也值得注意：Harness概念今年才被OpenAI的Harness engineering报告点燃、多智能体公司Isara获其投资后估值飙至6.5亿美元，而李笛的说法是"自2022年以来，我们一直在准备这个时刻"——不是追赶热点，而是早有预备后的延期兑现。后续泛化能力更强的8B认知模型已在训练，暗示4B只是该范式可部署性的下限证明，泛化边界仍在向上扩展。 ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:140-144] ^[raw/articles/nextie-alpha-cognitive-model-4b-on-device.md:154-158]
 
 ## 相关实体
 

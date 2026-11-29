@@ -2,7 +2,7 @@
 
 title: "Introducing Vercel Connect"
 created: 2026-06-19
-updated: 2026-09-07
+updated: 2026-11-29
 type: entity
 tags: [agent, vercel]
 source: "[[raw/articles/introducing-vercel-connect]]"
@@ -36,7 +36,7 @@ We built [Vercel Connect](https://vercel.com/connect) to solve this problem. Now
 
 Each agent reaches its service through Vercel Connect, with its own scoped tokens and triggers. ^[raw/articles/introducing-vercel-connect.md]
 
-## [Link to heading](http://vercel.com/blog/introducing-vercel-connect#register-a-connector-once,-then-reuse-it-across-projects-and-environments)**Register a connector once, then reuse it across projects and environments**
+## Register a connector once, then reuse it across projects and environments
 
 A connector is a reusable connection between your Vercel team and a provider like Slack or GitHub. You create it once from the dashboard or the CLI, then attach it to the projects and environments that need it, with project-level access controls. ^[raw/articles/introducing-vercel-connect.md]
 
@@ -50,7 +50,7 @@ The relationship with the provider becomes a single entity you can see and manag
 
 Your coding agent can run this setup too. Install the vercel-connect skill with `npx skills add vercel/vercel-plugin --skill vercel-connect`, and it can create and attach connectors for you. ^[raw/articles/introducing-vercel-connect.md]
 
-## [Link to heading](http://vercel.com/blog/introducing-vercel-connect#request-scoped-tokens-at-runtime)**Request scoped tokens at runtime**
+## Request scoped tokens at runtime
 
 With a connector in place, the agent asks for a credential only when it has work to do. The [`@vercel/connect`](https://www.npmjs.com/package/@vercel/connect) SDK returns a token you use immediately against the provider API, and no provider secret lives in your app. ^[raw/articles/introducing-vercel-connect.md]
 
@@ -64,17 +64,35 @@ Request a token at runtime^[raw/articles/introducing-vercel-connect.md]
 
 Tokens are short-lived, with a lifetime that depends on the provider. The SDK refreshes them automatically, so you never rotate a secret by hand. That leaves one question. If your app holds no secret, what proves it's allowed to ask? ^[raw/articles/introducing-vercel-connect.md]
 
-## [Link to heading](http://vercel.com/blog/introducing-vercel-connect#the-app-proves-its-identity-with-oidc)**Th
+## The app proves its identity with OIDC
 
 ## 深度分析
 
-**从"存储令牌"到"运行时凭证交换"的安全范式转换**：Vercel Connect 的核心创新不是更好的密钥管理（vault），而是彻底消除了存储令牌的需求。传统架构中，agent 持有长期有效的 provider token——即使存储在 vault 中，一旦泄露，攻击者获得的是全权限访问。Connect 将认证从"持有秘密"转变为"证明身份"：agent 不持有任何秘密，每次需要访问时通过 OIDC 证明身份，获得短期、任务范围限定的凭证 ^[raw/articles/introducing-vercel-connect.md]。
+### 从"持有秘密"到"证明身份"：认证模型的重构
 
-**Connector 作为"连接实体"的抽象价值**：将 agent 与外部服务的连接关系抽象为可复用的 connector（一次创建、多项目复用、项目级访问控制），解决了当前 agent 开发中"每个 agent 独立配置 token"的 N×M 复杂度问题。当你的 agent 需要访问 Slack + GitHub + Snowflake 时，不需要 3 套 token 管理——3 个 connector 即可 ^[raw/articles/introducing-vercel-connect.md]。
+文章最锋利的一句是 "A vault makes that token harder to steal. It doesn't make it less dangerous" ^[raw/articles/introducing-vercel-connect.md:16-22]。它把 agent 认证的核心风险从"秘密保管"重新定义为"爆炸半径"：长期 token 一旦泄露，其授权范围内的全部资源随之暴露，而这些 token 恰恰被预授权为"agent 可能需要的一切"。换句话说，vault 优化的是攻击成本（更难偷），没有优化攻击收益（偷到即全部）——问题不在存储强度，而在授权模型本身。
 
-**OIDC 身份证明是零信任架构的关键拼图**：Connect 使用 OIDC（OpenID Connect）让 app 证明自己的身份——这意味着 app 不需要持有任何秘密来证明"我是谁"。这是零信任架构在 agent 认证场景的具体实现，与 SPIFFE/SPIRE 在微服务中的身份证明模式一致 ^[raw/articles/introducing-vercel-connect.md]。
+Connect 的回答是把认证从"持有秘密"翻转为"证明身份"：agent 平时不持有任何 provider secret，只在有工作要做时用 app 的 OIDC 部署身份向 Connect 换取短期、任务范围限定的凭证，SDK 自动刷新、无需手工轮换 ^[raw/articles/introducing-vercel-connect.md:40-50]。凭证生命周期从"部署起无限长"压缩到"单次任务"，安全收益是结构性的：可泄露的长期秘密不再存在；单次签发的凭证即使被截获，也会在短时间内失效、只覆盖一个任务。安全边界随之从"散布在各处的环境变量"收缩到"部署身份验证链路"这一条可以由平台机制统一保护的通道上。
 
-**与 Vercel Agent 生态的协同**：Connect 不是独立产品——它是 Vercel agent 生态（eve 框架 + AI Gateway + Connect）的安全层。eve 的 agent 通过 Connect 获取外部服务凭证，通过 AI Gateway 路由 LLM 调用，形成完整的"agent 安全运行时"。这种分层设计比单一的"agent 平台"更灵活 ^[raw/articles/introducing-vercel-connect.md]。
+### Connector：把 N×M 的凭证散布收敛为可管理实体
+
+Connector 抽象解决的是运营面问题。agent 开发中，每个应用 × 每个 provider 的组合各自持有 token，轮换一个 secret 意味着逐个找出所有副本。文章的表述很准确：provider 关系变成"一个你能看见和管理的单一实体，而不是散布在十几个环境变量面板里的东西" ^[raw/articles/introducing-vercel-connect.md:36]。一次创建、多项目/多环境复用、项目级访问控制，本质上是把"基础设施即代码"的思路应用到凭证管理——连接关系第一次成为可枚举、可审计、可批量操作的一等对象。
+
+另一个容易被略过的信号是文章明确给出 `npx skills add vercel/vercel-plugin --skill vercel-connect`，让 coding agent 自己完成 connector 的创建与挂载 ^[raw/articles/introducing-vercel-connect.md:38]。这透露了产品的隐含受众不仅是人，还有 agent 本身：当连接管理的界面是 CLI + skill，agent 就能自主完成"接入新服务"这类过去必须人工配置的操作。"agent 可操作性"正在成为 API 与基础设施设计的一个显式维度。
+
+### 请求即策略：最小权限在请求时表达
+
+Scope 设计中最锐利的对比是 standing grant 与单次请求：GitHub App 的 fine-grained install 已经足够窄，但它仍是"设置一次、此后一直信任"的常设授权；而 Connect 的 authorizationDetails 把限制写进每一次请求——provider scopes、installation ID、资源限制逐项声明，且"这个限制只存在于这一次请求、这一个任务" ^[raw/articles/introducing-vercel-connect.md:58-78]。文章的结论值得记住："Least privilege becomes the shape of the request"——最小权限不再是管理员在配置期一次性划定的静态边界，而是每次调用动态生成的形状。
+
+对 agent 架构的含义：同一 agent 内部不同步骤可以有不同的权限需求（这步读仓库、下步开 issue），每步各自请求恰好所需的访问。权限粒度从 per-agent 细化到 per-step，agent 的任务规划器因此天然成为权限策略的生成器——这是静态 IAM 做不到的。per-user subject 再补上"身份归属"维度：把 subject 从 app 切换为具体用户，token 就以该用户的身份、在其授权范围内行事 ^[raw/articles/introducing-vercel-connect.md:80-90]。共享 bot token 让所有用户共享同一身份与同等 reach，既是审计灾难（无法区分谁做了什么），也是越权风险（低权限用户借 agent 之手触达高权限资源）；用户级 scoping 把"代表谁行事"变成凭证的显式属性。
+
+### 环境隔离、可撤销性与被消解的运维痛点
+
+撤销（revocation）一段揭示了传统 token 管理最痛的运维环节：撤销一个存储 token 意味着完整轮换——铸造新 secret、更新它存在的每一处、重新部署所有依赖方；Connect 则只需 `vercel connect revoke-tokens`（可只撤自己的，也可跨全部用户与 installation 撤光） ^[raw/articles/introducing-vercel-connect.md:96-98]。背后有一个架构等式：凭证的撤销成本与凭证的散布程度成正比；connector 把散布收敛为单一实体后，撤销自然退化为单点操作。
+
+环境隔离的机制同样比表面更强：connector 附着于指定项目与环境，dev/preview/production 各跑各自的 connector，各自持有独立的授权与 scope，因此"在开发环境被攻破的凭证无法在生产环境重放" ^[raw/articles/introducing-vercel-connect.md:92-96]。隔离发生在授权层，而不是靠"同一 secret 加环境前缀"的命名约定。
+
+局限与保留：本文是产品发布文，没有量化数据（签发延迟、失败率），未列全 provider 覆盖清单，也未正面讨论平台绑定——OIDC 身份来自部署平台，模型的代价是可移植性。此外本 raw 存档在 revoke 一节处截断（"What revoking d..."），撤销的完整语义需对照官方文档核实。尽管如此，"runtime credential exchange + request-scoped authorization"与零信任/OIDC 的既有演进方向一致，作为 agent 认证范式的判断可信。
 
 ## 实践启示
 

@@ -3,7 +3,7 @@
 
 title: "Protocol H：分层 Agentic RAG 企业架构"
 created: 2026-05-16
-updated: 2026-09-10
+updated: 2026-11-29
 type: entity
 tags: [agent, rag, architecture]
 sources:
@@ -150,10 +150,22 @@ Supervisor支持**并行分派**：当查询同时需要SQL聚合和向量检索
 - 配套：LangChain v0.3.x / LangGraph v0.2.x / OpenAI Python SDK v1.x
 
 ## 深度分析
-Protocol-H 的核心贡献在于揭示了**企业级 RAG 的主要瓶颈不是 LLM 能力不足，而是执行层的错误静默传播**。约 60% 的幻觉率下降（28.5%→7.1%）并非来自更强的基础模型，而是通过引入 supervisor-worker 分层拓扑和 Reflective Retry 机制，让系统在遇到 SQL 执行失败、向量检索为空、schema 不匹配等可诊断错误时，能够主动重试而非将错误包装成看似合理的答案继续传播。这一发现对整个 Agentic RAG 领域都有警示意义：当前的优化方向过度关注模型本身，而忽视了管道可靠性的工程问题。 ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md]
-**分层拓扑的设计哲学**值得深入理解。Supervisor 不执行具体查询，只做元认知编排——判断需要哪种模态、拆解原子步骤、路由到合适的 worker、综合结果并管理错误。这种"编排与执行分离"的设计使得每个 worker 可以极度专业化（SQL Worker 专注 schema 感知和安全防护；Vector Worker 专注混合检索和冷启动处理），而 supervisor 保持轻量级决策，避免成为性能瓶颈。 ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md]
-**LangGraph StateGraph 的确定性保证是生产级系统的关键约束**。图级别的确定性（temperature=0 约束下的路由决策）意味着相同的输入总是触发相同的控制流图，这在金融、医疗等需要审计推理路径的行业中是合规前提（SOC2/GDPR）。值得注意的是，确定性只约束控制流（节点访问顺序、重试触发逻辑），而不约束 LLM 生成的内容本身（SQL 语句、文档摘要），这两者的区分对于理解系统的可重复性至关重要。 ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md]
-**云中立 Adapter 模式**降低了多数据库环境的接入成本。Protocol-H 的 BaseConnector 抽象将方言差异（Snowflake 的大写标识符、Redshift 的 pg_catalog、BigQuery 的嵌套 STRUCT）封装在各个 connector 内部，上层始终面向统一的 QueryResult 接口。这种设计使得新增数据库支持只需实现一个 connector，无需修改 supervisor 或 worker 代码，是典型的开闭原则实践。 ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md]
+
+### Schema推断的信任分级：把LLM的猜测当作"待审候选"而非事实
+
+Protocol-H 在关系识别上建立了一个三层信任结构：显式外键是唯一权威依据，元数据里存在外键时相关表直接跳过启发式推断阶段；缺少外键时才允许 LLM 基于列命名规范做启发式推断；而推断结果不直接进入查询，而是以"带置信度的候选建议"形式提交 supervisor 逐条批准，相似度低于 0.8 的推断不允许自动使用。更精巧的是运行时验证：使用推断 join 的查询先以行数受限形式试执行，空结果、笛卡尔积或类型不匹配都会触发 reflective retry 并要求 supervisor 重审。这实质上把"表之间如何连接"从 SQL 生成器的隐式假设升级为需要证据、审批与试运行验证的显式主张——与让模型一步生成完整 join 的典型 text-to-SQL agent 相比，它承认推断可能出错，并为每类错误设置了独立的拦截点。 ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md:59-66]
+
+### 显式失败信号：把"不知道"变成可路由的状态
+
+Vector Worker 对冷启动的处理是架构上最值得移植的细节：检索不到相关文档时返回显式 null 信号而不是臆造结果，由 supervisor 决定回退到 SQL 形式或向用户澄清；语义过宽的查询被标记为歧义，连同 Top-N 结果与分数一起上交仲裁，而非盲目合并。这与 Reflective Retry 的结构化输出设计形成呼应：RetryCorrection 提供 corrected_query 和 alternative_strategy 两个修复通道——前者是原地的局部修复，后者是更换策略的计划级变更，重试提示词中还内置了拼写错误、JOIN 语法、缺失 WHERE、类型不匹配等常见错误清单作为先验。原始评估指出，未处理的执行错误（SQL 失败、向量检索为空、schema 不匹配）正是约 60% 幻觉的来源；而高错误率查询上 89% 对 12% 的恢复率差距进一步说明：恢复能力的前提是失败在状态机里有明确的落点，扁平 agent 恰恰缺少这个落点，错误无处可去便只能被包装成答案。 ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md:83-84] ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md:94-107] ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md:153-160]
+
+### 证据上行、裁决下行：supervisor的仲裁法院角色与成本分层的智能部署
+
+参考实现里的 worker ReAct 循环有一条隐含的拓扑约束：SQL worker 完成 Thought-Action-Observation 三步后，把 next_step 交回 supervisor 而非指向任何兄弟 worker；再结合 Worker 路由是 supervisor 的专属职责这一点，可以确认 worker 之间从不直接串联，全部执行轨迹因此保持星形。在这个拓扑里 supervisor 的真实角色是仲裁法院：schema 漂移时的模糊匹配候选（置信度高于 0.8 者连同诊断信息）、歧义检索的 Top-N 分数、推断 join 的批准请求，都以"携带证据的提案"形式上行，由它裁决重试、澄清或升级。成本管理策略则揭示了智能的按层部署逻辑：路由决策交给更快更便宜的模型（如 supervisor 用 GPT-4o mini），再配合相同查询的推理缓存与相似查询批处理——控制平面决策高频但低复杂度，廉价模型足够；内容生成低频但高价值，才值得消耗更强的模型容量。 ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md:141-151] ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md:166-168] ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md:172-174]
+
+### 权威下沉与双周期漂移运维：不让agent自建平行的权限层与真相层
+
+安全机制的选择体现了一个清晰原则：agent 不自己实现权限模型，而是把已认证用户凭据和会话上下文传递下去，让数据库原生 RBAC 做行级访问控制；SQL 层面用参数化查询防注入，每次执行默认 30 秒超时，结果在进入 LLM 上下文前按行数/字节上限截断。权限判断留在真相的源头，避免了常见反模式——在应用层重建一套随时间与数据库授权漂移的平行权限系统。Schema 漂移的处理同样呈现双周期闭环：后台线程按默认 24 小时周期重新抓取 INFORMATION_SCHEMA 更新内存映射（主动对账），"unknown column" 类错误则触发模糊匹配并提交高置信候选（被动修复），两条时间尺度不同的回路把漂移当作持续运行条件而非一次性迁移事件。值得注意的是 0.8 这个置信度阈值在 join 推断与漂移修复两个场景中复用，暗示它是被刻意校准的系统级信任常量，而非两处独立的参数选择。 ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md:70-74] ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md:165-168]
 
 ## 实践启示
 1. **幻觉率应作为 RAG 系统健康度的首要指标，而非准确率**：大多数 RAG 优化工作聚焦于提升答案质量，但 Protocol-H 的发现表明，约 60% 的幻觉来自可修复的执行错误而非 LLM 推理缺陷。在评估系统时，应优先建立幻觉检测机制（对比最终答案与底层检索结果的一致性），而不是一味追求更强大的模型。 ^[raw/articles/protocol-h-hierarchical-agentic-rag-enterprise.md]

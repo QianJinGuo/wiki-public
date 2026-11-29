@@ -4,7 +4,7 @@ type: entity
 tags: [security, secret-scanning, ai-ml, github, devsecops, false-positive-reduction]
 provenance_state: inferred
 created: 2026-06-23
-updated: 2026-09-07
+updated: 2026-11-29
 sources:
   - raw/articles/github-secret-scanning-ai-ml-false-positive-reduction
 review_value: 8
@@ -34,38 +34,21 @@ GitHub 与 Microsoft Security & AI Agents Offense 团队合作，在 secret scan
 
 ## 深度分析
 
-### 信噪比决定安全工具的有效性
+### 为什么正则与熵值扫描器在企业规模下产生误报洪水
 
-Secret scanning 的核心挑战不是检测能力，而是信噪比。在 GitHub 的规模下（数十亿次 push、数百万仓库、数千万开发者），即使是微小的误报率也会产生海量噪声告警。开发者面对过多误报时会产生"告警疲劳"——逐渐忽略所有告警，包括真实泄露。这比漏报更危险：漏报只是少了保护，而误报疲劳会让所有保护失效。^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
+正则和熵值检测器在设计上就是**高召回、低精确**的：任何匹配已知 token 格式的字符串、任何 Shannon 熵超过阈值的"看起来随机"的字符串都会成为候选。这在单仓库尺度没问题，但在 GitHub 的规模（数十亿次 push、数百万仓库、数千万开发者）下会复利式放大——候选池基数为亿级时，哪怕 0.1% 的误报率也是海量告警。更根本的缺陷是：熵值和格式只能回答"这个值像不像 secret"，无法回答"这个值是不是凭证"。UUID、构建哈希、base64 编码的测试 fixture、占位符配置，在统计特征上与真实 API key 几乎不可区分。Partner pattern 精确率高但只覆盖已知供应商格式；AI 通用检测把覆盖面扩展到无结构的 secret（如密码），却继承了精确率缺口——这正是本工作的出发点。^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
 
-### 上下文感知验证的技术实现
+### ML 分类在确定性模式之上增加了什么
 
-GitHub 的创新不在于"分析更多代码"，而在于"分析更精准的信号"。系统提取的关键上下文包括：^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
+GitHub 的两级架构里，ML 并不替代规则引擎，而是在其上叠加一层**使用语义**判断：值是否被赋给变量后传入 API 请求、认证头、数据库客户端或云 SDK 调用——这类"凭证才会有的行为"是正则结构上无法表达的特征。工程上最值得复用的是"更好的上下文，而非更多的上下文"：不把整个文件或仓库塞给模型，而是提取少量高信号使用信号（赋值方式 → 使用路径 → 格式特征），既提升判断质量，又把延迟和成本约束在可扩展范围内——大部分误报靠单文件级上下文即可裁决。由于验证环节直接构建在既有 pipeline 之上，上游检测逻辑与覆盖率完全不变，这是一种向后兼容的增强，也是安全系统引入 ML 的低风险路径。^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
 
+### 告警疲劳的经济学：triage 成本与信任折旧
 
-1. **值的赋值方式**：是否被赋给变量名包含 "key"、"token"、"secret" 的标识符
-2. **使用路径**：是否被传入 API 请求、认证头、数据库客户端或云 SDK 调用
-3. **格式特征**：长度、字符分布、编码模式等结构化特征
+每条误报的真实成本是开发者的一次 triage：打开告警、读上下文、判定无效、关闭。噪声越大，修复真实问题的速度越慢。更隐蔽的代价是**信任折旧**：一旦开发者从经验中学到"告警大概率是噪声"，他们开始忽略所有告警——包括真实泄露。此时系统名义覆盖率仍是 100%，有效保护却趋近于零，比明确的覆盖缺口更危险，因为它伪装成安全。ML 验证的商业论证因此可以量化：误报减少 75.76%（目标 65%，基于数百个客户确认的误报）意味着 triage 工时直接缩减，同时真实告警在队列中的排名被动提升。告警精确率在这里是产品指标，而不只是 ML 指标。^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
 
-这种"聚焦上下文"的方法既保持了高准确率，又控制了延迟和成本——大部分误报可以通过单文件级别的上下文解决，无需深度仓库分析。^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
+### 精确率/召回率权衡与安全分类器的评估方法
 
-### 两级架构的工程设计
-
-GitHub 采用的是典型的"广度+深度"两级安全架构：^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
-
-
-| 层级 | 组件 | 目标 | 技术 |
-|------|------|------|------|
-| 第一级 | 规则引擎 + AI 检测 | 高召回率，不漏报 | 模式匹配 + 通用 secret 检测 |
-| 第二级 | LLM 上下文验证 | 高精确率，减少噪声 | 使用信号提取 + 上下文推理 |
-
-这种架构的关键优势是**向后兼容**：检测逻辑不变，仅在验证环节增强，不影响上游覆盖率。^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
-
-
-### 与传统方法的对比
-
-传统 secret scanning 仅依赖正则表达式和模式匹配（"这个值看起来像 API key"），无法区分真正的凭证和格式相似的随机字符串（UUID、哈希值、测试数据）。LLM 验证通过理解代码语义来弥补这一缺陷——它不仅看值的格式，还看值在代码中的"角色"。^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
-
+安全工具的误差代价是不对称的：误报消耗开发者时间，漏报可能演变为泄露事件——所以召回率必须先设下限，再在验证层优化精确率。评估这类分类器时有几个值得注意的方法论细节：其一，本次实验的评估集是"客户确认的误报"，这只能度量误报一侧的表现，"维持检测性能"的声明需要真实 secret 集合上的精确率/召回率来支撑；其二，"客户确认"是高质量但有偏的 ground truth——只有被报告的告警才会被确认，漏报和未报告的噪声不在样本里，GitHub 也因此明确把"更大规模数据集和真实流量上的持续评估"列为后续工作；其三，把分类器放在验证层而非检测层的架构选择，让评估可以隔离进行：检测召回率不动，单独归因验证层的误报消减率（75.76% vs 目标 65%），这是可归因的 ML 上线模式。^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]^[raw/articles/github-secret-scanning-ai-ml-false-positive-reduction.md]
 
 ## 差异化对比
 
