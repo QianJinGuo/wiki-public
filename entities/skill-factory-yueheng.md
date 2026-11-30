@@ -4,7 +4,7 @@ title: "Skill Factory：三天手搓面向Harness设计的技能工厂"
 type: entity
 tags: [claude, harness, prompt]
 created: 2026-05-21
-updated: 2026-09-10
+updated: 2026-11-30
 review_value: 7
 review_confidence: 7
 sources: [raw/articles/skill-factory-yueheng]
@@ -12,6 +12,8 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+
+# Skill Factory：三天手搓面向Harness设计的技能工厂
 
 ## 背景：三种 Skill 创建方式对比
 | 模式 | 核心逻辑 | 生产效率 | 代码质量 | 测试验证 | 多方案探索 | 核心缺陷 | ^[raw/articles/skill-factory-yueheng.md]
@@ -30,15 +32,21 @@ review_category: practice
 
 ## 深度分析
 
-**Skill Factory 的 TDD 驱动流水线代表了 AI 技能生成从"手工作坊"到"工业流水线"的关键转折。** 传统模式一（人工）和模式二（对话 AI）都没有测试验证闭环 ，而 Skill Factory 的核心创新在于"先有测试用例，再生成 skill，自动回归验证"——这将软件工程最核心的 TDD 原则引入 AI 技能开发，极大提高首次生成质量和可维护性。 ^[raw/articles/skill-factory-yueheng.md]
+### 设计闭环：五步流水线如何把"要不要造技能"变成可验证的决策
 
-**多路并发 Skill 生成是应对 LLM 随机性的工程智慧，而非对单次生成能力的迷信。** "一次性买三张不同号码的彩票"的比喻  精准捕捉了当前 LLM 技能生成的不确定性本质：结果不可预测但概率可管理。三路并发生成只要一路成功即可，极大提高 First-Time Pass Rate，这是从"追求单次完美"到"管理生成不确定性"的思维跃迁。 ^[raw/articles/skill-factory-yueheng.md]
+Skill Factory 的设计闭环由技能定义、基线诊断、多路并发生成、回归迭代与质量检查五步构成，其最容易被忽视、却最具方法论价值的是第二步"基线诊断"。 ^[raw/articles/skill-factory-yueheng.md:26-32] 绝大多数技能生产工具默认"用户要什么就造什么"，而 Skill Factory 先做两件事：裸模型评估（直接让模型执行目标任务，建立无技能基线）与 Skill 匹配分析（召回相似 skill 并执行测试问题，评估存量是否已满足需求）。只有当失败点和不确定行为被明确界定后，才确认"这是 Skill 需要解决的真实能力缺口"。这一步把技能生产从"需求驱动"升级为"缺口驱动"——它同时回答了造不造、造什么、以及用什么测试问题来验收三个问题，是整条流水线的质量源头，也避免了技能库被冗余条目稀释。
 
-**Trace2Skill 揭示了 AI 技能工程的下一个重大趋势：从模型能力竞争到轨迹蒸馏竞争。** 千问团队的 Trace2Skill 证明：高质量技能不需要依赖昂贵的人工编写，也不需要更新模型参数，仅通过开源小模型进行轨迹分析，就能提炼出专家级能力 。这意味着，未来 AI 系统的竞争优势将越来越依赖"谁能从执行轨迹中高效提取可复用技能"。 ^[raw/articles/skill-factory-yueheng.md]
+### 技能生成流水线：测试先行与多路并发的工程组合
 
-**SkillRL 联调方向预示了"技能库与策略共进化"的 Agent 系统新范式。** 将冗长轨迹蒸馏成紧凑技能卡片，并在 RL 训练中让技能库与策略共同进化 ——这不只是 Skill Factory 的迭代方向，而是整个 AI Agent 领域正在向"可积累、可进化、可测试"的工程化方向演进的缩影。 ^[raw/articles/skill-factory-yueheng.md]
+生成环节的核心是两组正交的工程手段。其一是测试先行：流水线沿用 TDD 原则，回归迭代阶段从格式规范、复用创新、功能可用性、运行稳定性、文档规范五个维度对生成的 skill 打分，再据此生成优化版本支持下载或发布。 ^[raw/articles/skill-factory-yueheng.md:40-42] 其二是多路并发：并行调用 3 种不同策略/模型/Prompt 模板的 Creator，作者用"一次性买三张不同号码的彩票"作比——只要其中一路生成高质量代码，整个任务就成功，以此拉高 First-Time Pass Rate。 ^[raw/articles/skill-factory-yueheng.md:33-35] 这不是对单次生成能力的迷信，而是对 LLM 输出随机性的管理：结果不可预测，但成功概率可以通过并发结构化地放大。作者对既有方案的调研——Anthropic `skill-creator`、OpenClaw `skill-creator`、Superpowers（GitHub 138k ⭐）的 `writing-skills`——说明"多路择优"并非全新发明，真正的增量在于把它与测试验证闭环组合成完整流水线。 ^[raw/articles/skill-factory-yueheng.md:36-39]
 
-**虚拟环境回归是解决"不可执行 Skill 验证难题"的一条务实路径。** 对于不能实际执行的 skill，模拟虚拟环境让 Agent 测试回归 ——这揭示了一个普遍规律：当真实执行环境不可用时，构建可控的模拟环境进行验证，是 AI 工程化的必备能力。这种思路对任何构建高风险 AI 系统的团队都有参考价值。 ^[raw/articles/skill-factory-yueheng.md]
+### Harness 集成：技能作为可插拔的生态组件而非孤立资产
+
+Skill Factory 的产出不是一次性文本，而是面向 Harness 生态的可插拔组件：基于知流平台的 MCP / HTTP / Dify Agent 工具，生成结果可直接作为生产技能接入既有 Agent 运行时。 ^[raw/articles/skill-factory-yueheng.md:45-46] 这决定了"面向 Harness 设计"的三重含义：输入侧以 API 接口而非纯文档定义技能边界，输出侧以工具协议接入运行时，验证侧以执行回归而非人工阅读确认质量。三条迭代方向进一步勾勒技能层的演进路径：Trace2Skill 将智能体的"隐性经验"（大量具体执行轨迹）转化为"显性知识"（结构化技能文档），关键结论是高质量技能不需要昂贵的人工编写、也不需要更新模型参数，仅靠开源小模型做轨迹分析即可提炼通用专家级能力，并基于日志沉淀可固定技能以支撑长程任务的稳定执行； ^[raw/articles/skill-factory-yueheng.md:49-53] SkillRL 把与环境交互产生的冗长轨迹蒸馏成紧凑、可复用的"技能卡片"，并在强化学习训练过程中让技能库与策略共同进化； ^[raw/articles/skill-factory-yueheng.md:54-55] 虚拟环境回归则为不能实际执行的 skill 提供模拟环境测试回路。 ^[raw/articles/skill-factory-yueheng.md:56-57] 这三者与 [[entities/trace2skill-trajectory-distillation-agent-skills]] 的轨迹蒸馏积累、[[concepts/skill-engineering-principles]] 的技能工程原则相互对应。
+
+### 经验教训：三天手搓沉淀出的方法论
+
+"三天手搓"的价值不在工期，而在作者把开发过程本身当作了方法论的试验场。AI Coding 实践一节披露的工具矩阵显示：产品功能页面详细设计用 idealab 与 Qoderwork、前端页面生成用爱码仕、Debug/优化/生成整体编码框架 demo 用灵码 aonecopilot——不同阶段绑定不同 AI 工具，而非全程依赖单一助手。 ^[raw/articles/skill-factory-yueheng.md:59-66] 由此可提炼三条可迁移的教训。第一，验证闭环是技能系统与提示词工程的分水岭：传统模式一（人工编写）与模式二（对话 AI）共有的缺陷是"无自动化闭环"，任何技能资产若不能被测试问题反复回归验证，就只是提示词而非工程组件。第二，并发是应对随机性的结构性手段：与其反复迭代单次生成，不如并行多策略生成后择优，这一模式适用于一切高价值 AI 生成任务（代码、技能、文档）。第三，轨迹是尚未充分开采的资产：Trace2Skill 与 SkillRL 共同指向"从执行日志中蒸馏技能"的方向，任何产生大量 Agent 执行轨迹的系统，都具备沉淀组织级技能库的原材料。与 [[entities/ai-skill-skill-creator-源码拆解]]、[[entities/superpowers-claude-code-engineering-brain-baidu-geek]] 的单点拆解、以及 [[concepts/evaluation-harness-design]] 的评估框架对照，Skill Factory 的独特贡献在于把基线诊断、并发生成、五维回归评分配成一个可在三天内复刻的最小闭环——这与 [[concepts/harness-engineering]] 中"验证闭环先于能力扩张"的判断相互印证，也呼应 [[concepts/harness-as-product-surface]] 对技能层作为产品接口的定位。
 
 ## 实践启示
 

@@ -2,7 +2,7 @@
 
 title: "Vibe Design ≠ Vibe Coding —— 资深设计师对 AI 前端工作流的哲学批判"
 created: 2026-06-04
-updated: 2026-09-07
+updated: 2026-12-01
 type: entity
 tags: [agent-skill, frontend, design, philosophy, vibe-coding, ai-frontend, antipattern, design-system]
 sources: [raw/articles/impeccable-anomaly-vibe-design-vs-vibe-coding]
@@ -92,6 +92,20 @@ Anomaly Innovations 创始人（37 年设计 × AI 经验，公开撰文）反�
 - **Skill架构代表了比Rule更深的结构化**：Skill=命令+上下文+检测器的闭环，比声明式规则多了主动触发和反馈验证两个环节。Anomaly创始人的产品哲学进一步揭示这一点的深层意义——AI不是替代设计师，而是提供一个"永远不会累、不会忘规则的junior"。这重新定位了AI在前端工作流的角色：不是创意输出者，而是品质控制者
 
 - **这是设计领域对vibe coding的首次正式"领域拒绝"**：与Karpathy（正向接纳）和Willison（收敛为agentic engineering）不同，Anomaly创始人从37年设计经验出发，明确主张design不接受vibe coding范式。这一立场的出现预示着前端AI工具即将进入"赛道分化"阶段——原型工具vs品控工具将走向不同的技术架构
+
+- **"上下文依赖"使自然语言意图通道先天不足**：同一句"高级感"在不同品牌语境里指向不同的色彩与留白组合，prompt 能传递语义、却承载不了隐性语境约束——与"定性的、主观的"一起构成 AI 缺的是判断力而非工具的完整解释 ^[raw/articles/impeccable-anomaly-vibe-design-vs-vibe-coding.md:17-24]
+
+- **"不给成品、只给检查与改稿"是能力边界的工程化映射**：规则性检测交给 AI 承担（检测器结果可判定），优劣裁决权保留给设计师；文末推荐 impeccable 仓库，说明哲学批判必须外部化为规则集才能真正落地 ^[raw/articles/impeccable-anomaly-vibe-design-vs-vibe-coding.md:40-42]
+
+- **前端工具分化预言是判断力边界的市场表达**：原型工具服务"对错分明"域（开发者自行验证），品控工具服务"好坏分明"域（设计师最终裁决）——验证主体与失败语义都不同，两类工具必然走向不同架构而非同一工具的功能子集 ^[raw/articles/impeccable-anomaly-vibe-design-vs-vibe-coding.md:46-47]
+
+- **失败类别与专业直觉构成精确的对偶关系**：原文列举的6大专业领域——color theory、accessibility、typography、hierarchy、motion、consistency——与6大失败类别一一对应（色彩理论违反↔color theory、ARIA缺失↔accessibility、字距失控↔typography、F-pattern缺失↔hierarchy、动效吞噬注意力↔motion、组件风格跳跃↔consistency）。这不是巧合：AI的失败清单恰恰是"经验直觉"的负空间，缺哪种直觉就在哪个维度系统性出错 ^[raw/articles/impeccable-anomaly-vibe-design-vs-vibe-coding.md:24-32]
+
+- **"2-3个设计skill+一组硬规则"是经过规模校准的最小可行组合**：推荐数量本身就是信息——不是越多skill越好，而是少量结构化skill（命令+上下文+检测器闭环）覆盖主要失败面，再加一组硬规则锚定不可协商项（颜色、字号、间距）。这个配比暗示skill的边际收益递减：超过某个数量后维护成本超过检测收益，与软件工程中lint规则膨胀的教训同构 ^[raw/articles/impeccable-anomaly-vibe-design-vs-vibe-coding.md:34-37]
+
+- **三家立场构成"领域依赖的接受边界"而非普适判决**：Karpathy在软件工程正向提出vibe coding，Willison将其收敛为agentic engineering，Anomaly则从设计领域正式拒绝——三个立场并不矛盾，而是划出了同一条边界的三段：范式的有效性随产出物"对错分明程度"衰减。这为评估任何AI生成范式提供了通用判据：先问产出的验证主体是谁、失败语义是布尔还是审美 ^[raw/articles/impeccable-anomaly-vibe-design-vs-vibe-coding.md:45-47]
+
+- **内部工具先行的验证路径**：Anomaly AI Hero选择先在专业设计团队内部部署、再对外输出方法论——哲学批判的可信度来自真实工作流中的检测器命中率，而非demo效果；这与"先写checklist再谈替代"的工程化顺序一致，也是设计工具区别于代码工具的冷启动方式 ^[raw/articles/impeccable-anomaly-vibe-design-vs-vibe-coding.md:40]
 
 ## 实践启示
 

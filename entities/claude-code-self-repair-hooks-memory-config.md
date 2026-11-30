@@ -8,7 +8,7 @@ review_recommendation: strong
 review_stars: 4
 date: 2026-05-27
 created: 2026-05-28
-updated: 2026-09-07
+updated: 2026-11-30
 tags: [claude, claude-code, hooks, memory, claude-md, self-improvement, workflow]
 type: entity
 provenance_state: synthesized
@@ -72,6 +72,22 @@ Boris Cherny 这套配置的深层逻辑，是把「错误修复」从人力密�
 研究提到的 12 条规则、200 行上限是一个关键约束。CLAUDE.md 的价值不在于记录所有细节，而在于提炼高频模式。超过这个规模后规则本身的维护成本会超过收益，Claude 对规则的执行率也会下降。这意味着配置是一个持续精简的过程——每次添加新规则时，应该先删除已过时的规则，保持总规则数稳定。^[raw/articles/claude-code-self-repair-hooks-memory-config.md]
 
 另一个关键设计是 Stop 钩子中的 `stop_hook_active` 检查。这个变量防止 Claude 因为自己的修复行为触发 Stop 钩子而陷入循环。没有这个检查，Claude 可能陷入「修复→触发验证→验证认为还要修→继续修复」的死循环，消耗大量 token。^[raw/articles/claude-code-self-repair-hooks-memory-config.md]
+
+### 钩子设计：在生命周期时间轴上布防
+
+三个钩子实际分布在 agent 生命周期的三个时间点上：PreToolUse 在动作执行前（事前防御，通过 exit 1 直接阻断危险操作，如拦截 .env 写入），PostToolUse 在动作完成后即时补救（格式化、类型检查），Stop 在会话终止点做整体验收。单独依赖任何一层都有盲区，组合起来才构成纵深防御。Matcher 模式（如 Write(*.ts)、Bash(cat *log*)）的作用是把防御手段绑定到具体作用域，避免全局开销；钩子输出还会回流进模型上下文——错误信息本身就成了下一步修复的线索，这是「自动修复」得以成立的信息基础。
+
+### 记忆分层：按时间尺度与信任等级切分知识
+
+三层记忆（CLAUDE.md / /memory / Dreaming）的划分依据是知识的生命周期长度与来源可信度：项目级规律写入 CLAUDE.md（人工确认、低频、高质量），会话级学习进 /memory，后台沉淀的持久知识交给 Dreaming（全自动、高频、需后续检验）。更新方式的差异对应信任级别的差异。这个分层避免了单一记忆文件既膨胀又失焦的通病，并与 12 条规则、200 行的总量上限配合，形成「写入有门槛、总量有顶」的知识治理结构。
+
+### 自修复回路的机械细节
+
+Stop 钩子把「我完成了」从主观声明变成可验证命题：验收不过，模型就继续工作。整个回路能安全收敛依赖两道保险——stop_hook_active 重入标志切断「验证触发新一轮修复」的递归，重试次数上限（3 次）防止语义上永远无法通过的验收无限烧 token。回路结构是「验收失败 → 错误输出回流 → 读错误换思路 → 再验收」的标准反馈控制，其经验固化机制与 [[concepts/agent-self-improvement-loops]] 描述的自改进回路同构。
+
+### 人的角色：从回路执行者退到规则制定者
+
+配置前后对比的深层意义在于人工角色重新定位：之前每次人工纠正只影响当前会话，同样的错明天再来一遍；规则固化进 CLAUDE.md 后，一次纠正对所有后续会话生效。这是把人从反馈回路里抽出来、只保留在规则层面的架构选择，与 [[concepts/harness-loop-architecture]] 的回路工程思路一致；Dreaming 进一步把规则维护本身也部分自动化，与 [[concepts/memory-consolidation-decay]] 探讨的记忆固化问题相通。
 
 ## 实践启示
 

@@ -2,7 +2,7 @@
 title: "Mollick AI 进展的 32 只水獭基准"
 description: "Ethan Mollick 用「水獭坐飞机用 WiFi」这一 viral prompt 作为意外基准，4 年视觉对比跟踪 AI 在图像生成、视频生成、LLM、本地/开源模型上的整体跃迁。"
 created: 2026-06-07
-updated: 2026-09-10
+updated: 2026-11-30
 type: entity
 tags: [ai, mollick, one-useful-thing, diffusion-models, multimodal, llm, open-models, benchmark, video-generation]
 source: "[[raw/articles/the-recent-history-of-ai-in-32-otters|原文存档]]"
@@ -66,25 +66,29 @@ AI 不再是单一「聊天机器人」概念，而是分化为四类：图像�
 
 ## 深度分析
 
-### 1. 扩散模型与多模态生成代表两种截然不同的技术范式
+### 1. 两种图像生成范式：雕刻式扩散与自回归多模态
 
-扩散模型（如 Midjourney 使用的）从随机噪声出发，通过数十个步骤同时精炼整个图像，类似于从大理石块逐步雕刻雕像。而多模态图像生成（如 OpenAI、Google 的新模型）让 LLM 直接逐块添加色彩，类似于逐词生成文本的方式。这种范式转变意味着多模态模型对图像拥有更深层次的端到端控制，而非依赖外部扩散模型作为黑盒工具。 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+Mollick 把图像生成切成两代技术。以 Midjourney 为代表的扩散模型与 ChatGPT 这类 LLM「从根本上不同」：LLM 一次向前生成一个词，扩散模型则从随机噪声出发，经过数十个步骤同时精炼整张图像——他的比喻是从大理石块逐步雕刻成雕像，而非逐句写故事；它回答的不是「接下来是什么」，而是「这块噪声应该变成什么」 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:28]。
 
-### 2. 开源模型追赶闭源模型的速度远超预期
+第二代是 OpenAI 与 Google 近期推出的多模态图像生成：LLM 不再把扩散模型当外部黑盒调用，而是像逐词写文本那样逐块添加颜色，直接端到端地生成图像，从而获得对画面的「深层控制」 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:50-52]。范式差异落到实用层面有一个具体注脚：扩散模型输出随机性强，出一张合格图往往需要多轮尝试，即便是更新的 Imagen 4 也仍靠运气与反复试错 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:46]；多模态生成则能在首次尝试中执行「改成海獭、加莫西干发型、换雷蛇游戏本」这类精确修改 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:56]。Mollick 的用法也随之分化：追求视觉冲击、愿意花时间筛选随机结果时用 Midjourney，要一张确定的图时必选多模态生成器；他同时指出彼时还没有开源权重的多模态图像生成器，但预计很快会出现 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:60]。这与「锯齿前沿」的判断互为印证：各模态在不同时点各自跳跃，工具选择必须按任务而非按「最强模型」来做（参见 [[entities/jagged-ai-frontier-mollick]]）。
 
-Mollick 的个人电脑跑 Flux 生成的图像质量已接近顶级闭源模型，Tencent 的 HunyuanVideo 能在本地运行并生成视频。这表明开源/本地模型已跨越「能用」的门槛，在多数任务上具备与闭源顶级模型竞争的能力。开源模型的迭代周期通常只落后闭源模型几个月，AI 能力民主化正在加速。 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:40-45,90-91]
+### 2. 开源权重的「数月之差」：追赶速度才是最大变量
 
-### 3. AI 生成内容以假乱真的时间线被严重低估
+Mollick 强调的第二个事实常被忽略：开源不是「永远落后一个身位」，而是以月为单位贴着前沿走。他用自己 PC 的显卡跑 Flux 生成了一张高质量水獭图，质量「与最好的闭源模型相当接近」——这不是数据中心的服务，而是一台家用电脑的产出 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:42]。视频侧同样如此：腾讯 HunyuanVideo 用同一水獭 prompt 生成的结果「丑得吓人」，但它是在家用电脑而非大型数据中心上跑出来的 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:90]。连最依赖从头推理的 TikZ 盲画测试里，开源侧最强的 DeepSeek r1 也只是「比 Gemini 等闭源模型差一点」，Mollick 预期它会继续改进，并总结开源权重模型整体「通常只落后前沿几个月」 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:78]。
 
-从 2022 年「融化毛皮」到 2025 年具备音效的真实感视频，同一文本 prompt 产生可信视频的时间不到三年。这个速度远快于大多数分析师的预测，意味着社会需要更快适应一个「无法辨认真假图像与视频」的世界。 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:30-31,86-98]
+把这条线与能力曲线叠在一起看，问题就不是「开源什么时候赶上」，而是「赶上之后意味着什么」：高质量生成能力会以极低的边际成本扩散到任何有显卡的人手里。Mollick 在结尾把两个趋势并置——从图像、视频到 LLM 代码生成仍在快速进步；开源权重模型虽非普遍达到闭源水准，但往往只落后最先进水平数月 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:94]。对企业侧的含义与 [[concepts/local-vs-cloud-agent-deployment-strategy]] 一致：隐私敏感、成本可控的工作流已可把开源本地模型当作正式选项（另见 [[concepts/open-source-ai-ecosystem]]）。
 
-### 4. 代码绘制测试揭示空间推理的「火花」
+### 3. 盲画测试：TikZ 水獭作为「真理解」的探针
 
-用 TikZ（一种不适于绘图的数学语言）测试 AI 时，GPT-4 绘制的独角兽曾被视为 AGI「火花」的证据。后续模型（如 Gemini 2.5 Pro）在这类无先验知识的任务上表现更佳，表明模型在从头推理空间关系，而非仅从训练数据中重组模式。这对理解当前 AI 的真实能力边界有重要意义。 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+水獭基准最锋利的变体是「用代码画图」。Mollick 的设计意图很明确：切断视觉反馈、切断预训练图像模式，逼 AI 仅凭代码指令作画——「像让人蒙着眼、只靠数学指令作画」 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:64]。TikZ 之所以是理想探针，是因为这个语言本身极不适合绘图（名字的递归展开就是「TikZ ist kein Zeichenprogramm」——「TikZ 不是绘图程序」），训练数据极少，模型无法靠「记住」训练语料来作弊，只能自己造。正因如此，当年那篇影响巨大的论文才会把 GPT-4 用 TikZ 画出的独角兽视为 LLM 可能拥有 AGI「火花」的证据 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:66]。
 
-### 5. 多模态工具类型已高度分化且各有明确用途
+对照实验给出了纵向刻度：旧版 GPT-4 画「水獭上飞机用 WiFi」时「运气差了些」 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:70]；到了 Gemini 2.5 Pro，画出的水獭已经成形——尽管模型把「on a plane」理解成字面义，让水獭坐在了机翼上，但若独角兽已算「火花」，这无疑是更大的跃进 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:74]。Mollick 的关键论断在图像之外：这些图本身并不重要，重要的是「模型在从头推理空间关系」——这正是「火花」论文作者认为系统不只是模式匹配、而是在发展出接近真实理解的东西的理由 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:82]。这个方法论对评测设计的启发与 [[concepts/agent-evaluation-benchmark-frameworks]] 中「用低覆盖任务区分记忆与推理」的思路相通：要测真实能力，就设计训练数据覆盖不到的任务。
 
-AI 已分化为四大类：图像生成（Midjourney/Flux）、视频生成（Runway/Veo 3）、LLM 文本/代码、及本地/开源模型。Mollick 明确指出他会根据目标选择不同工具——追求视觉冲击时用 Midjourney，追求精确控制时用多模态生成器。这种分化意味着不存在「全能最佳」工具，专业使用者需要理解各模态的能力边界。 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:26-31,56-60]
+### 4. 三年之内：能力跃迁 × 普及速度 = 治理难题
+
+水獭序列最直观的部分是时间压缩。2024 年 7 月最好的视频生成器 Runway Gen-3 alpha 生成的同题画面尚且粗糙 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:86]；不到一年，Google Veo 3 用同一句 prompt 产出了写实视频，连音效都是 100% AI 生成 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:88]。Mollick 请读者回看 2022 年 Midjourney 那张首图：从文本 prompt 生成抽象的毛团，到生成带音效的写实视频，间隔不到三年 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:98]。
+
+真正的治理难题来自两个趋势的乘积而非单项能力：生成质量好到足以骗过大多数人，同时这些能力经由开源模型广泛可得、「极难监管或控制」 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:96]。Mollick 由此给出判断：必须为一个「无法分辨真实与 AI 生成图像、视频」的世界做准备，影响从娱乐内容一直延伸到对在线信息的信任 ^[raw/articles/the-recent-history-of-ai-in-32-otters.md:96]。这也解释了他为何在方法论上坚持「简单、可重复、跨模态」——水獭基准的价值不在测得多深，而在让任何人在四年尺度上亲眼验证跃迁速度，把「AI 进展快」从抽象判断变成可复核的经验事实。这条长周期纵向对比路线，与 [[entities/three-years-gpt3-gemini3-mollick]] 的三年跨代对比构成互补证据（内容生成的整体脉络另见 [[concepts/media-generation]]）。
 
 ## 实践启示
 

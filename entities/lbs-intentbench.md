@@ -2,7 +2,7 @@
 
 title: "LBS-IntentBench — 首个真实出行隐式意图评测基准"
 created: 2026-05-07
-updated: 2026-09-10
+updated: 2026-12-01
 type: entity
 tags: [lbs, intent-benchmark, agent, spatio-temporal, gaode, evaluation, implicit-intent]
 sources: [raw/articles/lbs-intent-bench-lbs-intentbench]
@@ -68,18 +68,31 @@ review_category: tech
 
 ## 深度分析
 ### 隐式意图推理的技术本质
-LBS-IntentBench 揭示了一个核心命题：在真实出行场景中，用户的"想去哪儿"并非直接告知，而是从碎片化行为信号中动态推断。这与传统的指令遵循 benchmark（如 GPS 导航任务）有本质区别——后者的输入已包含完整目的地信息，而隐式意图推理需要模型自主完成"信号→意图"的映射。 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md]
+LBS-IntentBench 揭示了一个核心命题：在真实出行场景中，用户的"想去哪儿"并非直接告知，而是从碎片化行为信号中动态推断。这与传统的指令遵循 benchmark（如 GPS 导航任务）有本质区别——后者的输入已包含完整目的地信息，而隐式意图推理需要模型自主完成"信号→意图"的映射。原文将评估对象界定为"从海量隐式信号（点击、搜索、导航片段）里精准推理用户深层意图的能力——而非执行明确指令"：点击、搜索、导航片段这一信号三元组，构成了意图推断输入空间的最小完备集，任何单维信号都无法独立消解意图歧义。 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md:16-18]
 
 ### 多意图排序的瓶颈根源
-Exact Match（全排序正确率）<60% 背后反映的是：**模型擅长单点推理（Top-1 尚可），但缺乏跨意图的全局一致性建模能力**。当多个潜在意图在语义空间中距离相近时，模型缺乏明确的机制来建立"为何 A 优先于 B"的全局判断逻辑。这意味着即使感知层（知道用户可能想去哪儿）已接近瓶颈，决策层（为什么最终选择 A 而非 B）仍是未解决的难题。 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md]
+Exact Match（全排序正确率）<60% 背后反映的是：**模型擅长单点推理（Top-1 尚可），但缺乏跨意图的全局一致性建模能力**。当多个潜在意图在语义空间中距离相近时，模型缺乏明确的机制来建立"为何 A 优先于 B"的全局判断逻辑。这意味着即使感知层（知道用户可能想去哪儿）已接近瓶颈，决策层（为什么最终选择 A 而非 B）仍是未解决的难题。 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md:25]
 
 ### 三类干扰项的设计逻辑
 - **时序错位**：模拟真实用户兴趣的衰减特性——沉寂意图不等于消失意图，模型需要建模时间维度的衰减曲线
 - **约束违背**：检验模型是否能识别"表面合理但属性冲突"的陷阱（如给无儿童用户推荐亲子乐园），这要求模型整合用户画像的多个维度
-- **因果倒置**：将已发生的意图当作候选，考察模型是否建立了时序因果的推理链
+- **因果倒置**：将已发生的意图当作候选，考察模型是否建立了时序因果的推理链 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md:21]
+三类陷阱并非随意构造，而是分别攻击意图推理的三个正交维度（时间一致性、画像一致性、时序因果），使 CCI 任务能精确定位模型失效发生在哪一维——这是干扰项"系统化"相对于随机扰动的真正评测学价值。
 
 ### 开源小模型性价比的启示
-Qwen3.5-35B-A3B 在 POI 语义理解和事实检索上逼近顶级闭源模型，且适合车机/移动端部署。这意味着**出行领域的隐式意图推理不一定需要千亿参数大模型，轻量级模型通过专项优化可获得较高性价比**。这对边缘部署场景（车载导航、移动端）具有直接工程价值。 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md]
+Qwen3.5-35B-A3B 在 POI 语义理解和事实检索上逼近顶级闭源模型，且适合车机/移动端部署。这意味着**出行领域的隐式意图推理不一定需要千亿参数大模型，轻量级模型通过专项优化可获得较高性价比**。这对边缘部署场景（车载导航、移动端）具有直接工程价值。 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md:24]
+
+### 长序列事实检索与计数缺陷的能力定位
+GPT-5.4 在约 150 条的长序列事实检索中准确率仅 6.1%，同任务 Qwen3.5 系列达 70% 左右——差距不在知识储备，而在"从大量无关信号中提取目标信息"的底层感知与计数能力。这提示：出行推荐类系统的能力分层中，抗干扰的事实检索应作为独立维度评测，而非笼统归入"知识问答"；对训练侧，则指向增加长序列干扰样本占比与引入计数验证辅助任务。 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md:27]
+
+### 双轨评测数据的设计意图
+评测数据采用"微观+宏观"双轨：微观轨是用户意图基础数据集与出行基础数据集（全量匿名化），支撑隐式意图推断与时序建模；宏观轨是全国 34 省公共 POI 知识库（省市区、类型、描述），支撑事实检索与物理常识校验。双轨与三维任务架构一一映射——数据结构本身就是能力分层声明，为后续领域 benchmark 提供了"能力→数据"对齐的设计范式。 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md:29-30]
+
+### 真值共识机制：主观意图评测的客观化
+意图排序天然主观，单裁判真值不可信。双阶段共识机制——6 个独立 LLM 裁判统一协议评判、5/6 共识后升级 5 名领域专家盲审、≥80% 专家共识才采纳——用多层过滤把主观判断收敛为可信真值。这是 LLM-as-judge 在高主观性任务上的强化形态：裁判规模、共识阈值与人类专家终审三个参数共同决定真值质量，可复用于任何"排序/偏好"类评测的真值构建。 ^[raw/articles/lbs-intent-bench-lbs-intentbench.md:31]
+
+### 在高德 LBS 评测与 Agent 谱系中的位置
+LBS-IntentBench 与 [[entities/gaode-routing-dual-pathway-mobilitybench-transitlm-2026|高德双通路出行基准（MobilityBench/TransitLM）]]、[[entities/mapsatisfybench-map-agent-satisfaction-eval-gaode-pku|MapSatisfyBench 地图 Agent 满意度评测]] 构成高德系 LBS 评测矩阵：本基准考隐式意图推断，MobilityBench 侧重显式路线规划与 TransitLM 生成式检索，MapSatisfyBench 考地图 Agent 任务满意度，三者大致覆盖"意图→规划→执行满意度"链路。与 [[entities/amap-proactive-agent-lbs-spacetime|高德主动式 LBS 时空 Agent]] 则形成"评测基准 ↔ 落地形态"的对照——基准验证的意图推断能力，正是主动式 Agent 意图预测模块的准入门槛。方法论上，其"真实数据 + 物理约束 + 主观意图客观化"的组合，在 [[concepts/agent-evaluation-benchmark-frameworks|Agent 评测基准框架]] 中属于真实世界难测评的一极。
 
 ## 实践启示
 ### 对 LBS 产品设计的建议

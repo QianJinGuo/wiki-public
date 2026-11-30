@@ -1,7 +1,7 @@
 ---
 title: "Motus 2：自进化通用世界模型（策略/仿真/评估三接口共享权重）"
 created: 2026-09-12
-updated: 2026-11-11
+updated: 2026-11-30
 type: entity
 tags: [world-model, embodied-ai, dexterous-manipulation, self-evolution, mbrl, test-time-planning, video-action-model, agent-planning, model-based-rl, shengshu, arxiv]
 sources: [raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026]
@@ -56,19 +56,19 @@ Motus 2 从推理与训练两个阶段实现自进化闭环，避免真实机器
 
 ### 五级路线坐标：从 L3 行动迈向 L4 自主智能体
 
-朱军团队五级路线以「互动、反馈、自主完成任务」为进阶依据，前代 Motus 攻克 L3，Motus 2 抢滩 L4。横向对照：DeepMind Genie 探索可交互环境生成，World Labs 分梳「渲染器/模拟器/规划器」，Motus 2 差异是让生成的未来参与动作比较、评价反过来改善策略。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:257-277]
+朱军团队五级路线——生成世界、与世界交互、在世界中行动、自主世界智能体、世界组织者——以「与环境互动、利用反馈、自主完成任务」为进阶依据。前代 Motus 攻克 L3「在世界中行动」，Motus 2 则向 L4「自主世界智能体」抢滩：它不再只是长出双手的世界模型，而是第一次让「行动→预测→评估→反馈→再学习」构成完整生命周期闭环。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:257-277] 横向对照同期竞争者更能看清差异点：DeepMind 以 Genie 探索可交互环境生成，李飞飞 World Labs 用「渲染器/模拟器/规划器」分梳功能边界，二者都还停留在「生成/模拟」层；Motus 2 的增量是让生成的未来直接参与动作比较、让对结果的评价反过来改写策略分布——世界模型第一次同时扮演了环境与裁判两个角色。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:263-269] 这也解释了生数产品线的内在逻辑：Vidu 积累世界动态的生成能力，Vidu S1 探索实时交互，Motus/Motubrain 把预测与机器人可执行动作挂钩，Motus 2 再补上评估与改进——各代产品环环相扣，指向同一张五级坐标系。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:267-273]
 
-### 数据金字塔的消融证据：人类 Scaling Law 与「临门一脚」
+### 消融证据的两根支柱：人类数据 Scaling 与感知补丁
 
-两组关键数字：双目人类数据从 2,000 增至 20,000 小时，人类动作预测误差平滑持续下降，[[concepts/scaling-laws|Scaling Law]] 在具身数据上依然成立；仅用人类数据预训练，真机平均成功率只有 51%，叠加 100 多小时领域对齐即达 84%（+33 个百分点）——人类数据供常识，机器人数据管身体适应，最贵数据压到最后一环。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:205-217]
+深度分析必须落在消融数字上。第一根支柱是数据结构：双目人类数据从 2,000 增至 20,000 小时，模型对人类动作的预测误差平滑持续下降，说明 [[concepts/scaling-laws|Scaling Law]] 在具身数据上并未失效；更关键的是迁移对照——仅用人类数据预训练，真机平均成功率只有 51%，叠加 100 多小时领域对齐即达 84%（+33 个百分点）。人类数据供物理常识，机器人数据管身体适应，最贵的数据被压缩到最后一环，这为行业提供了一条「两头便宜中间贵」的数据配方。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:205-217] 第二根支柱是感知补丁：单帧视觉「没有过去、看不见受力」，两个缺陷各有数字背书。记忆侧默认有界滑动窗口，对比全历史自回归与 MemoryWAM 式混合记忆（近期帧+锚点帧+压缩 token），长上下文版成功率 57.5%；触觉侧轻量专家复用主模型中间计算，在抽纸杯/撕纸等接触力敏感任务上把成功率从 60% 提到 72.5%（+12.5 个百分点）。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:219-255] 两根支柱共同说明：84% 不是端到端黑箱的偶然成绩，而是每个设计选择都能被单独摘出来验证的工程结果。
 
-### 记忆与触觉：两个被消融数字验证的补丁
+### 评估器即瓶颈：共享权重 critic 的结构含义
 
-单帧视觉「没有过去、看不见受力」，对策各有数字背书：记忆侧默认有界滑动窗口，对比全历史自回归与 MemoryWAM 式混合记忆（近期帧+锚点帧+压缩 token），长上下文版成功率 57.5%；触觉侧轻量专家复用主模型中间计算，在抽纸杯/撕纸任务上把成功率从 60% 提到 72.5%。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:219-255]
+把价值评估压进共享权重而不做外挂 critic，是一个比「省参数」深得多的架构决策。三个角色共用同一套参数、按输入方式切换：普通控制只生成动作，需要规划或策略优化时才调用预测与评估能力^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:106-124]——这意味着评判与行动共享同一套世界理解，评估器打的分天然对齐策略所面对的动力学，避免了外挂 reward model 与策略「两张图景」造成的评分漂移。但硬币的另一面同样结构性：Best-of-N 的收益上限受价值评估器可靠性约束，若打分系统性失真，推理时规划会以高置信度选错动作；MBRL 的奖励又全部来自模型推演，推演偏离真实物理时，错误会直接进入策略梯度^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:144-176]。因此「评估器即瓶颈」：自进化的天花板等于世界模型的保真度，而非算力或数据量。这一判断与 [[entities/parallelworld-test-time-scaling-agentic-embodied-reasoning-2026|ParallelWorld 测试时规划]] 的前提一致——推演环境必须足够可信，测试时扩展才有意义。
 
 ### 冷静面：自进化闭环的边界条件
 
-团队自认两块硬骨头：触觉跨本体迁移、长时程预测的绝对稳定性。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:279-281] 可推出两点结构性依赖：Best-of-N 的收益上限受价值评估器可靠性约束，打分失真则系统性选错；MBRL 奖励全部来自模型推演，推演偏离真实物理时错误直接进入策略梯度——自进化的天花板等于世界模型的保真度。这一「评估器即瓶颈」判断与 [[entities/parallelworld-test-time-scaling-agentic-embodied-reasoning-2026|ParallelWorld 测试时规划]] 的前提一致：推演环境必须足够可信。
+团队自己点出两块硬骨头：触觉跨本体迁移、长时程预测的绝对稳定性。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:279-281] 顺着这两条可以推出闭环的适用边界：其一，推演误差随推演步数复利放大，长时程规划的可靠性受限于世界模型的绝对稳定性，故闭环天然偏好短时程、可频繁回到真实世界重规划的工况；其二，触觉专家目前绑定特定本体的接触传感，跨本体迁移未解，意味着「自进化」的可移植性仍以本体为界。不过 65%→72.5%→75% 的阶梯已经证明了范式本身：在没有人类外部干涉的条件下，机器人依靠自己的推演与评价实现了策略的持续进化^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:172-176]。从这个意义上说，Motus 2 的最大贡献不是某一百分比的成功率，而是给出了「评估器作为第三接口」这一可复制的架构原语——世界模型由此从「能预言」升级为「能判断好坏并据此改进自己」。^[raw/articles/motus-2-self-evolving-world-model-dexterous-manipulation-2026.md:279-285]
 
 ## 实践启示
 

@@ -4,7 +4,7 @@ title: "Karpathy × Boris 访谈：Software 3.0 时代编程完整地图"
 type: entity
 tags: [claude, llm]
 created: 2026-05-21
-updated: 2026-09-07
+updated: 2026-11-30
 review_value: 7
 review_confidence: 7
 sources: [raw/articles/karpathy-boris-software3-llm-era-programming-2026]
@@ -31,15 +31,31 @@ review_category: practice
 
 ## 深度分析
 
-**Software 3.0 范式重新定义了编程的本质活动。** Karpathy 提出传统代码=Software 1.0，神经网络权重=Software 2.0，Prompting=Software 3.0——编程从"写代码"变为"向上下文窗口填充什么"。 这个框架的意义在于：它把 AI 编程工具的竞争从"代码生成速度"拉回到"上下文工程能力"的竞争。 ^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md]
+### 一、范式跃迁：LLM 是新计算机，编程从"写代码"变为"决定往上下文里放什么"
 
-**"模型是幽灵而非动物"——理解 AI 的非自主性是高效使用的前提。** Karpathy 的这个比喻精确捕捉了当前 LLM 的本质：模型没有内在动机，不因惩罚而更努力，因鼓励而更有斗志——它只是数据和奖励函数塑形的统计模拟电路。 这个认知直接指导使用策略：与其情感沟通，不如优化输入的上下文质量。 ^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md]
+Karpathy 的三层坐标：传统代码是 Software 1.0，神经网络权重是 Software 2.0，Prompting 是 Software 3.0——"你往上下文窗口里塞什么，就等于你在编程"。^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:22-26] [[concepts/context-engineering]] 因此升格为一等学科：上下文的内容与结构就是这个时代的源代码。
 
-**锯齿状智能是当前 AI 最重要的产品特性，需要系统性应对。** 模型在高度可验证领域（代码、数学）几乎超越所有人类，但在其他领域可能表现愚蠢——这不是能力上限，而是能力分布的结构性特征。 这个特征意味着，任何 AI 产品的工程化都需要明确划定"AI 自主区"和"人类监督区"，而非盲目扩展 AI 权限。 ^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md]
+最有说服力的注脚是 Menu Gen：Karpathy 用 vibe coding 搭出 OCR、图像生成、Vercel 部署的完整应用，随即被人用 Gemini + Nanobanana 在像素层面一步渲染超越——输入一张图、输出一张图，不需要任何传统应用逻辑，这个 App"理论上不该存在"。^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:23-25] 范式切换不是让旧应用变慢，而是让几层抽象整体蒸发。对照 Boris 的证词——Claude Code 是"违背 PMF 的赌注"，为还不存在的模型提前建 harness，模型每次更新都在增长上兑现^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:19-20]——两条建设主线由此清晰：以 agent 为基座的运行时（[[concepts/agent-as-software-3-0-substrate]]）与为未来模型预建容器的前瞻工程（[[entities/claude-code-harness-deep-understanding]]）。
 
-**"外包思考，但不能外包理解"——人类在 AI 时代的不可替代角色是因果推理和约束判断。** Karpathy 举的具体例子（邮箱不是用户 ID 的设计决策） 揭示了一个关键原则：人类负责定义问题边界和约束条件，AI 负责在给定框架内的执行优化。这一原则适用于从产品设计到工程架构的一切决策层级。 ^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md]
+更深一层常被"编程更快了"掩盖：广义信息处理正在可自动化——把一批文档丢进模型，就能重新编译出全新的知识结构。OpenClaw 的安装即为例证：载体从 shell 脚本变成一段文字，Agent 自己读环境、循环里 debug 自装完成，核心问题变成"该给 agent 哪一段文字"。^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:27-29]
 
-**AI 编程工具的护城河正在从"模型能力"转向"工程系统成熟度"。** Boris 提到 Claude Code 是在为还不存在的模型提前建好 harness ，而 Karpathy 建议创业者去造 RL 环境而非追模型逃逸速度 。这表明，基础设施和工程闭环的竞争价值正在超过模型能力本身的竞争价值。 ^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md]
+### 二、Agent 时代的工作流：人退到调度与 spec，执行整体下沉
+
+Boris 的证词很直接：他只关心循环怎么跑、agent 间依赖怎么自动解决、CI 怎么自维护，"执行全部交出去了"。Karpathy 补上另一半职责——specification 与 plan：关键不是现成的 plan mode，而是和 agent 共同设计极细的 spec——人定大框架和约束，agent 填空。^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:37-38] 这与 [[concepts/specification-driven-agent-development]] 同构：spec 精度取代代码技巧，成为质量的第一变量。
+
+分工的边界由"能否验证"划定，而非"难不难"。"邮箱不是用户 ID"（Stripe 邮箱匹配登录邮箱分 credits）这类业务约束 agent 做不了；PyTorch 是 keepdims 还是 keepdim 这类 API 细节则彻底不需要人记。但底层原理的理解不能丢：tensor 的 storage/view、何时在无意义拷贝内存，得自己知道。^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:39-41] 可执行、可自查的部分下沉给 agent，不可验证、涉业务语义的上浮给人——[[concepts/agentic-engineering-paradigm]] 所谓"约束上移"。
+
+### 三、锯齿状智能与可验证性：能力边界的经济学解释
+
+模型能力不均匀是结构而非缺陷：代码、数学等高度可验证领域几乎胜过所有人类，脱离则显得很蠢。两层成因：最先进的模型靠 RL 调出来，答案对就加分，而代码恰好最容易验证；实验室又按经济价值往训练分布里塞数据——GPT-3.5 到 GPT-4 棋力突增，更可能是预训练数据里加了大量棋谱。"模型不是动物，是幽灵"：没有内在动机，发火不会更努力、鼓励不会更有斗志，只是数据和奖励函数塑形的统计电路——理解这点，用起来才会准。^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:31-34] 这与 [[concepts/verifier-paradox]] 印证：可验证性决定 RL 能攻到哪里，也就决定锯齿长成什么形状。
+
+创业建议随之而来：写代码成本降 100 倍后，网络效应、规模经济、垄断资源依然有效；方向是别追大模型的逃逸速度，去造自己的 RL 环境——可验证性决定哪些领域先被攻破，垂直 RL 环境和数据集是尚未开发的杠杆。^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:48-49] 构造出可验证闭环（[[concepts/rlvr-reinforcement-learning-verified-reasoning]]）的人，就把锯齿的刃口引向自己的领域。
+
+### 四、教育与抽象层级：什么可以外包，什么不能
+
+"人还剩什么"的答案汇聚为一句话——"你可以外包思考，但你不能外包理解"。组织层面已显形：Claude Code 团队里工程经理、产品经理、设计师、财务都在写代码——写代码不再需要专业程序员。^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:45-47] 执行成本降一个量级后，稀缺资源从实现能力位移到判断能力。
+
+教育端要重设筛选：算法题筛的是上一代能力；替代方案是让候选人做完整系统，再用十个 Codex/Claude 实例攻击，谁撑住谁是这个时代的工程师。印刷机类比：书成本降 100 倍后识字率从 10% 升到 70%，但作家仍存在——未来人人都会编程，工程师的核心能力从"写代码"变成"知道该让 AI 写什么、什么条件绝对不能省"。抽象层每上移一层都淘汰一类记忆型技能（keepdims），也放大定义问题、划定约束的判断力（邮箱≠用户 ID）——这正是"执行交给模型，方向留给人"的完整含义。^[raw/articles/karpathy-boris-software3-llm-era-programming-2026.md:52-57]
 
 ## 实践启示
 

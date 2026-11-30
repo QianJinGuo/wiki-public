@@ -1,7 +1,7 @@
 ---
 title: "线性注意力到 KDA：固定状态如何演进，以及它在 vLLM 里怎么跑"
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-11-30
 type: entity
 tags: [linear-attention, kda, delta-net, gdn, kimor, kimi-linear, glm-5-3-flash, vllm, prefix-cache, kv-cache, chunk-wise-parallel, tencent, ai-infra]
 sources:
@@ -64,21 +64,25 @@ vLLM 的 Continuous Batching 把批处理从 request 维度改成 token 维度�
 
 ## 深度分析
 
-### 四次演进其实是三个正交问题的叠加
+### 代数结构是贯穿演进史的隐形约束
 
-把 DeltaNet/GDN/KDA 摊开看，它们分别在修不同的问题：DeltaNet 修"重复写入导致爆炸"（残差覆写），GDN 修"没有主动遗忘"（整张状态衰减），KDA 修"遗忘粒度太粗"（按通道）。三者叠加才得到 KDA 的更新式，而每一步都受同一个约束——**新机制不能破坏 chunk 并行的代数结构**。这条约束解释了为什么"逐元素遗忘"这个显然更强的表达没有被采用：它会让转移矩阵失去"对角 + 秩一"的共享结构，并行算法的优势随之消失。**表达力不是免费的，它的价格是并行度。**^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md]
+回看整条演进链，每一个"表达力升级"的决策点上都站着同一个否决者：分块并行的代数结构。DeltaNet 的残差写入本身并不神秘——把状态矩阵 S 看成从 key 预测 value 的线性模型，写入门 β 就是"以 β 为学习率、对当前样本做一步梯度下降"，Delta Rule 因此可以被完整地改写为一个重建问题再重新推导出来^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:364-372]；GDN 的遗忘门同样有训练视角的解释：对快权重施加 L2 正则，取 α = 1−βλ，遗忘就是快权重衰减^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:384-404]。但真正让 DeltaNet 能扩展到大模型规模的，是 Yang 等人 2024 年用 WY 表示把连乘的转移矩阵压缩成低秩形式、设计出 chunk 并行算法^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:119-119]。KDA 把遗忘门升到每 key 通道后，所有 value 行仍共享同一个右乘转移，更新保持"对角矩阵 + 秩一修正"的结构；而看起来更强的逐元素遗忘之所以被放弃，正是因为它破坏这种共享结构、使高效分块并行算法无法沿用，门值数量还会从 head_dim 涨到 head_dim_v × head_dim_k——**表达力与并行效率的取舍，本质是代数结构决定并行上限**^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:151-153]。
 
-### 固定状态是"带宽换容量"的交易，不是免费的午餐
+这组约束还解释了一个容易被忽略的细节：k 为什么必须做 L2 norm。归一化保证转移矩阵 I−βkk^T 在 k 方向的特征值为 1−β、正交补空间上为 1，谱范数不超过 1，旧状态只缩不涨；对 KDA 而言，正交方向不受残差写入影响但仍受遗忘门作用，完整旧状态转移同样不放大^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:1504-1546]。数学保稳定、代数保并行，两者共同构成这类机制"能工业化"的前提。
 
-线性注意力用 O(1) 的状态读写换掉了 O(N) 的 KV 读取，代价是容量有损。理解这一点才能正确看待 Hybrid：它不是"折中方案的妥协"，而是**在两类访问模式之间分配预算**——让多数层走便宜的聚合，少数层保留精确召回。这也解释了为什么长上下文能力仍要看 Full Attention 层的比例与位置，而不是只看"用了线性注意力"这个标签。^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md]
+### 固定状态是"带宽换容量"的预算分配
 
-### Prefix Cache 的真正难点是"对齐"而不是"存储"
+线性注意力的出发点，是用固定状态的 O(1) 显存占用与读取，替换 KV Cache 随上下文的线性增长^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:63-65]。但固定容量必然带来有损压缩：长文本 needle-in-a-haystack 与精准召回会退化；门控与 Delta Rule 改善的只是信息的选择与写入方式，**不会让固定状态拥有无限容量**^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:195-199]。因此 Hybrid（[[concepts/attention-mechanism]]）不是"折中方案的妥协"，而是把两类访问模式显式分配给不同层：线性层承担低成本的历史聚合，Full/Sparse Attention 层保留直接的历史访问通道。代价同样要算清楚——只要保留需要完整历史 KV 的全注意力层，这些层的 KV Cache 仍随长度线性增长；稀疏注意力减少的是访存量，KV 仍全部保存^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:201-201]。评估一个 Hybrid 架构的长上下文能力，应看 Full/Sparse 层的比例与位置，而不是"用了线性注意力"这个标签。
 
-线性层的 state 是定长的，存起来比 KV 简单；难点在于它必须和 attention 的 block 体系**共享同一套 page 语义**，否则调度器要维护两套分配逻辑。作者的解法（放大 attention block_size + padding state）本质是用空间换统一：把两种不同形状的缓存对齐到同一 page size，从而复用同一张 block table、同一套 prefix caching 与 APC 逻辑。这是典型的"在系统层解决模型层异构"的做法。^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md]
+### Prefix Cache 的难点是 page 语义对齐与快照放置
 
-### 推测解码与线性注意力天然冲突
+线性层的 state 是定长的，存储本身不难；难在它必须挤进 attention 的 block 体系，共享同一套 page 语义。vLLM 的做法是让"一份 state 的字节数 = attention 一个 block 的单层 page size"：GLM-5.3-Flash 的一份 KDA state 为 542,720B（conv_state 18,432B + recurrent_state 524,288B），MLA 每 token 1024B，于是 block_size 被放大到 128 × cdiv(542720, 128×1024) = 640，state 再 padding 到 655,360B、多出约 20.7% 填充——用空间换统一，这是典型的"在系统层消化模型层异构"^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:491-530]。
 
-推测解码的前提是"接受后能回滚、拒绝后能重放"，KV Cache 天然支持这一点（按位置截断即可）；线性层的状态是累积量，**必须显式保存检查点才能回滚**。这类"语义差异导致工程代价"的例子说明：混合架构的推理栈不能简单复用纯 Transformer 的优化，每一处都要重新推导不变量。^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md]
+对齐之后真正微妙的是"快照放哪"。开启 Prefix Cache 的 align 模式只保存每个 scheduler step 最后一个 token 的 S，且仅当该 token 落在 i × block_size 边界时才把该 block 注册进前缀缓存^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:630-639]。这套大 block_size + 尾部单快照的方案放到在线业务立刻暴露两个痛点：共享前缀在中间分叉时，第一个请求登记的尾部 S 已混入它自己的用户问题，后来的请求连一个整块都命中不了；block_size 从 64 膨胀到 640 后匹配粒度粗了 10 倍以上，不足 640 的短前缀与尾部余数都无法复用、必须重新 Prefill^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:671-675]。vLLM 的两步解法都借力 Full Attention：借鉴 Marconi 的思路，不预猜公共前缀，等第二个请求到来时从 Full Attention 的命中长度反推出分叉点，让它顺路把分叉点处的 S 存下来，供第三个及以后的请求直接复用^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:677-705]；再把 hash 维度与物理 block_size 解耦，引入能整除 block_size 的更小 hash_block_size 实现 cache_partial_block^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:707-712]。
+
+### 状态语义决定工程形态：推测解码与 Decode 写放大
+
+KV Cache 与 conv_state 存的都是逐 token 独立的向量，被拒绝的 draft token 不会污染历史；唯独递归状态 S 是所有 token 原地混合更新的同一个矩阵，一旦把最终被拒绝的 draft token 更新进去，历史状态就被不可逆地污染。因此默认方案必须为每个请求额外分配 num_speculative_blocks 个物理块，把每个候选 token 更新后的 S 分别落盘到不同槽位，验证后按 num_accepted_tokens − 1 的索引偏移直接选中干净状态，完成逻辑回滚^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:756-762,777-796]。Decode 侧还有一层代价：align 模式下每跨过一个 640 边界都要把整份 S precopy 到新块，高频读写 S 既成带宽瓶颈，又可能把缓存池里真正高频复用的 Prompt 快照冲刷掉，于是又演化出稀疏缓存保留与 ReplaySSM（缓冲近期递推输入、按窗口 flush 写回）两条优化路线^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:744-752]。值得注意的是方法适用性不等于实现覆盖范围：ReplaySSM/RecoverSSM 在方法上对 GDN 和 KDA 都可用，能否启用取决于 vLLM 是否已为该模型接入相应实现——这些"语义差异导致工程代价、且每一处都要重新推导不变量"的边界，正是混合架构推理栈（[[concepts/speculative-decoding]]）无法照搬纯 Transformer 优化的根源^[raw/articles/linear-attention-kda-30k-deep-dive-tencent-2026-10-29.md:753-754]。
 
 ## 实践启示
 

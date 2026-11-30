@@ -1,7 +1,7 @@
 ---
 title: "ScholarEvolve：让 Agent 读论文改自己的 Harness（UCSB × 微软）"
 created: 2026-10-21
-updated: 2026-11-14
+updated: 2026-11-30
 type: entity
 tags: [agent, harness, self-evolving, rsi, research-automation, benchmark]
 sources: [raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026]
@@ -76,21 +76,29 @@ AppWorld Challenge 的意义在于检验泛化：测试集包含训练与验证�
 
 ## 深度分析
 
-### 把「改进信号源」从自身经验换成外部文献
+### 信号源替换：从「内省」到「文献」的自我改进重构
 
-自我改进的常规路线（反思复盘、经验沉淀、失败轨迹分析）有一个共同天花板：能提出什么改进，受限于 Backbone 模型已有的知识。ScholarEvolve 的关键一步是引入模型知识之外的信号源——arXiv 上的最新研究，让「模型没见过的机制」也能进入候选池。这条路线与 [[concepts/agent-self-improvement-loops]] 中按改进信息源分类的框架互补：它不是让 Agent 更会反思，而是让它会「查资料」。
+主流的 Agent 自我改进路线——反思复盘、经验沉淀、失败轨迹分析——共享同一个隐含假设：改进所需的知识已经在模型内部或历史轨迹里。Meta Harness 一类的自动优化把这个假设推到了明处：Coding Agent 从失败轨迹提出修改方案，但正如原文指出的，如果一个问题还没出现，或者模型本身不知道某种更好的解决方法，它就很难主动探索相应的改进方向^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:26-28]。ScholarEvolve 的重构因此不是流程层面的，而是信息源层面的：它把改进候选的生成分布从「模型参数 + 自身轨迹」扩展到「模型参数 + 全世界研究者的公开产出」。这也是它与 [[concepts/agent-self-improvement-loops]] 中经验内化一类方法的本质区别——反思只能挖掘已有经验中的模式，而文献检索能引入模型参数中根本不存在的机制。这个类比的原始出处是论文自己的设问：人类研究人员遇到瓶颈时，会阅读最新论文、了解其他研究者的方法、再应用到自己的系统中^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:30-32]——替换信号源同时把失败形态从「想没想到」（受限于轨迹覆盖）变成了「找不找得到、落不落得了地」（受限于检索与实现质量）。
 
-### 模块化检索 + Topic Modeling：解决预算分配问题
+### 检索-去重-实现的预算经济学
 
-五模块划分（Tools / Context / Skills / Memory / Workflow）把「Agent 表现不好」翻译成「哪个模块缺什么能力」，让检索查询有明确落点，这与 [[entities/agent-harness-12-components-7-decisions]] 的组件化思路同源。更值得注意的设计是 Topic Modeling 去重：高相关论文往往方法雷同，直接取 top-k 会把实验预算烧在同一条技术路线上；按技术机制归类后，「压缩上下文」与「检索关键片段」这类机制不同的方案得以并存。本质上这是在解一个探索-利用问题——检索阶段强制多样性，评估阶段再做利用。
+五模块划分（Tools / Context / Skills / Memory / Workflow）是整条流水线的检索接口：系统先分析执行轨迹、识别反复出现的问题并抽象为一般能力需求，再按模块职责构造检索查询^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:52-58]。没有这一层，「读文献改进 Agent」是无结构的开放问题；有了它，检索有明确的职责落点——丢失历史信息对应上下文压缩或记忆检索，长程任务失败对应任务规划与工作流设计^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:54]。这套翻译把「Agent 表现不好」从情绪化的整体判断变成可检索的结构化查询，与 [[entities/agent-harness-12-components-7-decisions]] 的组件化思路同源。
 
-### 组合评估是对抗组合爆炸的必要环节
+真正反直觉的是 Topic Modeling 去重的设计动机：高度相关的论文往往使用非常相似的方法，把有限实验预算全部花在最相关的 top-k 上，搜索就会局限于少数技术路线^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:62-64]。原文给出的例子是上下文管理的两条机制路线——压缩长度与检索关键片段——解决相似问题但机制不同。这本质上是一个探索-利用问题：相关度排序是利用信号，机制多样性是探索保障；ScholarEvolve 用 Topic Modeling 在检索阶段强制注入探索，把「选哪些论文读」从相似度排序问题改写为机制覆盖问题——这个模式对任何预算受限的自动化搜索流程都可直接移植。
 
-单个模块的最优改进组合后可能互相抵消，甚至劣化整体表现，因此跨模块组合评估不可或缺。这印证了 [[concepts/agent-harness-engineering-paradigm]] 的判断：Harness 是相互影响的系统，局部最优不等于全局最优。工程上的推论是：任何 Harness 改动都应保留「全量回归验证」环节，而不是只测被改的模块。
+实现环节还有一个容易被忽略的细节：Research Agent 要读的不只是论文正文，还包括 GitHub 代码实现与附录里的 prompt 细节，然后生成具体实现方案交由 Coding Agent 修改对应模块^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:66-68]。附录中的 prompt 与参考实现往往是论文方法能否落地的真正分岔点。
 
-### 无权重更新的自进化：RSI 的工程化收窄
+### 组合评估与系统层红利：14 个百分点来自哪里
 
-ScholarEvolve 只改 Harness 代码、不动模型参数，这与 [[entities/agent-self-improvement-six-mechanisms]] 里「从外部知识注入改进」的分支一致。这种收窄有两层意义：其一，改动可 git 管理、可回滚、可审计，比权重级自进化安全得多；其二，实验证明 Harness 层仍有 14 个百分点的可挖空间（AppWorld Challenge 49.6% 到 63.6%），说明当前 Agent 的瓶颈相当一部分在系统层而非模型层。消融实验进一步把增益来源拆开：移除文献指导、模块化搜索与 Topic Modeling 后性能逐步下降，说明提升不只来自「自动改代码」，更来自「如何寻找、组织和组合研究方法」这套元能力。窗口演化实验（三个时间窗、81.5% 收官）则示范了「终身学习」评测的设计方式：固定模型、滚动注入新文献、观察增益曲线。
+单个模块单独表现最好，并不意味着组合之后仍然有效——这不是 ScholarEvolve 的意外发现，而是它必须专门设计跨模块组合评估阶段的原因：候选在验证任务实测后，还要尝试组合不同模块的改进、评估完整 Harness 并只保留优于当前版本的设计^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:68-70]，原文在消融讨论中再次确认了这一现象^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:92-96]。这与 [[concepts/agent-harness-engineering-paradigm]] 的判断一致：Harness 是组件相互影响的系统，局部最优不保证全局最优，因此任何 Harness 改动都要保留完整回归验证环节。
+
+实验结果给了「系统层红利」一个量化注脚：不动模型参数，Qwen3.5-27B 在 AppWorld Challenge 上从 49.6% 提升到 63.6%，而同一设置下 Meta Harness 只有 54.6%；GPT-5.4-mini 在 τ²-Bench Telecom 上从 72.7% 提升到 81.9%^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:86-90]。AppWorld Challenge 的设计尤其关键——测试集包含训练与验证阶段都未出现的 Amazon、Gmail 等应用，因此提升检验的是泛化能力而非对特定任务的过拟合^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:88]。消融实验进一步把增益来源拆开：移除文献指导、模块化搜索、Topic Modeling 后性能逐步下降，说明性能提升不只来自自动修改代码，还与如何寻找、组织和组合不同研究方法有关^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:92-94]。换言之，红利大部分属于检索与组合策略这套元能力，而非「能改代码」本身。
+
+### 终身演化评测与这条路线的真实边界
+
+三窗口实验（25 年 12 月、26 年 1–4 月、26 年 5–8 月）在底层模型不变的前提下模拟新论文逐步加入后的演化，Qwen3.5-27B 在 AppWorld Normal 上从 69.0% 依次提升到 73.4%、79.8%，最终 81.5%^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:102-108]。这个设计给「终身学习」提供了一个可复制的评测模板：不训练模型、只按时间窗滚动注入知识源、观察增益曲线——它把「演化是否真实发生」从叙事变成了可测量的斜率。
+
+边界同样要读清楚：演化后的 Harness 虽明显减少了问题，但在复杂任务的约束跟踪、信息检索完整性上仍有改进空间；论文方法并不总是有效，部分候选实现甚至导致性能下降，评估与筛选仍然不可或缺^[raw/articles/scholarevolve-research-guided-harness-evolution-ucsb-ms-2026.md:112-116]。被自动化的是「候选生成与实验」，判断力仍留在评估闸门那一侧。对照 [[entities/agent-self-improvement-six-mechanisms]] 的分类，这条路线属于「从外部知识注入改进」的分支；其吸引力恰恰来自收窄：改动是 Harness 代码而非模型权重，可版本管理、可回滚、可审计，是当前技术条件下自我改进最可控的工程形态。从 [[concepts/evaluation-harness-design]] 的视角看，验证任务集就是它的「演化适应度函数」——适应度怎么定义，演化就往哪里走。
 
 ## 实践启示
 

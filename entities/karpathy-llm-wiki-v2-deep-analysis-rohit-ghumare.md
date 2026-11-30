@@ -1,7 +1,7 @@
 ---
 title: "Karpathy LLM Wiki V2：记忆生命周期 + 知识图谱 + 混合检索 + 落地路线图"
 created: 2026-06-26
-updated: 2026-09-07
+updated: 2026-12-01
 type: entity
 tags: [llm-wiki, knowledge-management, memory-lifecycle, knowledge-graph, hybrid-retrieval, agent-memory, evaluation, rrf, karpathy]
 sources: [raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare]
@@ -147,25 +147,27 @@ mesh sync、shared/private knowledge、coordination boundary。^[raw/articles/ka
 
 ## 深度分析
 
-### 从"编译一次"到"持续维护"的知识系统演进
+### 双系统定位：V1 让知识复利，V2 防复利系统烂掉
 
-Karpathy 原版 LLM Wiki 的核心洞察是"RAG 每次重算，Wiki 会累积"——让 LLM 把原始材料编译成结构化 wiki，后续查询直接读 wiki 而非重走 RAG 管线。V2 的贡献在于识别出这个模式的长期衰减问题：知识会过期、链接会断裂、搜索会变慢、自动化会引入噪声。这不是推翻原版，而是为原版的"复利"承诺加上"防烂"机制^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:51-64]。
+Karpathy 原版的设计相当克制：反对每次提问都重算的 RAG，主张让 LLM 先把资料编译成 wiki，让理解随查询累积。但"复利"有个隐含前提——账本本身不能烂。V2 的价值不在推翻原版，而在把系统变大后必然出现的问题提前摆上桌面：知识会过期、链接需要类型、搜索需要融合、自动化需要治理^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:111-117]。原文定位精准：原版关注"让知识开始复利"，V2 关注"复利系统别烂掉"^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:53]。
 
-### 证据链 vs 裸置信度数字的设计权衡
+### 证据链 vs 裸置信度：从 0.85 到可追溯
 
-V2 提出 confidence 字段，但社区评审（gnusupport、ghost）指出裸数字（如 0.85）有"伪精确风险"。更好的设计是证据链：每条 claim 关联到具体来源（ADR、commit、session、文章），附带最近确认时间和替代链接。这与 Hermes wiki 已有的 `provenance_state` 和 `^[raw/articles/...]` 引用模式不谋而合^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:39-40]。
+V2 引入 confidence、supersession、forgetting。这里要小心。confidence 若只是一个裸的 0.85，"很容易给人一种没来由的权威感"；更可靠的做法是展开成证据链——这个 claim 来自哪个 ADR、哪次 commit、哪篇 source、哪次 session，最近什么时候确认过，有没有被新信息替代^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:39]。评论区与此互相印证：gnusupport 指出 confidence 没定义、multi-agent 缺 ACL、versioning、provenance，"方向可以借，计划不能照抄"；ghost 点出 numeric confidence 有伪精确风险，schema 做得好就能在 ingest 时过滤掉大量问题，主张 manual before automated^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:98-101]。entities/karpathy-llm-wiki-v2-2026 的 frontmatter（confidence、provenance_state、reviewed 字段）走的正是证据链路线。
 
-### 混合检索的"此刻相关"与"结构相关"二分法
+### "此刻相关"与"结构相关"：混合检索的真正洞察
 
-BM25 + 向量搜索负责"此刻相关"（当前查询的语义匹配），图遍历负责"结构相关"（影响链、依赖关系）。这个二分法是 V2 检索设计的核心洞察。实践中，大部分查询只需要"此刻相关"，只有影响分析类查询需要图遍历。这意味着图检索层可以按需加载，不必每次都跑^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:47-49]。
+三路检索（BM25、向量、图遍历，RRF 融合）针对 index.md 的规模天花板：原版在中型 wiki 里够用，V2 判定过了一二百页就会成为瓶颈^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:47]。核心洞察来自评论区的补充：不是把 index 换成 hybrid search 就结束了。BM25 和向量负责找"此刻相关"的材料，图遍历负责找结构上相关的影响链，两者要一起用^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:49]。影响链查询的典型形态是"升级 Redis 会影响哪些服务""某个鉴权决策牵涉哪些 bug 和负责人"，普通 wikilink 无从作答，只有 uses、depends_on、contradicts、supersedes 这类带含义的边能表达^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:43]。工程推论：多数查询只需"此刻相关"，图检索层可按需加载，不必每次全量跑图。
 
-### 写入门控是知识系统可靠性的关键
+### 写入门控：自动化闭环的安全阀
 
-V2 的写入门控设计（低风险自动提交、高风险人工审核）解决了知识系统的核心矛盾：自动化带来效率，但也带来污染风险。ghost 的评论指出"event-driven auto-ingest 默认 LLM 可靠，在生产里很危险"。Proposal-first 模式（Agent 生成 diff，人工审核后写入）是平衡效率与安全的工程选择^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:78-81]。
+事件驱动链路是 session end 自动生成候选 summary，再由 Agent 抽取、找冲突、生成 diff。判断很明确：自动生成候选可以，直接改主 wiki 就危险，倾向 proposal-first、高风险写入进 review queue^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:78]。兜底的是分级写入门控：低风险 append 自动提交，已有 claim 追加证据可自动，而 contradiction、supersession、批量删除、权限变更必须人工过目——"这个写入闭环里，最重要的不是自动化本身，是写入门控"^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:80]。ghost 把这点推向生产语境：event-driven auto-ingest 默认 LLM 可靠，在生产里很危险，故主张 supersession 代替 decay、git 做 audit^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:101]。
 
-### 评估应围绕决策而非功能覆盖
+### 评估围绕决策质量：先重放，后放开
 
-V2 的评估方法论强调"围绕决策做"而非"功能全覆盖"。BM25、向量、图谱、confidence、decay、hooks、lint 全做一遍，demo 很热闹但真实任务不一定更好。正确的评估方式：先重放历史 session，只产出 proposal 不写主库，通过后再开放低风险自动写。这与软件工程中的"先测试再上线"原则一致^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:84-92]。
+最容易掉进"看起来很完整"的陷阱：BM25、向量、图谱、confidence、decay、hooks、lint 全做一遍，demo 热闹，真实任务未必更好^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:84]。替代方案是围绕决策设计指标：检索层测 Recall@5、MRR、p50/p95 latency、token cost；写入层测 unsupported claim rate、duplicate claim rate、wrong supersession rate、citation validity、human edit distance^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:88-90]。执行顺序同样保守：先重放历史 session、只产出 proposal 不写主库，通过后再开放低风险自动写；生命周期层先测 supersession、不急测遗忘曲线——旧 bug 和旧 ADR 未必该忘，是避免重复踩坑的线索^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:90-92]。
+
+五个切面合成一条主线：从"能用的知识库"到"敢信的知识库"。V2 每一层都在回答同一个问题——规模与自动化上升时，靠什么维持可信度。作者的落地态度始终保守：从原版 MVP 起步，按评估逐层加模块，每步回答"少解释了吗、找得更准了吗、过期答案少了吗"，答不上来就先别加，因为"知识库最怕的不是功能少，是没人敢信"^[raw/articles/karpathy-llm-wiki-v2-deep-analysis-rohit-ghumare.md:111-117]。
 
 ## 实践启示
 

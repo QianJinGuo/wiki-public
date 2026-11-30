@@ -1,7 +1,7 @@
 ---
 title: "Claude Code /checkup 功能：清理 Skills/MCP 提升性能"
 created: 2026-07-10
-updated: 2026-09-07
+updated: 2026-12-01
 type: entity
 tags: [claude-code, anthropic, agent-tooling, coding-agent, agent]
 sources: [raw/articles/claude-code-推出-checkup-功能能给爹省钱]
@@ -63,24 +63,21 @@ Boris 本人第一时间运行了 /checkup，结果令人警醒：^[raw/articles
 
 ## 深度分析
 
-### "配置腐烂"是 Agent 原生开发环境的系统性挑战
+### 配置腐烂是 Agent 原生环境的结构性债务
 
-/checkup 的诞生揭示了一个被长期忽视的问题：**Agent 原生开发环境（如 Claude Code、Codex、Cursor）缺乏传统的"系统健康管理"机制**。传统 IDE（VS Code、IntelliJ）有完善的扩展管理面板、性能分析器、设置同步等基础设施，但 Agent 开发环境目前仍处于"早期 Linux 时代"——用户手动安装、手动配置、没有系统化的健康监测。
+/checkup 之所以"来的也正是时候"（原文措辞），是因为它点名了一种传统开发工具链中不存在的债务形态：Skills、MCP、插件装了一堆，CLAUDE.md 越写越长，hooks 越挂越多，而每开一个新 session，这些东西都要原封不动地塞进上下文里，占地方、费 token、拖慢速度。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md:20-22,66-70] 与代码依赖不同，这类债务不会报错——它只是静默消耗上下文，"只是没人回头去看罢了"。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md:70] 这正是 Agent 原生环境与 [[concepts/harness-engineering-framework|Harness Engineering]] 视角下的核心张力：配置面扩张的速度远超人工维护的速度，必须由工具自身承担诊断职责。
 
-这与 [[entities/hermes-agent-operator上手-把一个-agent-养成可运营系统-若飞|Hermes Agent]] 的"配置文件即代码"理念形成对比：Hermes 通过 profile 系统实现了配置的版本化和隔离管理，而 Claude Code 的 /checkup 则从另一个方向（自动诊断 + 清理）解决问题。两种思路本质上都是应对 Agent 工具生态膨胀的必然选择。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md]
+### 七项清单的内在分层：减法、去重与默认值
 
-### 5.5K Tokens 的经济学意义
+逐条读体检清单可以发现它不是平铺的七件事，而是三层动作的叠加。第一层是纯减法：清理没用过的 skills/MCP/插件、关掉拖累响应的慢 hooks（清单第 1、4 项）；第二层是结构重组：本地与仓库签入的 CLAUDE.md 去重、把越长越大的根目录 CLAUDE.md 拆成嵌套的 CLAUDE.md 加 skills（第 2、3 项）——这一层把上下文从"全量加载"改为"按需加载"；第三层是默认值调校：升级到最新版、把 auto mode 设为默认开启、把经常被拒但只读无害的命令加入预批准列表（第 5、6、7 项）。所有改动都会先跟你确认，不会自作主张——原文在清单末尾专门强调了这一点。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md:30-44] 其中第 7 项尤其值得注意：/checkup 不只做清理，还在学习用户的拒绝行为并据此调校权限策略，体检行为外溢到了安全配置优化。
 
-Boris 清理出的 5.5K tokens 每个 session 的价值不应被低估。在 2026 年的主流 LLM 定价下，5.5K tokens 约等于 $0.01-0.02 的推理成本。对于日活跃用户（每天 10+ 个 session），这意味着每月节省 $3-6 的直接成本，加上 session 启动速度提升和推理质量改善的间接收益。对于 Claude Code 的企业用户（数百个开发者），这种优化可以直接转化为数千美元/月的成本节省。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md]
+### 两份体检报告的距离：5.5K 与 830 的两极
 
-### 从"手动维护"到"自动健康检查"的范式转变
+Boris 的自测结果是整篇文章最有信息量的数据点：`claude` 命令本身已是坏的（一次测试覆盖了启动器）、38 个项目 skills 在 2345 个 session 里零使用、CLAUDE.md 每个 session 白白加载约 10k tokens，清理后每 session 省约 5.5k tokens。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md:56-60] 而作者本人实测只查出四组问题（一个重复安装、4 个没用过的个人 skills、20 个本地禁用的 lark 系 skills、一个闲置 wechat MCP 连接），每 session 省约 830 tokens——并且明确限定了"在当前项目下"。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md:82] 两个数字的距离说明：配置腐烂的程度与使用强度和项目跨度正相关，/checkup 的收益没有统一预期值，重度多项目用户的上限远高于轻度用户。38/2345≈1.6% 的零使用率则给出了一个可复用的量化基准：低于这个比例的环境尚属健康，远高于它就该立即体检。
 
-/checkup 代表了 Agent 工具链运维从 **reactive（被动修复）** 到 **proactive（主动预防）** 的关键转变。传统的"出了问题再查"模式在 Agent 环境中特别低效——因为配置问题通常表现为"模型行为异常"（工具调用错误、上下文溢出），用户很难将问题根源追溯到某个积灰的 Skill 或过时的 MCP 配置。自动健康检查机制让问题在变成"模型行为退化"之前就被发现和修复。
+### 克制的产品边界：报告优先、改动可逆
 
-### 对 Agent 工具供应链的启示
-
-/checkup 的能力边界也展示了 Agent 工具供应链管理的一个新方向——不仅仅是"安装和更新"，还包括"用量追踪、废弃检测、自动清理"。这类似于 npm 的 `npm audit` 或 Rust 的 `cargo audit`，但针对的是 Agent 配置生态而非代码依赖。未来可能出现标准化的 Agent 配置审计协议。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md]
-
+/checkup 的交互设计与"自动清理器"刻意保持了距离：给出的选项是全部清理（推荐）、挑着来、或只看报告不动手；所有改动可逆，CLAUDE.md 的修改留在工作区，用户可以先 git diff 看一眼再提交。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md:62] "只看报告不动手"模式意味着 /checkup 可以作为只读审计工具运行，先诊断、后处置；而 git diff 集成把 Agent 配置变更纳入了既有代码审查流程——这与版本化管理 Agent 配置的思路（如 [[entities/hermes-agent-operator上手-把一个-agent-养成可运营系统-若飞|Hermes Agent]] 的 profile 体系）指向同一方向：配置即代码，变更须可审可回滚。
 ## 实践启示
 
 1. **定期运行 /checkup**：建议每周至少运行一次 /checkup，或在新项目开始时运行。配置腐烂是渐进式的，定期检查比大规模清理更轻松。^[raw/articles/claude-code-推出-checkup-功能能给爹省钱.md]
