@@ -4,7 +4,7 @@ title: "Hermes-Agent 官方 Kanban 深度实测：让商业 CLI 工具当 Orches
 type: entity
 tags: [agent, kanban, gateway, orchestrator, architecture, api, claude, mcp, sqlite]
 created: 2026-05-21
-updated: 2026-09-07
+updated: 2026-12-01
 review_value: 9
 review_confidence: 10
 sources: [raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026]
@@ -13,6 +13,7 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+# Hermes-Agent 官方 Kanban 深度实测：让商业 CLI 工具当 Orchestrator
 
 ## 核心结论
 
@@ -159,15 +160,21 @@ Gateway (127.0.0.1:8642)
 
 ## 深度分析
 
-1. **Gateway 才是本体，前端只是可选项**：Hermes-Agent 的核心是跑在 `127.0.0.1:8642` 的 aiohttp 守护进程，Chat 和 TUI 仅是两种不同的前端载体。这意味着 Gateway API 是稳定的核心接口，前端交互层可以灵活替换或叠加。  ^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md]
+### Gateway 才是本体：一个守护进程收拢全部交互面
 
-2. **分层编排架构比单体架构更符合工程现实**：实测证明「商业 CLI 做 Orchestrator（认知层）+ Hermes-Agent 做执行框架（执行层）」的组合，比强依赖官方 Kanban 的编排层更稳妥。官方 Kanban 在任务分解（triage）和异常恢复方面存在明显短板。  ^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md]
+剥离前端外壳后，Hermes-Agent 真正不可替换的只剩一个常驻 `127.0.0.1:8642` 的 aiohttp 守护进程：Chat 与 TUI 只是它的两种前端皮肤，`APIServerAdapter` 暴露的 API 面才是对外稳定契约。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:76-78] 这不只是架构趣味，而是可用性判断——Dispatcher 就嵌在 Gateway 进程内，每 60 秒 tick 一次，收割僵尸子进程、按 15 分钟 TTL 回收过期认领、把依赖齐备的 todo 提升为 ready、再原子认领并派生 worker。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:28-34] 换言之 Gateway 一旦缺席，调度体系连同状态机一起停摆，把它配成 systemd user unit 自启动因此不是部署偏好，而是 Kanban 可用的前提条件。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:95-100] 「Gateway 必选、Chat/TUI 可选」的实质是：唯一需要保障可用性的组件，恰好也是唯一没有替代品的组件。
 
-3. **SQLite WAL + CAS 是可靠的并发方案**：读版本号→写更新→失败重试的 CAS 机制，配合 60 秒 tick 的 Dispatcher 主动回收，设计上足够严谨。但 Bug 3（查询不存在的 `updated_at` 列）和 Bug 7（Board 切换竞态）说明工程实现与设计意图存在落差。   ^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md]
+### 认知层外包：CLI-as-Orchestrator 的选型逻辑
 
-4. **超时层的不匹配是生产环境的隐形杀手**：Terminal timeout（默认 120 秒）和 Kanban max_runtime_seconds（默认无上限）是两个正交的维度。Bug 1 揭示了一个典型陷阱：worker 进程活着，但任何单条 shell 命令都活不过 120 秒，导致任务「看似成功」实则未完成。 ^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md]
+作者给出的分工是把推理与决策外包给商业 Code CLI，让 Hermes-Agent 专注多 worker 并发执行，两层之间以 Gateway API 加 MCP 协议打通。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:17-19] 选型表背后的逻辑值得展开：Claude Code 以深度推理加子代理分发见长，天然适合认知层；Kimi Code CLI 的差异化在多模态输入与国内可用性；官方 Kanban 的定位则是「执行层稳定、编排层不成熟」。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:79-84] 这个短板判断与七条踩坑高度自洽：编排层要做的正是任务分解、超时预算、失败恢复与状态观测，而 Bug 1/2/3/5 恰好分别击穿了这四项能力。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:43-75] 所以「商业 CLI 当 Orchestrator」并非偏好，而是让每个组件待在它被验证过的能力层：认知层交给推理强者，执行层交给调度器，Gateway 居中做翻译。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:85-94]
 
-5. **Worker 进程隔离是双刃剑**：`start_new_session=True` 防止信号误杀，但 Bug 4（进程僵死但 ps 能看到）和 Bug 5（triage 无限挂起）说明当 worker 异常时，外部观察手段有限，调度器的主动回收机制（15 分钟 TTL）是最后防线。   ^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md]
+### 七条踩坑的共性读法：设计严谨与实现落差的裂缝
+
+底层设计其实相当讲究：SQLite WAL 模式加 CAS（读版本号→写更新→失败重试）防并发脏写，状态机七态清晰，调度器职责完整。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:20-34] 七条踩坑却几乎都落在「实现未兑现设计」的缝隙上，可归成三类。其一是静默假成功：terminal timeout（默认 120 秒）与 Kanban max_runtime_seconds（默认无上限）是互不知情的两层，长命令被反复掐断而 worker 自认为完成，qmd 索引任务实测即中招；^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:43-49] 默认断路器 DEFAULT_FAILURE_LIMIT=2 又把这类超时计入失败，重启后环境残留再败一次即 blocked，整条流水线冻结。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:50-54] 其二是观测失明：auto-maintain 脚本查询 tasks 表根本不存在的 updated_at 列，超时检测从上线起就是恒 NULL 的摆设；^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:55-64] worker 僵死时进程仍在、pending 计数十分钟不动、日志停滚，只能靠 kill 后重启来确认；^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:65-69] 而 `.log.1` 单代 2MB 轮转意味着长任务的早期证据会被覆盖，事后无从追查。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:72-73] 其三是隐性配置依赖：未配置 `auxiliary.triage_specifier` 时 triage 任务永久挂起且调度器不提升，^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:70-71] `set_current_board` 写 current 指针前不做存在性校验则埋下竞态。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:74-75] 三类裂缝指向同一教训：并发原语再严谨，也替代不了对超时、失败、观测三条生命线的显式配置。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:42-75]
+
+### 推荐工程架构：把五条实操建议读成一张防御清单
+
+推荐架构的分层（商业 CLI → Gateway API 加 MCP → Hermes 执行层 → Gateway → 各平台 Adapter）本质是把「谁为哪类失败负责」画在一张图上：认知层失败由 Orchestrator 自行重试，执行层失败由 Dispatcher 的 TTL 回收与 CAS 重试兜底，翻译层永远可用，因为它就是 Gateway 本体。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:85-94] 五条实操建议逐条对应踩坑：显式设置 max_runtime_seconds 与 max_retries 防的是超时断层加激进断路器的组合拳；走 `/v1/runs` API 而非 TUI 防的是人工操作的不一致；不依赖自动 triage 防的是配置缺失挂起；监控日志但不只看末尾几行，防的正是单代轮转吞证据。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:95-100] 归纳成一句：在这套体系里凡「默认值」皆不可信——超时默认无上限、断路器默认过激、triage 默认无人认领、日志默认只留一代；工程化使用的前提是把这四个默认全部改成显式声明。^[raw/articles/hermes-agent-kanban-deep-test-by-wjjagi-2026.md:42-75]
 
 ## 实践启示
 

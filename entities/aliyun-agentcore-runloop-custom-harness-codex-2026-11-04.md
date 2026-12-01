@@ -1,11 +1,12 @@
 ---
 title: "AgentCore + Codex：把平台能力和 Harness 职责切干净"
 created: 2026-11-04
-updated: 2026-11-04
+updated: 2026-12-01
 type: entity
-tags: [aliyun-agentcore, runloop, custom-harness, codex, mcp-aggregator, tool-registry, skill-mount, agenticfs, oss, sts-credentials, agent-identity, otel, file-driven-multimodal]
+tags: [aliyun-agentcore, runloop, custom-harness, codex, mcp-aggregator, tool-registry, skill-mount, agenticfs, oss, sts-credentials, agent-identity, access-control, otel, file-driven-multimodal]
 sources:
   - raw/articles/aliyun-agentcore-runloop-custom-harness-codex-2026-11-04
+  - raw/articles/aliyun-agentcore-identity-access-control-2026-12-01
 confidence: 0.87
 provenance_state: extracted
 review_value: 8
@@ -139,6 +140,16 @@ TTFT 典型值与 P95 只差 0.25 秒、网关 0.18 秒就开始吐 SSE，说明
 10. **外部凭证做最小粒度约束**（只允许指定模型），防凭证滥用。
 
 11. **看 P95 与首字节时间，不只看平均**：典型 1.7s 与 P95 1.95s 的接近程度才是稳定性证据。
+
+## 附：身份与权限治理——入站/出站双重授权（第 2 来源，2026-12-01）
+
+阿里云云原生 12-01 产品文档（作者孔可青）把本实体「四、身份」节的凭证卫生向前推了一层——**授权决策**。原文开篇点出共享 Agent 的结构性风险：多个用户共用同一 Agent、出站调用统一走应用账号或服务凭据时，"Agent 的操作能力就会被所有使用者间接'继承'"；工具从只读查询扩展到数据修改与生产变更后，权限无序扩张直接制约 Agent 的开放范围。^[raw/articles/aliyun-agentcore-identity-access-control-2026-12-01.md]
+
+**机制**：AgentCore 以"当前请求中经认证的用户身份"为依据，把授权拆成两个独立环节——**入站授权**（请求发起者是否有目标 Agent 的访问权；企业身份源接入后校验，本例用飞书扫码登录 + 通讯录同步，Team 成员资格自动获得 Team 内 Agent 访问权，授权随成员关系动态更新、不能在 Agent 权限列表单独删除）与**出站授权**（Agent 发起 MCP 工具调用时检查当前用户对目标工具的授权，未授权返回 HTTP 403 AccessDenied；工具绑定决定 Agent 接入哪些能力，用户授权决定当前请求可调用哪些工具，两者分别配置）。运维示例：故障分析人员与应急处理人员共用一个绑 sre-mcp（query_logs + restart_service）的运维 Agent，前者查日志放行、请求重启被 403 拒绝，后者两者皆可——"查询权限不会自动扩展为重启权限"。^[raw/articles/aliyun-agentcore-identity-access-control-2026-12-01.md]
+
+**与本实体「四、身份」节的接续关系**：原章节讲的是**凭证卫生**（三重身份上下文、STS 短期最小权限凭证、控制面代签名、凭证不进提示词/事件历史/日志/工作盘），本篇补的是**调用前的授权判断**——"提示词（Prompt）中的行为限制，不能替代调用前的硬性授权决策""仅在会话建立时检查权限，无法覆盖多轮对话中从信息查询过渡到变更执行的差异化要求"。两篇合起来才是完整的"身份↔权限"闭环：平台知道请求代表谁（第一篇）+ 平台据此决定放行什么（本篇）。^[raw/articles/aliyun-agentcore-identity-access-control-2026-12-01.md]
+
+**文档自陈的边界与路线图**：当前授权粒度止于 MCP 工具——不涉及工具参数或业务数据权限（"允许调用重启工具，并不代表平台能进一步限定可重启的服务范围"，下游系统仍需执行自身业务授权）；尚不将用户身份 Token 传递给 MCP Server；审计已具备留痕能力但控制台查询入口列入后续规划；路线图两项 = 审计查询入口 + 出站环节换取企业原始身份 Token 传给下游（衔接企业既有数据权限体系）。全文无生产用量/量化数据，属能力发布文档而非实践复盘。^[raw/articles/aliyun-agentcore-identity-access-control-2026-12-01.md]
 
 ## 与相关实体的关系
 

@@ -2,7 +2,7 @@
 title: "国产双开源：让Mac成为你的私人AI工作站"
 type: entity
 created: "2026-07-01"
-updated: "2026-07-27"
+updated: "2026-12-01"
 tags: [wechat, ai, apple-silicon, mlx, open-source, agent]
 provenance_state: inferred
 rating: v9c8
@@ -80,21 +80,31 @@ Mano-P 是明略科技的 GUI-VLA 智能体模型，通过纯视觉理解让 AI 
 
 ## 深度分析
 
+# 深度分析
+
 ### Apple Silicon + MLX 生态的战略转折点
 
 Ollama 切换至 MLX 框架是一个标志性事件，它向整个开发者生态发出明确信号：Apple Silicon + MLX 正在成为本地 AI 推理的主流路线。Mac 开始从「连接云端的终端」变成「独立运行 AI 的工作站」。这一转变的核心驱动力是统一内存架构的天然优势——CPU 与 GPU 共享同一块物理内存，数据无需在不同存储池之间搬运。M5 芯片的 Neural Accelerator（通过 Metal 4 TensorOps API 调用）进一步巩固了这一方向。^[raw/articles/国产双开源让mac成为你的私人ai工作站.md]
+
+沿时间线看，Ollama 的 Mac 底层引擎长期沿用 llama.cpp，2026 年 3 月底改用 MLX 后，M5 设备 prefill 提速超 57%、生成接近翻倍、TTFT 最短降至原先四分之一^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:16-18]；从 M5 起 GPU 核心内嵌 Neural Accelerator 并经 Metal 4 TensorOps 调用，苹果首次把可编程的 AI 推理加速下沉到 GPU 层^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:22]。[[entities/ollama-已经不是-2024-年那个了一键配齐-claude-codecodexopenclaw|Ollama]] 作为本地推理分发的事实入口，其默认框架选择直接决定海量开发者零配置体验的底座，MLX 借此升格为 Mac 本地 AI 的事实标准。
 
 ### Cider 的关键技术突破：补齐 MLX 的量化缺口
 
 MLX 虽然为 Apple Silicon 优化，但其量化支持仅覆盖权重（W4A16/W8A16），计算过程中的激活值仍以 FP16 运行——这意味着苹果专门为 INT8 设计的 Neural Accelerator 硬件未被充分利用。Cider 填补了这一缺口，通过 W8A8/W4A8 激活量化让硬件潜能被更充分地激发。实测 1.8x 的单算子加速和 57-61% 的真实模型 prefill 加速，印证了"硬件已就绪，软件待补齐"这一判断。^[raw/articles/国产双开源让mac成为你的私人ai工作站.md]
 
+原文将这一缺口概括为硬件「用了一半，闲了一半」^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:26]。Cider 补上 W8A8/W4A8：权重与激活同量化至 INT8 直调 TensorOps，融合算子把量化、矩阵乘法、反量化合并为一次 GPU 调度^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:44-46]；精度证据同样扎实——Qwen3-8B 量化后 PPL 仅差 0.03，prefill 却提速约 45%^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:54]。两个边界需要记取：激活量化目前仅在 M5 Pro 稳定支持^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:48]；加速只作用于 prefill，decode 自动回落原始权重，收益集中于长输入场景^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:60]。
+
 ### 端侧 GUI Agent 的生产力革命
 
 Mano-P 的 58.2% OSWorld 基准成绩和端侧 4B 模型的 4.3GB 内存占用，表明端侧 GUI Agent 已到达可用临界点。最值得关注的是其在全自动编程流水线中的应用——GUI 测试通常是云端 token 消耗最大的环节（>50%），Mano-P 将这部分开销归零。这种"编码在云端，测试在本地"的混合架构，可能成为未来 AI 编程的主流范式。^[raw/articles/国产双开源让mac成为你的私人ai工作站.md]
 
+路线上 Mano-P 以纯视觉操作 GUI，不依赖 CDP 协议或 HTML 解析，桌面与专业工具皆可覆盖^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:74]；OSWorld 72B 成绩全球第一、领先第二名逾 13 个百分点，端侧 4B 在 32GB Mac mini 上 4.3GB 内存可跑，较 PyTorch CPU 提速 60 倍以上^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:78-80]。更有分量的是组合实测：100 条任务的 CUA 基准中，16GB MacBook Pro M5 上 W8A16 准确率 58.0%、W8A8 为 54.0%^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:84]——差距源于双份权重引发换页，官方建议内存余量超出模型 4GB 以上再启用^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:86-88]。这种「编码在云端、测试在本地」的分工，正是 [[concepts/agentic-workflow-patterns|Agentic Workflow Patterns]] 中任务分解与本地工具协作的具体落地。
+
 ### 硬件限制的现实：内存瓶颈与自动进化
 
 Cider + Mano-P 组合并非无代价。在 16GB 内存设备上，W8A8 模式需同时保留原始权重与 INT8 权重，内存占用近似翻倍，可能引发换页抵消加速收益。官方建议 32GB+ 配置以发挥 Cider 优势。同时，明略科技提出的 Auto Agent Learning 方向（让本地小模型用自然语言持续更新参数）为端侧 AI 的长期演进提供了激动人心的前景——模型不再是静态的，而是能在用户设备上持续成长。^[raw/articles/国产双开源让mac成为你的私人ai工作站.md]
+
+Auto Agent Learning 的目标场景被原文描述为：不再把账号密码明文写进记忆文件，而是用自然语言让模型「记进参数」——问它密码它说不知道，让它登录它却能做到^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:191-193]，核心是让本地小模型在用户设备上持续更新参数^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:197]。组合的定位也被一语点透：Cider 解决「速度」、Mano-P 解决「场景」，叠加使「数据零上云」成为可部署方案，隐私从承诺变成物理隔离的必然^[raw/articles/国产双开源让mac成为你的私人ai工作站.md:175-181]。这与 [[concepts/local-vs-cloud-agent-deployment-strategy|本地与云端部署权衡]]、[[concepts/agent-sandbox|Agent 沙箱隔离]] 的讨论互为印证。
 
 ## 实践启示
 

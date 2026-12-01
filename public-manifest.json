@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sourceRevision": "bd79440477067bda6c9791765eb7b6408c1eb003",
+  "sourceRevision": "662fe6bb0af31dfc858ac1c7f86d0c6bb2ed957f",
   "files": [
     {
       "path": "raw/articles/0.25秒识破未见攻击-lod-lvlm-jailbreak-detection-emnlp2026.md",
@@ -3208,6 +3208,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/UbF04NBK6jccBpAeLr5InQ"
     },
     {
+      "path": "raw/articles/aliexpress-marketing-multi-agent-harness-evolution-2026-12-01.md",
+      "title": "阿里速卖通技术的营销Multi-Agent架构演进",
+      "sourceUrl": "https://mp.weixin.qq.com/s/bQhwR_Z-UDBFl96IonqjuQ"
+    },
+    {
       "path": "raw/articles/aliexpress-promo-ops-autonomous-multi-agent-l3-l4-2026-11-04.md",
       "title": "阿里速卖通：从「辅助驾驶」到「自动驾驶」，面向大促全周期自治的多智能体实践",
       "sourceUrl": "https://mp.weixin.qq.com/s/4NVWRTKZHL5WuK6Dn7mtlg"
@@ -3226,6 +3231,11 @@
       "path": "raw/articles/alisql-向量技术解析一存储格式与算法实现.md",
       "title": "AliSQL 向量技术解析（一）：存储格式与算法实现",
       "sourceUrl": "https://mp.weixin.qq.com/s/4fLgnwhIuJe76dX89Mv16A"
+    },
+    {
+      "path": "raw/articles/aliyun-agentcore-identity-access-control-2026-12-01.md",
+      "title": "AgentCore 身份与权限治理：企业 Agent 的身份传递与访问控制",
+      "sourceUrl": "https://mp.weixin.qq.com/s/WNCcn_QFTWzyKjgI64Lziw"
     },
     {
       "path": "raw/articles/aliyun-agentcore-long-horizon-to-superagent-commentary-2026-11-02.md",
@@ -3308,6 +3318,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/MJTvVCVbt9zuy2lWRj2Yyg"
     },
     {
+      "path": "raw/articles/aliyun-harness-engineering-decisions-post-standardization-2026-12-01.md",
+      "title": "Harness 标准化后，工程师还需要做哪些工程设计和决策",
+      "sourceUrl": "https://mp.weixin.qq.com/s/T1qsg2kl4g9Aj92Q81yAkQ"
+    },
+    {
       "path": "raw/articles/aliyun-kafka-iceberg-zero-etl-architecture-subtraction-2026-06-18.md",
       "title": "AI 时代，实时入湖正在告别 ETL：从 Kafka 到 Iceberg 的架构减法",
       "sourceUrl": null
@@ -3316,6 +3331,16 @@
       "path": "raw/articles/aliyun-mse-ai-task-scheduling-agent-sandbox-cost-90-percent.md",
       "title": "aliyun-mse-ai-task-scheduling-agent-sandbox-cost-90-percent",
       "sourceUrl": "https://mp.weixin.qq.com/s/rXSNE-5NcdwI1w6zVLlRKw"
+    },
+    {
+      "path": "raw/articles/allentang-agent-framework-vs-harness-boundary-2026-11-30.md",
+      "title": "一文搞懂 Agent 技术架构：Agent Framework 和 Agent Harness 的区别",
+      "sourceUrl": "https://mp.weixin.qq.com/s/vSLVUedh_SV3mXGf79TCZA"
+    },
+    {
+      "path": "raw/articles/allentang-agent-knowledge-base-five-methods-2026-10-30.md",
+      "title": "一文搞懂 Agent 知识库：RAG、GraphRAG、LLM-Wiki、PageIndex 与 Ontology",
+      "sourceUrl": "https://mp.weixin.qq.com/s/jVL2WEnvPLL3vbw-uxSuZA"
     },
     {
       "path": "raw/articles/almcorp-google-ads-expanded-experiment-v24-1.md",
@@ -4831,6 +4856,11 @@
       "path": "raw/articles/baidu-netdisk-kmp-migration-three-layer-agent-architecture.md",
       "title": "网盘存量代码迁移实战：我们如何用三层架构管住 AI 的输出",
       "sourceUrl": "https://mp.weixin.qq.com/s/z2QWu5hE5TAZifqT4jYzVw"
+    },
+    {
+      "path": "raw/articles/baidu-query-aware-highlight-ai-consumability-2026-12-01.md",
+      "title": "面向 AI 可消费性的 Query-aware Highlight 摘要技术实践",
+      "sourceUrl": "https://mp.weixin.qq.com/s/HCDKD8L3L_EpVqun6f_m9Q"
     },
     {
       "path": "raw/articles/baidu-unlimited-ocr-rswa-attention.md",
@@ -7333,6 +7363,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/p8bhp3WKGxfgnizCw8b6Qg"
     },
     {
+      "path": "raw/articles/datapai-thu-anthropic-agent-memory-dreaming-2026-11-30.md",
+      "title": "AI 想拥有长久记忆，光会记笔记远远不够",
+      "sourceUrl": "https://mp.weixin.qq.com/s/C2OHvKl_45p4ytJHsjWctQ"
+    },
+    {
       "path": "raw/articles/datastudio-pi-agent-harness-guide-2026-10-12.md",
       "title": "Pi Agent Harness：一个把控制权交还给开发者的极简编程 Agent",
       "sourceUrl": "https://mp.weixin.qq.com/s/G9WsndaEM3ukJtzdnlPIqQ"
@@ -7341,6 +7376,11 @@
       "path": "raw/articles/datawhale-deepseek-dsh-superagent-open-source-news-2026-10-31.md",
       "title": "突发！DeepSeek重磅开源：超级Agent架构！",
       "sourceUrl": "https://mp.weixin.qq.com/s/LZxAxf0EO74YHQnZ2YOT9A"
+    },
+    {
+      "path": "raw/articles/datawhale-dive-into-embodied-ai-tutorial-2026-11-29.md",
+      "title": "首个成体系的具身智能中文教程开源了！",
+      "sourceUrl": "https://mp.weixin.qq.com/s/unigzj5099H4P8JSx4r4ZQ"
     },
     {
       "path": "raw/articles/dataworks-copilot-skill-data-request-24h-delivery-taobao-2026-07-20.md",
@@ -11048,6 +11088,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/x4B6dK9GnLNNajdjc6QPrQ"
     },
     {
+      "path": "raw/articles/hyperharness-personalized-agent-harness-mozhi-2026-12-01.md",
+      "title": "Harness Engineering的新突破！从通用框架走向个性化定制",
+      "sourceUrl": "https://mp.weixin.qq.com/s/0zZ6zV4hPiETjKwxJHrwtQ"
+    },
+    {
       "path": "raw/articles/hysparse2xiaomi-mimo-v3-新架构预览.md",
       "title": "hysparse2xiaomi-mimo-v3-新架构预览",
       "sourceUrl": "https://mp.weixin.qq.com/s?__biz=MzUxMDQxMDMyNg==&mid=2247520397&idx=1&sn=586bffd5f97e396711c400816f7d1262"
@@ -11566,6 +11611,11 @@
       "path": "raw/articles/its-safe-to-close-your-laptop-now-hosting-coding-agents-on-a.md",
       "title": "its-safe-to-close-your-laptop-now-hosting-coding-agents-on-a",
       "sourceUrl": "https://aws.amazon.com/blogs/machine-learning/its-safe-to-close-your-laptop-now-hosting-coding-agents-on-amazon-bedrock-agentcore"
+    },
+    {
+      "path": "raw/articles/jagoux-harness-debt-lindy-raptor-2026-11-30.md",
+      "title": "Harness Engineering 也会产生技术债：从 Lindy Raptor 重写看 Capability/Control Harness 分野",
+      "sourceUrl": "https://mp.weixin.qq.com/s/Ai4B__HGojaxSak6m7Ce_Q"
     },
     {
       "path": "raw/articles/james-cowling-engineering-philosophy-ai-era.md",
@@ -13933,6 +13983,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/_zGJwc6gdPGFb6BC7ABirg"
     },
     {
+      "path": "raw/articles/mozhi-shellbench-model-vs-harness-53100-runs-2026-11-30.md",
+      "title": "AI Agent的效果到底取决于模型还是Harness?",
+      "sourceUrl": "https://mp.weixin.qq.com/s/amupzVgr_GMp4fkk3RQikA"
+    },
+    {
       "path": "raw/articles/mozilla-warns-uk-breaking-vpns-will-not-magically-fix-britai.md",
       "title": "Mozilla warns UK: Breaking VPNs will not magically fix Britain's age-check mess",
       "sourceUrl": "https://www.theregister.com/security/2026/05/18/mozilla-warns-uk-breaking-vpns-will-not-magically-fix-britains-age-check-mess/5241770/"
@@ -15456,6 +15511,11 @@
       "path": "raw/articles/palantir-ontology-sql-functions-ga-2026.md",
       "title": "Palantir 又放大招！本体 SQL 转正，企业 Agent 查数变天",
       "sourceUrl": "https://mp.weixin.qq.com/s/pChYCWjTGHu6L-qh3vXH_g"
+    },
+    {
+      "path": "raw/articles/paperagent-hyperharness-personal-agent-harness-2026-12-01.md",
+      "title": "微软Personal Agent全新可定制化Harness新突破",
+      "sourceUrl": "https://mp.weixin.qq.com/s/8QDLywoQfFTjGd2Ujfz7mA"
     },
     {
       "path": "raw/articles/parallelworld-test-time-scaling-agentic-embodied-reasoning-2026.md",
@@ -18388,6 +18448,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/mB5UfQylI1JPEmdiUx96PQ"
     },
     {
+      "path": "raw/articles/taobao-zhibo-digital-human-copy-agent-review-revise-select-2026-11-30.md",
+      "title": "淘宝直播数字人Agent文案：从可生成走向可控、可交付的商品讲解",
+      "sourceUrl": "https://mp.weixin.qq.com/s/hPz6VA0yGoZL_EaOCNf5wg"
+    },
+    {
       "path": "raw/articles/taobo-multi-agent-agentcore-agentloop-2026-10-15.md",
       "title": "从单点探索到规模化运营：滔搏体育的企业级多智能体实践",
       "sourceUrl": "https://mp.weixin.qq.com/s/VgS9RSRuZKe_9WJIOniapg"
@@ -20378,6 +20443,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/333qmTTiNsFp9m8h49Slgg"
     },
     {
+      "path": "raw/articles/xiaohongshu-redbaas-ai-native-baas-agentic-infra-2026-12-01.md",
+      "title": "拆解小红书存储底座 10｜RedBaaS：小红书自研 AI 原生 BaaS 服务在企业内部和社区的设计与实践",
+      "sourceUrl": "https://mp.weixin.qq.com/s/xWSjp8mvTXeTsWdp6MGuSA"
+    },
+    {
       "path": "raw/articles/xiaomi-dasheng-audio-foundation-model-8gpu.md",
       "title": "Xiaomi Dasheng — 通用声音基座模型（8卡起步的 AI 工程实践）",
       "sourceUrl": "https://mp.weixin.qq.com/s/uz2P_xLrj9eMMb7ulsxn_w"
@@ -20496,6 +20566,11 @@
       "path": "raw/articles/yifanzhang-rlt1-recurrent-looped-transformer.md",
       "title": "yifanzhang-rlt1-recurrent-looped-transformer",
       "sourceUrl": "https://yifanzhang-pro.github.io/recurrent-looped-tranformer/"
+    },
+    {
+      "path": "raw/articles/yinwing-langfuse-agent-eval-observability-teardown-2026-11-20.md",
+      "title": "Langfuse技术拆解：Agent评测的开源可观测底座",
+      "sourceUrl": "https://mp.weixin.qq.com/s/6MBebCuC-EgAT6UQ0UKoOQ"
     },
     {
       "path": "raw/articles/yMBIpbWPhUOtWjqwBHNKqQ/article.md",
@@ -20626,6 +20701,11 @@
       "path": "raw/articles/zhizi-xinyuan-ai-for-computing.md",
       "title": "智子芯元：用大模型+运筹优化打造计算加速智能体，两轮累计融资近亿",
       "sourceUrl": "https://mp.weixin.qq.com/s/GnRnTtQXty5DuLyErzswDA"
+    },
+    {
+      "path": "raw/articles/zhudao-nature-pha-anatomy-third-reading-2026-11-17.md",
+      "title": "Nature：个人健康智能体的构造解析",
+      "sourceUrl": "https://mp.weixin.qq.com/s/92kuNPEnlAajRmVZtXgWhg"
     },
     {
       "path": "raw/articles/zhuji-dl-robot-pre-ipo-2026.md",

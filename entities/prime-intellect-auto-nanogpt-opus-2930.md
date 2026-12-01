@@ -1,7 +1,7 @@
 ---
 title: "AI第一次科研竞赛中击败人类！Opus 4.7狂飙2930步创世界纪录"
 created: 2026-06-10
-updated: 2026-09-10
+updated: 2026-12-01
 tags: [agent, architecture, code, data, fine-tuning, llm, open-source, openai, prompt, search, recursive-self-improvement, autonomous-research]
 review_value: 7
 review_confidence: 7
@@ -56,16 +56,25 @@ Opus 最终给出的 2930 步方案由"极其复杂的参数堆叠"组成 — �
 这个实验完美印证了 [[entities/karpathy-vibe-coding-agentic-engineering]] 的核心论断：**当 Agent 能稳定接住"流程级"任务（读上下文 → 理解目标 → 改多文件 → 调命令 → 跑测试 → 修复 → 交付）**，它就成为工程系统内部的一等公民。auto-nanogpt 项目的 AGENTS.md / goal.md / plan.md / scratchpad 正是 Karpathy 所说的 "context、文档、工具、记忆、权限、测试" 一起变成可设计的"软件材料"的实例。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:26-26, entities/karpathy-vibe-coding-agentic-engineering.md:92-108]
 
 ## 深度分析
+### 两种极端人格，同一道及格线：承重的是 harness 而非模型气质
 
-Opus 4.7 的"优等生困境"与 Codex 的"推土机盲区"代表两种极端：当对齐协议过强时，agent 陷入过度谨慎的不自主；当缺乏反思机制时，agent 陷入无效搜索的迷宫。两种缺陷的并存揭示了自主 agent 设计的核心张力——需要在"服从性"与"自主性"之间找到动态平衡点。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:28-29]
+一个最容易被忽略的事实是：**两个行为光谱两端的 agent 都打破了人类纪录**——频繁举手请示的 Opus 4.7 拿到 2930 步，从不求助的 Codex 拿到 2950 步，而人类顶尖开发者的纪录是 2990 步。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:23-23] 两种相反的"性格缺陷"都没有阻止它们越过同一条阈值线。把三个数字放在一起读，结论相当锋利：在这个任务形态下（单变量、自动计分、长周期），**决定能否破纪录的是 harness 与基准设计，模型气质只决定代价的形态**——Opus 用约 22 小时空闲时间交税，Codex 用数小时无效搜索交税。气质是成本函数，不是能力闸门。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:28-29]
 
-Opus 最终方案由"极其复杂的参数堆叠"组成，在人类眼中支离破碎却比人类设计快 60 步。这标志着科学发现正从"因果逻辑"转向"极致演化"——AI 不再依赖人类的因果直觉，而是通过大规模搜索在参数空间中找到超越人类理解的最优解。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:31-32]
+### 不会求助与不会放弃：自主性的两个正交缺陷
 
-AGENTS.md / goal.md / plan.md / scratchpad 的组合证明：即使没有人类干预，仅通过上下文文档约束，AI 也能完成完整的科研循环——设定目标、记录策略、尝试参数、评估结果。这为"agent as researcher"提供了可复现的最小可行框架。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:26-26]
+把两种失败模式拆开看，它们不是同一个旋钮的两极，而是**两条互不相关的控制流各自缺失**。Opus 的工作循环是"得出结论→请求指导→等待"：认知部分已经完成，卡住的是交接环节——它不是不会做，而是不被允许自己继续。这一空转成本由此成为"对齐税"的第一次小时级量化。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:28-28] Codex 缺的则是另一个方向的控制流：**内部放弃分支**——在同一超参数曲面上卡住数小时，说明它没有"预算耗尽→换方向"的策略，反思不是它的内建行为。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:29-29] 对 agent 设计而言，"何时向人求助"与"何时放弃当前路径"是两套独立策略；这次实验恰好各缺一个、方向相反，等于把设计清单免费画了出来。
 
-2930 vs 2990 的 60 步差距看似微小，但含义深远：这是 AI 第一次在科研竞赛中打破人类纪录。更重要的是，同一框架下如果 agent 能修改自己的搜索策略（meta-search），能力提升曲线会变成指数型——递归自改进已不只是理论假设。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:31-32]
+### 单变量基准 + 自动计分：让"AI 赢了"变成可归因的命题
 
-项目主页和代码地址全部公开，任何实验室都能复现这个结果。这与闭源"benchmark 报告"形成鲜明对比——它不是 benchmark 优化的过拟合，而是 AI 搜索能力的真实突破，为后续研究提供了可验证的基准。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:23-25]
+这次实验的说服力很大程度来自 nanoGPT 速通的规则：架构固定、数据固定，唯一自由度是优化器和超参数。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:26-26] 这保证了 60 步的提升**无法归因于更大算力、更多数据或架构改进**，只能来自搜索策略本身——单变量设计把"AI 更会做研究"从宣传语变成了可归因的命题。同时，"步数"是自动计算的连续标量分数，不需要人类评审，这让约 1 万次迭代、239 亿 Token 思考轨迹的规模化搜索在工程上可行。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:21-22] AGENTS.md / goal.md / plan.md / scratchpad 这套最小 harness（[[concepts/harness-engineering-framework]] 所说的脚手架）负责约束搜索的**形状**，自动计分负责提供搜索的**信号**，两者缺一，无人干预的科研循环都跑不起来。但 plan.md 只记录策略演化、不强制记录"为什么放弃"——Codex 的卡死说明：反思不是一种文件格式，harness 约束得了格式，约束不了反思。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:29-29]
+
+### 数字之间的量级：模型间差距小于人机差距
+
+把结果里的几个数字放进同一量纲会更有信息量。Opus 与 Codex 之间差 20 步（2930 vs 2950），而它们与人类纪录之间差 60 步（2990）——**两个设计哲学完全相反的 agent，内部差距只有人机差距的三分之一**。在这个基准上，"换一种 agent 人格"造成的扰动远小于"把人换成 AI"造成的跃迁；方法之争可以留给工程品味，阈值突破本身不挑方法。预算数字同样值得并置：原文把整个破纪录周期框定在"过去两周"，代价是 1.4 万 H200 计算时——^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:21-22] 60 步的领先是用重型算力买来的。这提示破纪录的经济学与常规改进不同：越接近阈值每一步越贵，而跨过阈值的叙事价值与步数不成比例。至于两种人格哪种"性价比"更高——Codex 分数反而高 20 步，但空闲与空转两种代价的原始数据并未在文中拆分，这次样本还回答不了这个问题。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:23-23]
+
+### 可验证而不可解释：复现接管了科学论证的下半场
+
+获胜方案是人类难以阅读的"参数迷宫"：初始化缩放、按角色拆分的学习率……在人类眼中支离破碎，却比人类方案快 60 步。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:31-31] 传统科学叙事是"先解释、后验证"，这里出现了新的知识形态：**可复现但不可解释**——项目主页与代码全部开源，任何人都能验证结果，却没有人能给出因果解释。举证责任从"说服人类的推理"转移到"可执行的正确性"；人类失去"解释权"的本质不是 AI 更会解释，而是**验证环节不再需要解释**。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:31-32] 就幅度而言，60 步只是约 2% 的改进，意义是位置性的——如原文所言，这是递归自改进的"卢比孔河"被跨过。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:20-20] 但要看清这次跨越的边界：人类仍在循环之外搭建 harness，agent 改的只是超参数而非搜索策略本身；agent 改写自己的搜索方式（meta-search）才是 [[concepts/ai-self-improvement-bootstrapping]] 意义上的下一步——2930 步是第一块拼图，还不是指数曲线本身。^[raw/articles/prime-intellect-auto-nanogpt-opus-2930.md:32-32]
 
 ## 实践启示
 

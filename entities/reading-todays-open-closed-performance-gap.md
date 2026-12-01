@@ -2,7 +2,7 @@
 title: "Reading today's open-closed performance gap"
 description: "开放-闭源模型性能差距不是单一数字，而是动态的 benchmark 演化、RLVR 训练 regimes 和前沿实验室经济压力的复合函数。中国实验室通过蒸馏追赶，但在 RL 环境私有化趋势下将面临瓶颈。"
 created: 2026-06-07
-updated: 2026-09-10
+updated: 2026-12-01
 type: entity
 tags: [open-model, benchmarking, rlvr, frontier-ai, economics]
 source: [[raw/articles/reading-todays-open-closed-performance-gap]]
@@ -18,8 +18,6 @@ review_category: tech
 ---
 
 # Reading today's open-closed performance gap
-
-> 原文存档：[[raw/articles/reading-todays-open-closed-performance-gap|原文存档]]
 
 > **Core insight**: 将开放-闭源性能差距视为单一"距离"数字掩盖了关键动态：benchmark 每 12-18 个月焦点转移、RLVR 训练 regimes 快速演化、以及评估复杂 LLM 工作流本身的挑战性。中国实验室在蒸馏杠杆上领先，但 RL 环境私有化趋势正在关闭这一路径。
 
@@ -55,20 +53,17 @@ Lambert 将此描述为前沿实验室需要不断"重新发明"自己，将 AI 
 
 ## 深度分析
 
-### 1. 开源-闭源性能差距的实证追踪
-本文的核心贡献是对开源-闭源模型性能差距的量化追踪——不是直觉判断而是 benchmark 数据^[raw/articles/reading-todays-open-closed-performance-gap.md]。这与 [[nathan-lambert-claude-mythos-open-weights]] 中 Lambert 关于"差距是否静态化"的讨论直接相关——实证数据是政策讨论的基础。
+### 1. 单数字差距的测量陷阱：复合指数为何失真
+原文的核心方法论主张是：开放-闭源差距被当作单一"距离"数字时，掩盖了模型能力覆盖面上的关键动态^[raw/articles/reading-todays-open-closed-performance-gap.md:12]。最流行的衡量工具 Artificial Analysis Intelligence Index 是约 10 个子评估的复合指数，需要随时间持续维护才能捕捉语言模型能力的"前沿"——指数本身就是一个移动的测量对象。作者点名三类被"单数字化"掩盖的动态：benchmark 与人们实际使用模型方式的相关度随时间漂移、模型真实世界表现与其排名的错位、训练 regimes 为移动基准而持续演化^[raw/articles/reading-todays-open-closed-performance-gap.md:12-20]。Gemini 3 是这一灰色地带的标志案例：benchmark 分数令人印象深刻，却在 agent 实际被测试与部署的场所"显著无关"——趋势指向测量体系中明显而持久的缺陷；作者直言，在快速后训练改进的新时代，自己对 benchmark 的信心正处于相对低点^[raw/articles/reading-todays-open-closed-performance-gap.md:25,29]。这一论断与 [[entities/nathan-lambert-claude-mythos-open-weights]] 中关于评估信号完整性的讨论互为呼应：实证追踪差距的前提，是承认测量工具本身在漂移。
 
-### 2. RLVR 作为能力评估的新范式
-RLVR（Reinforcement Learning from Verifiable Rewards）正在改变模型评估的方式——不只是看 benchmark 分数，而是看模型在可验证任务（数学、代码）上的实际表现^[raw/articles/reading-todays-open-closed-performance-gap.md]。这一范式对开源模型更为公平，因为 RLVR 的结果比主观评估更可复现。
+### 2. 追赶标的在移动：任务演化与 RLVR 训练 regimes
+基准动态的根源是行业焦点本身在转移：ChatGPT 之后是聊天、数学与简单代码的混合，指令调整与 RLHF 主导；聊天能力饱和后迅速消退，数学退居次要；2025 年推理模型成为默认后，焦点转向更复杂的编码与更简单的 agentic 任务^[raw/articles/reading-todays-open-closed-performance-gap.md:33]。当前训练配方全部由带可验证奖励的强化学习（RLVR，参见 [[concepts/rlvr-reinforcement-learning-verified-reasoning]]）主导，但其应用领域已从基础问答检查大幅转向复杂环境——闭源前沿实验室正投入惊人资金攻克编码、terminal 任务，同时推进会计、法律、医疗等专业知识工作领域；后者仍是 agentic 的，却需要更多专业知识以及与既有软件或领域工具的集成^[raw/articles/reading-todays-open-closed-performance-gap.md:33-35]。作者强调：关于这些新领域真实能力配比的证据非常有限，而评估复杂语言模型工作流本身就是一个困难的研究问题——这正是他说"开放模型将难以跟上"时所指向的区域^[raw/articles/reading-todays-open-closed-performance-gap.md:37]。
 
-### 3. 经济学视角：推理成本 vs 性能差距
-性能差距的经济学含义比技术差距更重要——如果开源模型在 80% 的任务上仅差 5%，但推理成本是闭源的 1/10，对大多数企业来说开源是更理性的选择^[raw/articles/reading-todays-open-closed-performance-gap.md]。经济学分析应成为模型选型的核心输入。
+### 3. RL 环境经济学与中国实验室的杠杆转移
+新任务更难，爬坡所需的数据也更私有化（对比 GitHub 上成片的公开代码）。开放模型实验室受益于数据行业中经济上类似建设芯片厂的动力机制：少数美国前沿实验室以天文数字购买新环境和数据集，快速跟随的中国实验室随后以大幅折扣购入^[raw/articles/reading-todays-open-closed-performance-gap.md:39]。文章的关键被忽视点在于：非前沿实验室用来保持跟进的杠杆在持续转移——把蒸馏（参见 [[concepts/model-distillation-compression]]）当作中国模型进步的关键杠杆，反映了对 RL 环境在当前训练 regimes 中重要性的盲区；只要一个环境能够作为 Artificial Analysis Index 中的单一评估来构建或镜像，中国实验室目前就能跟上。真正的悬念是：当这些 RL 环境变得更加私有化时会发生什么^[raw/articles/reading-todays-open-closed-performance-gap.md:41]。
 
-### 4. 差距的非均匀性：不同能力的追赶速度不同
-开源模型在代码生成上追赶最快（公开训练数据充足），在复杂推理上最慢（需要专有训练工艺），在多模态上居中^[raw/articles/reading-todays-open-closed-performance-gap.md]。选型时应按能力维度而非总体分数评估差距。
-
-### 5. 预测外推的不确定性
-当前的趋势外推（开源每年追上 X%）假设训练方法论和算力获取的连续性——但两者都可能出现结构性变化（新架构突破、GPU 供应中断）^[raw/articles/reading-todays-open-closed-performance-gap.md]。
+### 4. 前沿经济压力与开放模型的真实位置
+经济面的追问是：编码与 terminal 任务——OpenAI/Anthropic 相对领先的开源权重模型乃至 Google 拥有巨大商业采用优势的领域——对维持收入增长轨迹有多关键？许多企业乐于在能换入远更便宜的开源等价模型时削减 token 支出；若 agentic 编码能力饱和、"前沿"转向别处，大量企业收入将转而依赖客户关系、惯性与更好的产品开发，而非模型遥遥领先^[raw/articles/reading-todays-open-closed-performance-gap.md:47-49]。Lambert 以此描述前沿实验室需要不断"重新发明自己"的处境：他仍倾向相信基础设施建设终将值得、Anthropic 和 OpenAI 会成为天文数字级利润企业——这是"它们会持续解锁有说服力的新用例"与"开放模型正在逼近的 benchmark 并非完整信号"两种信念的混合^[raw/articles/reading-todays-open-closed-performance-gap.md:51]。对开放模型的公允判断是：中国实验室确实略微更侧重 benchmark（他们有此激励），但断言它们只是过拟合基准会"极其天真"——模型是真正强大的，过度销售与真实创新处于微妙平衡^[raw/articles/reading-todays-open-closed-performance-gap.md:53]；在 WeirdML、ARC AGI 2 等分布外基准上开源权重模型明显落后，而无数随机基准又显示它们出人意料地强；实际使用中能感受到鲁棒性缺口（长上下文能力、需比 Claude/Codex 更频繁地重置 agent 上下文），但它们并非根本不同类的模型——比许多人预期的更接近^[raw/articles/reading-todays-open-closed-performance-gap.md:55]。
 
 ## 实践启示
 

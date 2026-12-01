@@ -1,11 +1,12 @@
 ---
 title: "评测单元是「一次推荐请求」：上下文驱动的 LLM-as-Judge"
 created: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-01
 type: entity
 tags: [llm-as-judge, evaluation-context, recsys-evaluation, semantic-eval, rubric-three-level, weighted-kappa, input-snapshot, eval-version, drill-down, llm-as-user, xiaohongshu]
 sources:
   - raw/articles/xiaohongshu-recsys-eval-agent-context-driven-llm-as-judge-2026-10-23
+  - raw/articles/xiaohongshu-redbaas-ai-native-baas-agentic-infra-2026-12-01
 confidence: 0.88
 provenance_state: extracted
 review_value: 9
@@ -247,6 +248,16 @@ EvaluationContext = <UserState, RequestTime, OrderedItems>
 14. **下钻链要能走到底**：维度分布 → 请求 → 有序列表 → 单篇 → 证据与理由；分数只是索引。
 
 15. **LLM-as-User 只做离线预筛**，别拿模拟轨迹替代线上 A/B。
+
+## 附：RedBaaS——Agent 原生 BaaS 后端管道（第 2 来源，2026-12-01）
+
+REDtech 12-01 存储底座系列第 10 篇（作者少平/风行）给出同一家公司的另一半图景：评测 Agent 回答"Agent 产出怎么量"，RedBaaS 回答"Agent 应用的后端怎么建"。它不新增存储引擎、不重写底层，而是在 RedDB、PostgreSQL、对象存储之上建一层**后端管道**，把"为人设计的 infra"变成 agentic infra——页面可以几分钟生成，"持久数据、身份权限、服务端逻辑和运行维护却生成不出来"，这正是 Vibe Coding 场景下的缺口。^[raw/articles/xiaohongshu-redbaas-ai-native-baas-agentic-infra-2026-12-01.md]
+
+**规模数字**：截至 2026 年 11 月已支撑**约 3 万个内部应用**，由数千名员工（大多非后端工程师）创建，从描述需求、自动建库配权限到上线最快分钟级。与本实体评测实践的"上下文驱动"思路同向：统一网关完成身份与权限校验、请求路由、操作留痕——"入口可以不断更替，后端只需建设和治理一次"。^[raw/articles/xiaohongshu-redbaas-ai-native-baas-agentic-infra-2026-12-01.md]
+
+**三个规模化取舍（各带代价）**：①统一网关管理所有请求（代价=网关进入每条链路，自身可用性与路由一致性要单独保障）；②企业版每 App 一个独立 DB 共享 PostgreSQL 实例、必要时迁移（代价=DB 隔离只管数据与访问，CPU/内存/I/O/连接仍共享，保护须覆盖请求速率、并发连接、请求体积三维；"Agent 的重试也会放大负载"，可重试操作需要幂等语义与明确重试层级）；③冷温热池前置资源准备实现 fast provision（代价=预备资源占用与水位管理）。**与本实体"权限下沉成确定性代码"的判断同向**：SSO 只确认"是谁"，能读写什么由资源角色和数据策略决定；Agent 代用户执行保留委托来源，"不会被换成一个无限权限的服务身份"；模型凭据留在服务端不下发前端；知识库检索越界时"不回退为全局搜索"。^[raw/articles/xiaohongshu-redbaas-ai-native-baas-agentic-infra-2026-12-01.md]
+
+**社区侧与 Agent 两线**：社区小工具长在笔记/评论区、隔离单位改为"用户 × 小工具"（原则不变、单位随场景变）；存档走 RedDB 分布式 Serverless 形态（"海量工具、各自很小"），排行榜走 PostgreSQL（日周月总四期成绩一次写入、全成全败、按最好成绩更新）。面向 Agent 沿两线演进：让 infra 被 Agent 使用（API/CLI/MCP 统一接入、调用受授权、结果可判断——"一次超时不能当作写入没有发生"）；让 infra 承载 Agent 工作（Sandbox/Branch/Memory/运行平台编排，属扩展方向）。与本实体同属"Agent 进入生产后 infra 如何接"的公司级答卷。^[raw/articles/xiaohongshu-redbaas-ai-native-baas-agentic-infra-2026-12-01.md]
 
 ## 与相关实体的关系
 

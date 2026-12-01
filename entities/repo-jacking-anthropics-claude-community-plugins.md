@@ -2,7 +2,7 @@
 title: "Anthropic Claude Community 插件仓库劫持事件：SHA 校验如何避免供应链攻击"
 description: "多个 Claude Community 插件存在 repo-jacking 漏洞，直接代码安装路径被 SHA 校验阻断，但 Claude Code 的插件 UI 浏览功能仍会重定向用户到被劫持仓库，形成社交工程攻击面。"
 created: 2026-07-01
-updated: 2026-09-10
+updated: 2026-12-01
 type: entity
 tags: [security, supply-chain, claude, claude-code, plugin, repo-jacking]
 sources: [raw/articles/repo-jacking-anthropics-claude-community-plugins]
@@ -161,29 +161,29 @@ claude plugin marketplace add anthropics/claude-plugins-community
 
 ## 深度分析
 
-### AI 工具供应链安全的新挑战
+### 命名空间腐烂机制：repo-jacking 为何在插件市场中格外致命
 
-AI 工具加剧了供应链问题。过去是人类可能在机器上安装随机软件，现在是 Agent 可以替他们完成——而真正使用 Claude Code 时，谁不使用 `--dangerously-skip-permissions`？^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:17-18]
+GitHub 的账号生命周期是这类攻击的温床：账户改名或删除后，旧 owner/repo 路径的重定向仍存活，但只要有人注册废弃用户名并重建同名仓库，重定向即被接管，命名空间归攻击者所有，仍指向旧路径的链接随之改指攻击者。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:42-45] GitHub 的保留名空间只覆盖星标与流量达标的热门项目，长尾项目不在其列，而插件市场恰是长尾条目聚集地。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:45-47]
 
-未来数年，我们将在 AI 工具领域重新学习大量供应链安全教训。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:18-19]
+Claude Code 插件市场把这一机制放大了：市场本体只是一个 GitHub 仓库，核心是单个 marketplace.json 集中列出插件并指向第三方托管仓库，安装时自动从指针拉取代码。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:32-36] 指针承载的信任会随时间腐烂——人们改名、删除账户，市场条目毫无察觉。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:40-40] 研究员正是在主动考察 agentic 平台供应链面时撞见了它；一次扫描就发现 5 个所有者已消失的悬空条目，攻击门槛几乎为零——注册组织、重建仓库、克隆合法代码作种子、只改一行 README，插件一切如常。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:49-60] repo-jacking 本身是众所周知的老技巧，价值在于找到"受信任的官方来源仍指向可认领名称"的位置——插件市场正是这样的地方。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:46-47] GitHub 用户名/组织名的可让渡性由此成为市场结构的固有抢注风险。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:30-35]
 
-### 插件生态系统的结构性风险
+更微妙的是 UI 层：被劫持的仓库主页在 Anthropic 生态的隐性背书下呈现，用户点击"打开主页"时正处于"我在设置这个插件"的心理状态，一步之遥便落入无警告、无摩擦、信任全程贯通的钓鱼场景。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:69-70]^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:58-60]
 
-插件市场继承了包注册表的最古老问题：
+### SHA 固定的防护边界：挡住了什么，没挡住什么
 
-1. **信任委托**：市场委托给外部维护者，但委托关系缺乏持续验证^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:88-89]
-2. **命名空间脆弱性**：GitHub 用户名/组织名的可转移性创造了固有的抢注风险^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:30-35]
-3. **UI/UX 的信任暗示**："查看主页"等功能给用户心理暗示——这是官方验证的安全资源^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:58-60]
-4. **更新机制的盲点**：SHA 更新流程可能成为攻击者注入恶意代码的通道^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:68-75]
+自动安装路径被 commit SHA 固定保护：Claude Code 拉取插件时不只信任 owner/repo，还校验期望内容的哈希；重建仓库可复制名称与文件，却无法用被篡改的内容复现被固定的提交，完整性校验失败，恶意安装不会发生。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:72-75] 这是把源固定到不可变引用的正确设计，也是一次 repo-jack 不会立即演变为所有未来用户任意代码执行的原因。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:75-77]
 
-### 对比：VSCode 扩展市场的教训
+但防护有明显盲区。其一是主页 UI 路径：若用户跟随主页链接执行攻击者预埋的指令，主机仍会被攻陷——SHA 管的是代码完整性，管不了人的决策。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:71-73] 其二是 SHA 更新通道本身：插件代码会迭代，市场条目会被定期重新锚定到新提交，固定值在持续轮换。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:68-75] 而 Anthropic 通过机器人批量追踪最新 SHA、验证插件并以大型 PR 提交新值；研究员怀疑欺骗该验证流程、让机器人摄入指向被劫持仓库恶意提交的新 SHA 并不困难——SHA 更像"暂时保护你的人"，而非永久骑士。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:79-85] 换言之，不可变引用只是把信任从命名空间转移到更新管道，而后者同样需要威胁建模。
 
-报告提到"看看所有那些恶意的'已验证' VSCode 插件"。这表明：^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md]
+### 发现-披露动态：研究员工作流与厂商分类学的错位
 
-- 市场验证 ≠ 安全保证
-- 官方列表 ≠ 可信代码^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:87-87]
+研究员的工作流值得复用：先用 Agent 扫描 marketplace.json 中所有者已不存在的条目，锁定可认领命名空间；披露前抢注全部受影响前缀作为 GitHub 组织，除 PoC 所需的一个外保持仓库不创建，让重定向继续解析到合法项目新址，以近乎零成本为上游修复争取时间。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:87-89]
 
-组织应将 Claude 插件市场视为任何其他第三方代码——不可信。仅仅因为它在某个官方列表中，并不意味着它是安全的。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:86-88]
+厂商响应则暴露了分类学错位：报告于 2026-05-25 当天提交、当天通过初审、当天即以"信息性、超出范围"关闭，理由是依赖劫持明确超范围、SHA 固定已保护安装路径、主页重定向属于社交工程。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:89-96] 三条理由各自成立，合起来却把"官方市场一键跳转攻击者页面"这一真实风险划进无人负责的缝隙——被归类为超范围不等于风险不存在，UI 重定向面与安装面应当作为并列的一等公民登记，而不是被 scope 定义吞掉。研究员在 PoC 上只改一行 README、披露前先抢注的克制，展示了低破坏性验证的标准姿势；而在这类灰区，外部报告需要自带攻击路径与影响评估，才可能被正确分级。
+
+### 与 npm/PyPI 先例对照：插件市场的供应链位势
+
+插件生态继承的是包注册表最古老的问题。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:88-89] "已验证"标签提供不了安全保证——恶意"已验证" VSCode 插件的前车之鉴在此完全适用。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:87-87] 研究员的判断是：即便经过官方审核，组织也应把插件市场与其他第三方代码同等对待——其原话是怀疑 SHA 校验 bot 可能被诱导吞入指向 repo-jacked 仓库恶意 commit 的新 SHA。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:83-85] 与 npm/PyPI 时代的依赖劫持相比，AI 插件市场有两点放大器：一是插件捆绑 commands、agents、MCP servers、hooks 等多种执行原语，执行面更宽；二是安装执行者从人换成了 Agent——谁会不带着 `--dangerously-skip-permissions` 用 Claude Code？^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:28-28] 2025-2026 年 TeamPCP 等团伙已在开源生态肆虐，[[entities/teampcp-claims-sale-of-mistral-ai-repositories-amid-mini-shai-hulud-attack-1|TeamPCP 事件]]与 [[entities/npm-supply-chain-compromise-postmortem|npm 供应链投毒事后分析]]指向同一规律：供应链与社交工程始终是攻陷组织最省力的路径。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:26-27] 未来数年，AI 工具领域将把供应链的旧课重学一遍，本次事件只是其中代价最小的一课。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:29-29] 站在威胁建模视角，这正是 [[concepts/agent-security-threat-models|Agent 安全威胁模型]]中"分发面信任继承"的典型样本：市场审核验证的只是上架时点，命名空间与依赖的腐烂发生在其后整个生命周期——组织侧的策略前提必须是"官方列表 ≠ 可信代码"。^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:86-88]
 
 ## 实践启示
 
@@ -198,8 +198,8 @@ AI 工具加剧了供应链问题。过去是人类可能在机器上安装随�
    - 验证仓库所有者的活跃度和可信度^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:86-88]
 
 3. **限制 `--dangerously-skip-permissions`**
-   - 该标志绕过权限检查，与供应链攻击结合时风险倍增^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:17-18]
-   - 在团队 CI/CD 中强制禁用此标志^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:17-18]
+   - 该标志绕过权限检查，与供应链攻击结合时风险倍增^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:28-28]
+   - 在团队 CI/CD 中强制禁用此标志^[raw/articles/repo-jacking-anthropics-claude-community-plugins.md:28-28]
 
 ### 对开发者的建议
 

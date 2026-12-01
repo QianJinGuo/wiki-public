@@ -2,7 +2,7 @@
 
 title: "SkillOpt"
 created: 2026-06-04
-updated: 2026-09-10
+updated: 2026-12-01
 type: entity
 tags: [agent-skill, prompt-optimization, training, validation-gate, optimizer-model, microsoft, lora, ablation, prompt-drift, codex, claude-code, harness, self-evolution, skillgraph, skillos, skillops, aliexpress]
 sources: [raw/articles/skillopt-skill-document-training-microsoft-sjtu, raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么, raw/articles/skill-self-evolution-skillopt-practice-aliexpress-2026-08-19]
@@ -92,16 +92,21 @@ SkillOpt 把 skill 文件变成**可训练 / 可验证 / 可审计的工程资�
 
 ## 深度分析
 
-- **LoRA 类比揭示核心创新点**：SkillOpt 冻结全部模型参数、只训练一份外挂 skill 文档（纯文本 `.md`），这与 LoRA 冻结基座模型只训练小参数适配层的思路一脉相承。关键认知跃迁在于把"可训练部分"从模型权重外部化到文本载体——这意味着 optimizer 的输出可以直接被人类审查、版本控制、跨团队共享，而模型权重做不到这一点。 
+### 把 skill 文档当作可训练对象：范式迁移的实质
 
-- **验证门控是整个框架的承重墙**：没有 held-out validation set，optimizer 可能把 skill 改得"读起来更专业"，实际任务分反而下降——这是经典的 prompt drift 症状。论文明确指出 deep learning 的可复现性依赖于反馈驱动的优化循环，而 SkillOpt 的验证门控正是将这一机制引入 skill 层的核心设计。 
+SkillOpt 出现之前，改进一个 agent 实际上只有两条路：动权重（fine-tuning，昂贵，且在封闭的前沿模型上基本不可行），或者动 prompt（便宜，但基本是一次性猜测，不会从发生过的事情里学习）。SkillOpt 引入的是第三条路——在用户与冻结模型之间维护一份**持久化的 skill 文档**：模型不变，变的是文档。 ^[raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么.md:63-66] 其实质是把深度学习的训练机制整体搬进文本空间，且各部件一一对应：执行任务记录 rollout 轨迹对应 forward；独立 optimizer 读成功/失败轨迹后提出 add/delete/replace 的小编辑对应梯度方向；有界编辑预算对应学习率；held-out 验证门对应验证集检查；slow/meta update 扮演跨 epoch 的 momentum。 ^[raw/articles/skillopt-skill-document-training-microsoft-sjtu.md:31-38] 它与 prompt engineering 的分界线不在「文本由谁写」，而在**改动是否被测量**——这正是论文判定现有三种 skill 生产方式（手写 / 一次性生成 / 松散自修订）全部失效的共同依据：它们都缺少可复现的反馈驱动优化循环。 ^[raw/articles/skillopt-skill-document-training-microsoft-sjtu.md:22-29] 因此「LoRA for skills」不只是修辞：两者都冻结主体、只训练一个小外挂对象，且部署期零额外开销，optimizer 只存在于训练阶段。 ^[raw/articles/skillopt-skill-document-training-microsoft-sjtu.md:17-21]
 
-- **四步循环本质上是一个 mini training pipeline**：执行→分析→门控→沉淀，与标准 ML 训练的 forward/backward/validate/update 高度对应。textual learning-rate budget（限制每次编辑幅度）防止 optimizer 一步到位做出破坏性修改；slow/meta update 跨 epoch 逐步稳定 skill。 
+### 消融与实验数据：循环里真正承重的部件
 
-- **跨环境迁移能力是工程上的关键差异化点**：52 个测试格子（6 benchmarks × 7 models × 3 harnesses）全部达到 best/tied，表明训练出的 skill artifact 不是针对单一模型或 harness 过拟合，而是捕获了任务结构的某种本质特征。这种跨 Codex→Claude Code 的迁移能力意味着团队可以围绕 skill 构建厂商无关的工作流护城河。 
+各部件的权重并不相等，ablation 给出的承重排序大致是：验证门 > slow/meta update > 被拒编辑缓冲区 > 编辑预算。验证门把「模型觉得这个编辑不错」升级为「这个编辑可测量地不错」，也是方法不会悄悄漂进胡话的原因——但它的诚实程度只取决于标准答案的诚实程度；移除 slow 与 meta update 造成电子表格任务最大单项下降；去掉被拒编辑缓冲区结果明显变差；而任何中等编辑预算都优于无边界重写，后者会擦掉已经有效的规则、过拟合最近一次失败。 ^[raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么.md:245-253] 实验数字则揭示了这种优化的性质：52 个（模型×benchmark×harness）格子全部 best or tied，GPT-5.5 direct chat 平均分从 58.8 升到 82.3，但增益最集中于**程序性任务**——模型有能力却做事毛躁、需要在工具使用与输出格式上更规矩的场景；最终产物 best_skill.md 仅 380-2000 tokens，只来自 1-4 次被接受的编辑。 ^[raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么.md:88-97] 换言之，这个循环做的是「收紧」而非「灌输知识」：它把一条泛泛指令进化成认真做过一天任务的人才会写下的具体规则，放大模型已有能力，而不是无中生有。 ^[raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么.md:67-77]
 
-- **Skill 文件是团队真正能掌控的资产**：模型权重是黑箱，skill 文档可读、可审计、可版本控制。团队可以精确审查"为什么这个 skill 要求 agent 先做某项检查"、"失败时如何处理"、"何时调用工具"——这种透明度使 skill 开发真正成为工程实践而非玄学。 
+### 何时不应训练：成本、信号与正确性三道闸
 
+第一道闸是**成本前置且真实**：训练阶段类似 compile step，论文按「测试集每提升一个点消耗多少百万 tokens」计价，从便宜的程序性任务约 0.6M 到长多模态任务的 46M；好在这是一次性开销，拿到 best_skill.md 后部署零额外调用。第二道闸是**任务必须有可检查的正确答案**：验证门无条件相信样例，样例错误或不一致时循环会忠实朝错误目标优化；「正确」本身不存在的任务不是它的工具。 ^[raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么.md:258-264] 第三道闸回归 **ROI**：值得训的是高频、稳定、可复用的任务。理性路径是先便宜证伪——20 到 40 个样例按约 4:1:5 拆分小跑一轮（论文完整运行用了几百个样例，但小样本已能拿到真实信号），且 optimizer 与 target 可用同一个模型：目标匹配的优化器已能拿回大部分收益，这不是必须依赖更大教师模型的蒸馏技巧；小跑都带不动验证分数，说明任务没给优化器足够信号，应回去修样例而非追加预算。 ^[raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么.md:140-143] ^[raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么.md:186-194] 是否发布的唯一依据，是循环从未接触的 test split 与 no-skill baseline 的差值；哪些任务值得投入训练成本、哪些手写 prompt 就够，正是这个范式抛给每个团队的决策点。 ^[raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么.md:229-239] ^[raw/articles/skillopt-skill-document-training-microsoft-sjtu.md:87-91]
+
+### 对 agent 自进化与 skill 库的深层含义
+
+对自进化赛道，SkillOpt 补上的缺失件是**可复现的反馈闭环**：松散自修订路线从不缺「会改」的能力，缺的是「改完知道是否真变好」的机制，也就是前文的验证门控。瓶颈因此从生成能力转移到评估基础设施——验证集设计与标准答案质量才是地基，「5 条局限」中「验证集设计是核心难题」说的正是同一件事的另一面。对 skill 库，资产形态随之改变：skill 从出问题就凭直觉重写的一次性 prompt，变成训练、验证、保留并向前携带的资产——可读、可手动编辑、可版本控制、可交给队友，且因调用的是冻结模型，能跨模型规模、跨执行 harness、向邻近任务迁移而无需重跑。 ^[raw/articles/自我进化的-agent-skill微软-skillopt-到底解决了什么.md:268-274] 团队间的竞争维度随之从「选哪个模型」扩展到「skill 层怎么训练和管理」；与黑箱式的模型权重不同，skill 文件可读、可审计、可迁移、可版本控制，是团队真正能掌控的部分。 ^[raw/articles/skillopt-skill-document-training-microsoft-sjtu.md:93-99] 这也为「与现有范式对照」补上了判断依据：SkillOpt 是对照表中唯一同时具备持久训练对象、严格验证门控与文本可审计三项性质的范式。尚未解决的部分同样明确——多 skill 的选择、组合与冲突处理仍是空白，库级别的策展与维护机制有待后续工作填上。 ^[raw/articles/skillopt-skill-document-training-microsoft-sjtu.md:83-85]
 ## 实践启示
 
 - **在引入 SkillOpt 前先建好验证集基础设施**：框架可靠性完全依赖 held-out set 的质量——过小、噪声高或不具代表性都会导致 gate 失效。先投入精力构建有代表性的验证集，再谈训练优化。 

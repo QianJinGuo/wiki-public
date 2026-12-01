@@ -1,10 +1,10 @@
 ---
 title: "Query-Aware Compression: RAG 成本优化的后检索过滤模式"
 created: 2026-08-22
-updated: 2026-09-11
+updated: 2026-12-01
 type: entity
 tags: [rag, llm, cost-optimization, retrieval, prompt-engineering, aws]
-sources: [raw/articles/reduce-rag-costs-on-amazon-bedrock-with-query-aware-compress]
+sources: [raw/articles/reduce-rag-costs-on-amazon-bedrock-with-query-aware-compress, raw/articles/baidu-query-aware-highlight-ai-consumability-2026-12-01]
 confidence: 0.7
 reviewed: 2026-09-07
 review_verdict: keep
@@ -61,6 +61,16 @@ RAG 检索为保证召回率会把 top-k 拉高，代价是每次请求都往昂
 4. **小模型按单价比 + 推理速度 + 同族对齐收敛**：同族配对能减少两跳间的格式与指令遵循偏差，降低解析失败率。
 5. **与既有能力叠加而非替代**：prompt caching、Intelligent Prompt Routing、Rerank API 与本模式是复合关系；先 rerank 再压缩更省且延迟更低。
 6. **灰度上线并保留回退**：放在 feature flag 后用小流量跑真实分布再放大；给压缩调用设超时与失败回退到未压缩上下文，避免其成为新单点。
+
+## 附：百度 Highlight——有向覆盖选句的第 2 个实现（第 2 来源，2026-12-01）
+
+百度APP研发中心的 highlight 把本实体的「查询感知压缩」模式从 AWS 的 LLM 单次调用实现推进到**蒸馏小模型在线抽取**：在线只跑一次前向（mmBERT-base，8192 上下文，句向量均值/首/尾拼接 + 4 层句子级 Transformer），大模型教师的成本只在离线标注发生一次（逐句 0-1 相关分 + 严格重复归组指定代表句），线上零大模型调用——与本实体「把相关性判断前移到便宜模型」的机制判断同向，但把"便宜模型"从在线 API 压到自有编码器。^[raw/articles/baidu-query-aware-highlight-ai-consumability-2026-12-01.md]
+
+**对本实体机制层的两点增量**：①**有向覆盖关系头**替代对称相似度——"电池容量 5000mAh，支持 66W 快充"覆盖"该机内置 5000mAh 电池"，反之不成立；对称相似度可能先选中短句再删掉信息更完整的长句，有向判断只删被已选句完全覆盖的句（本实体 Lambda 方案用提示词去重，无此结构）。②**自适应长度 + 可返回空**——答案多则多返回、页面无答案返回空，长度随页面而非固定块数（本实体"选取的块数固定"痛点在向量切块方案中的显式修正）。四要求中"只抽取不改写，每个字都能在原网页找到出处"则是摘要可信性的硬约束。 ^[raw/articles/baidu-query-aware-highlight-ai-consumability-2026-12-01.md]^[raw/articles/baidu-query-aware-highlight-ai-consumability-2026-12-01.md]
+
+**效果数字（全文对照基线）**：单轮评测返回长度降至全文 18-22%（中文集 qu1+ 仅差 0.3pp、q 粒度可用完全相同；外文集低 1.8/1.6pp，归因句子更长/跨句依赖/指代链更复杂）；Agent 端到端基于 DeepSeek Harness 评估框架、双范式（web search+fetch / only web search）×双模型（DeepSeek v4.1 flash / GPT 6.1 sol）：单题成本 -36%～-82%、准确率 -1.6～+0.5pp，**GPT 6.1 sol 单题 27.39→4.95 元且准确率 +0.5pp**——"模型越昂贵，节省越明显"，与本实体成本结构分析（按输入 token 计费、无关内容同样付费）的经济学判断一致并给出量产数字。 ^[raw/articles/baidu-query-aware-highlight-ai-consumability-2026-12-01.md]^[raw/articles/baidu-query-aware-highlight-ai-consumability-2026-12-01.md]
+
+**边界与方向**：外文集质量仍略低于全文（持续优化）；未来两方向=结合 Agent 任务上下文做任务级价值判断（不只对子问题抽取）、补齐缺失上下文信息。注意本实体原场景是 RAG 后检索压缩，百度版是搜索 API 面向 Agent 的返回压缩——同一模式在检索链路上的两个位置。 ^[raw/articles/baidu-query-aware-highlight-ai-consumability-2026-12-01.md]^[raw/articles/baidu-query-aware-highlight-ai-consumability-2026-12-01.md]
 
 ## 相关实体
 

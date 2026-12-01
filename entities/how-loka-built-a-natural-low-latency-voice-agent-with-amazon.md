@@ -1,7 +1,7 @@
 ---
 title: "How Loka Built a Natural, Low-Latency Voice Agent with Amazon Nova 2 Sonic"
 created: 2026-06-25
-updated: 2026-09-07
+updated: 2026-12-01
 type: entity
 tags: [aws, nova-sonic, voice-agent, low-latency, loka, bedrock, agent, speech-to-speech, architecture]
 source: "[[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon]]"
@@ -105,41 +105,27 @@ Loka 的架构采用**无服务器、事件驱动**设计：^[raw/articles/how-l
 
 ## 深度分析
 
-### Speech-to-Speech vs STT→LLM→TTS
+### 端到端范式的取舍：换来什么，放弃什么
 
-Nova 2 Sonic 的端到端方案解决了传统流水线的几个根本问题：^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md]
+传统 STT→LLM→TTS 流水线的缺陷不只是"慢"：三个串联环节各自累积延迟与错误，且语音转文本的瞬间丢失语调、犹豫、紧迫感等声学线索——在汽车销售场景里，五秒停顿足以让对话变质，而规模化又让传统实时语音系统在经济上难以成立。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md:13-17] Nova 2 Sonic 把理解、推理、生成并入单一模型：87.0 的 Big Bench Audio 语音推理得分反超 GPT Realtime（83.0）与 Gemini 2.5 Flash（71.0），证明端到端不牺牲智力；1.39 秒首音延迟换回 barge-in 这一人类对话的基本特征；$0.27/小时让数千门店的连续音频流变得可负担。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md:21-31]
 
+但端到端方案同样有隐性代价，Loka 的实践恰好把它们量化出来。其一，可观测性退化：中间文本消失后无法直接"读"到模型的推理路径，团队被迫自建 LLM-as-judge 评测管线（五维度、1-5 分）来重建质量信号。其二，工程优化点收敛：不能再对 STT/LLM/TTS 各环节分别调优，所有质量提升都压到 Prompt 与评测闭环上。其三，从上一代 Nova Sonic（总分 2.4）到 Nova 2 Sonic（2.7）的提升中 Completeness 贡献最大（1.8→2.5），说明模型换代主要买到的是"任务完成度"，而非单纯的自然度。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md:35-37] 这与 [[entities/build-a-healthcare-appointment-agent-with-amazon-nova-2-soni|医疗预约 Agent]] 的选型一致：端到端可用时，流水线范式的工程复杂度主要转移到评测与治理层。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md]
 
-1. **延迟**：消除中间文本转换，延迟从 3-5 秒降至 1.39 秒
-2. **信息丢失**：保留语调、情感、犹豫等声学特征
-3. **错误累积**：单一模型避免了多步骤错误传播
-4. **成本**：$0.27/小时的成本使其在大规模部署中具有经济可行性
+### 延迟工程：1.39 秒是分层架构的产物，不只是模型参数
 
-这与 [[entities/build-a-healthcare-appointment-agent-with-amazon-nova-2-soni|医疗预约 Agent]] 的设计选择一致——两者都采用了 Nova 2 Sonic 作为核心模型。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md]
+1.39 秒并非单靠模型压出来，而是各层协同的结果。原文点出关键约束——"实时语音 Agent 无法容忍数据库延迟"：房间管理与临时会话协调放在 ElastiCache，经销商配置、对话历史、客户记录这类允许读盘的数据留给 RDS，读写路径按延迟敏感度显性分层。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md:96-104] 传输层用 LiveKit 抽象 WebRTC（浏览器）与 SIP（电话）双通道，电话侧经 Network Load Balancer 承载 TCP/UDP 媒体流，让工程团队只写 Agent 逻辑；计算层以 Fargate + ECS 把 Agent Worker 与媒体服务器拆成可独立伸缩的两类负载，用无服务器事件驱动模型消化经销商店的高峰。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md:92-102]
 
+对延迟敏感系统的一般启示：先在架构上消除同步读盘与跨层耦合，模型延迟才会成为唯一的剩余项；反之若把会话状态压进关系库，模型再快也会被额外几百毫秒拖垮对话自然度。
 
-### Prompt 工程的工程化
+### 评测驱动的 Prompt 工程：从手艺到可治理的发布流程
 
-Loka 的 Prompt 工程方法值得学习：^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md]
+Prompt 迭代（基线 2.7 → v1 3.1 → v2 3.8）的每一步都由同一条 judge 管线测量，且 v2 最大的单项跳变是 Completeness（2.5→3.9）与 Error Recovery（2.6→3.8）——标题化分节（Tool Usage Rules / Error Recovery / Conversation Endings）、不复述用户话语的行为示例、预响应自审清单，改善的主要是任务完成度与出错恢复，而非仅仅是"听起来自然"。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md:51-65] 治理侧同步闭环：每个模板版本持有唯一 ARN，草稿到生产的晋级不触碰应用代码；新经销商上线时运行时注入变量，同一核心 Prompt 服务全部客户；IAM 限定谁可编写、审批、部署。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md:67-73] 自托管 Langfuse 追踪每次 Agent 决策与工具调用，并把数据回流评测管线形成持续改进闭环——可观测性在这里不是运维附属品，而是 Prompt 迭代的燃料。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md:100-104]
 
+这实际上把 Prompt 从一次性手艺变成带版本、权限与审计的发布流程：多租户场景下，这套治理是能否规模化扩张的分水岭。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md]
 
-1. **版本管理**：每个 Prompt 版本有唯一 ARN，支持回滚和审计
-2. **变量模板化**：将客户特定信息与通用逻辑分离
-3. **结构化格式**：使用标题和要点减少指令间干扰
-4. **自审计机制**：预响应检查清单确保每次回复都经过验证
+### 边缘场景标出的真实边界：长输入是当前范式的短板
 
-这种方法将 Prompt 从"一次性任务"转变为**可重复、可审计的工作流**。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md]
-
-
-### 架构的可扩展性
-
-Loka 的架构设计考虑了大规模部署的需求：^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md]
-
-
-- **独立扩展**：Agent Worker 和媒体服务器可以独立扩展
-- **资源优化**：在经销商高峰时段动态优化资源
-- **成本控制**：无服务器架构避免了闲置资源的浪费
-- **多租户支持**：同一核心 Prompt 通过变量注入为每个客户提供定制服务
+五类人设测试中，忙碌家长（5.0）、愤怒客户（4.5）、困惑客户（4.5）达标，但健谈客户与老年客户双双跌至 3.0，且短板集中在 Completeness（2.5）与 Error Recovery（2.0）。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md:75-90] 两个失败场景的模式高度一致：长而发散的输入破坏了 Agent 对任务结构的把握，错误恢复随之崩塌。这与端到端模型的机制暗合——没有中间文本可供"重读"和重新规划，长上下文里一旦走偏就缺少显式纠错抓手。平均 4.0 说明生产就绪，但下一轮 Prompt 迭代最明确的靶点，是用结构化约束（阶段小结、主动确认、收束提问）去补长输入场景的短板，而不是继续打磨已经满分的打断处理。^[raw/articles/how-loka-built-a-natural-low-latency-voice-agent-with-amazon.md]
 
 ## 实践启示
 

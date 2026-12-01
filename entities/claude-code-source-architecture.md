@@ -1,7 +1,7 @@
 ---
 title: "Claude Code 源码拆解：从启动到多 Agent 扩展层"
 created: 2026-04-25
-updated: 2026-09-07
+updated: 2026-12-01
 type: entity
 tags: [agent, architecture, claude-code, source-analysis, yc]
 sources: [raw/articles/claude-code-source-architecture]
@@ -80,34 +80,23 @@ review_category: practice
 
 - [[moc/wiki-master-map|MOC]]
 ## 深度分析
-### 为什么复杂度必须安放在正确的位置
-Claude Code 最大的架构张力在于：它要同时支持本地交互、headless、SDK、remote session、后台任务、会话恢复。如果这些都堆在一个 main 函数里，或者靠 prompt 里的人肉兜底，系统一复杂必然散架。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-无岳的核心论点是：**复杂度有它该待的位置，不是哪里方便塞哪里**。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-启动层的复杂度（进程状态 vs 交互状态分离）→ 交给三段式启动提前定型 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-连续运行阶段的复杂度（上下文治理/失败恢复/工具回灌）→ 交给 Query Loop 状态机 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-工具副作用的复杂度（校验/并发/错误/回填）→ 交给 Tool Runtime 四段式 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-权限判定复杂度（规则/运行时/交互/沙箱隔离）→ 交给 Permission System 四层模型 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-多 Agent 的复杂度（状态管理/进度观察/结果回流/上下文隔离）→ 交给统一 Task 抽象 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-这本质上是**关注点分离（Separation of Concerns）**在 Agent 系统里的具体实现。每个模块只管自己那一层，不跨层越俎代庖。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
+### 复杂度安放：整个架构的第一命题
 
-### 三条链路的分层价值
-控制链（启动层 → REPL → Query Loop）解决的是"怎么想、怎么续跑"。它定义了系统的边界、制度、连续运行时的状态维护。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-执行链（Tool Runtime → Permission Decision → sandbox → 副作用）解决的是"怎么动、怎么受约束"。它把"模型想动"变成"在受控边界内真正执行"。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-任务链（Task Runtime）解决的是"怎么并发、怎么持续、怎么回流"。它让后台任务、子 Agent、远程执行都共享同一套生命周期管理，不需要为每种场景重新发明状态管理。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-扩展层（ MCP/Skills/Plugins）不是第四条孤立的链路，而是给三条主链注入能力，但坚持"外部可以热闹，内部必须收敛"——外部来源统一翻译成内部对象，系统内部只说同一种语言。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
+Claude Code 要同时支撑本地交互、headless、SDK、remote session、后台任务与会话恢复等形态。源码拆解显示它应对的方式不是把逻辑堆进一个大 main，而是先回答"这类复杂度该待在哪一层"：进程与交互状态的分离前置到三段式启动；上下文治理、失败恢复、工具回灌这类连续运行课题收进 Query Loop；工具副作用的协议化交给 Tool Runtime；风险治理交给 Permission System；长时执行交给统一 Task 抽象^[raw/articles/claude-code-source-architecture.md:13-123]。这是关注点分离的具体化——每个模块只解决自己那一层的问题，不跨层兜底。[[concepts/openclaw-architecture]] 的 800 行轻量实现是同一分层思想的极简对照——关键不在代码量而在分层纪律。
 
-### REPL 不是视图组件
-大多数 Agent 系统的 UI 就是"消息列表 + 输入框"。Claude Code 的 REPL 被设计成**运行时控制台**，负责两件事：汇总当前能力面（本地 tools + MCP tools + plugin commands + 动态 skills + 任务状态 + 权限确认队列 + 远程会话信息）和归并当前事件流（assistant message + tool progress + pending permission + task notification + API error）。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-这个设计让用户能看到系统正在执行什么、为什么停下来、当前有哪些能力、后台有哪些任务，而不只是被动接收消息。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
+### Query Loop：从模型调用循环到运行时层
 
-### 子 Agent 先是任务对象，才是智能体
-Claude Code 的 Task 统一表达了：主会话后台化、本地 subagent、in-process teammate、remote agent、任务通知/状态/输出/恢复。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
-关键洞察是：**子 Agent 先是任务对象，才是智能体**。前后台差别被降为调度与可见性差异，而不是两套世界观。这让多 Agent 没有把主会话撕裂，而是 task system 的自然外延。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
+最容易低估的模块是 Query Loop。它维护一组跨迭代状态（messages、toolUseContext、autoCompactTracking、maxOutputTokensRecoveryCount、turnCount 等），主循环每轮执行 prefetch → budget → compact → stream → tool → write-back 的闭环^[raw/articles/claude-code-source-architecture.md:29-43]。四类原本容易散落各处的逻辑被拉回主循环正中央：长上下文治理走 snip → microcompact → collapse → autocompact 的递进降级；失败恢复为 prompt-too-long、max_output_tokens、fallback model 各留显式 runtime 路径；工具结果标准化为 user message 回灌主流；memory 与 skill 预取则藏进流式输出和工具执行的空隙^[raw/articles/claude-code-source-architecture.md:44-54]。坏路径的显式设计是与"prompt 里加 if-else 兜底"的本质区别——治理是 runtime 课题，不是 prompt 技巧。[[entities/claude-code-agent-engineering]] 对主循环与压缩机制的独立拆解可作交叉验证。
 
-### 坏路径的显式设计
-大多数 Agent 系统只设计happy path，遇到 prompt-too-long、max_output_tokens、fallback model 这些情况就靠 prompt 里加 if-else 兜底。Claude Code 把这些坏路径全部显式设计了 runtime 路径——上下文治理、失败恢复、工具回灌都是 runtime 课题，不是 prompt 技巧。 ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
+### 执行链：把"模型想动"变成"受控地动"
 
-→ [[raw/articles/claude-code-source-architecture.md|原文存档]] ^[raw/articles/claude-code-source-architecture.md]^[raw/articles/claude-code-source-architecture.md]
+执行链串起 Tool Runtime → Permission Decision → sandbox → 副作用^[raw/articles/claude-code-source-architecture.md:149-153]。Tool Runtime 用四段式（解析→校验→权限→执行）把参数校验、isConcurrencySafe 并发治理、进度上报、错误归一化、结果回填收敛为一套横切协议，甚至支持模型仍在流式输出时工具先行执行、靠状态跟踪与结果缓冲保证正确性。Permission System 则是四层模型：规则层保留来源与理由，运行时判定层（classifier/hooks/coordinator）尝试自动消化，交互层仅在必要时介入，执行隔离层把逻辑权限映射为真实的文件/网络/命令边界——auto mode 甚至主动裁剪过宽的 Bash wildcard，沙箱是 permission 的落地面而非附属物^[raw/articles/claude-code-source-architecture.md:77-96]。结构化的 PermissionDecision（allow/ask/deny）让每次决策可解释、可追溯。
+
+### 任务抽象与扩展收敛：两条"不撕裂主会话"的设计
+
+Task Runtime 的关键洞察是**子 Agent 先是任务对象，才是智能体**：LocalAgentTaskState 用 pendingMessages、isBackgrounded、retain、evictAfter 等字段统一表达后台化、本地 subagent、in-process teammate、remote agent，前后台差别被降为调度与可见性差异^[raw/articles/claude-code-source-architecture.md:104-121]。扩展层遵循同一种克制：MCP prompt 翻译为 Command、MCP tool 翻译为 Tool、Skill 只是轻量能力声明（allowedTools/whenToUse/model/hooks），坚持"外部可以热闹，内部必须收敛"——面对更多外部世界时，系统内部只说同一种语言^[raw/articles/claude-code-source-architecture.md:125-147]。[[entities/claude-code-prompt-context-harness]] 与 [[entities/claude-code-harness-deep-understanding]] 分别从 Prompt/Harness 与多 Agent 体系角度补充了这条扩展链路的细节。
+
+→ [[raw/articles/claude-code-source-architecture.md|原文存档]]
 
 ## 实践启示
 1. **先定义执行边界，再发起第一轮推理**：启动层不把模式/边界/权限/上下文装配清楚，后面每个宿主都会偷偷长出自己的运行语义。三段式启动（入口分流 → 进程级初始化 → 会话级准备）值得借鉴。^[raw/articles/claude-code-source-architecture.md]

@@ -2,7 +2,7 @@
 title: "ICML 2026｜如何对Multi-Agent系统进行过程评估？重新认识多智能体系统中的Orchestrator"
 type: entity
 created: 2026-07-06
-updated: 2026-08-01
+updated: 2026-12-01
 tags: [wechat, ai, multi-agent, orchestrator, agent-evaluation, llm-reasoning, icml-2026]
 rating: v8c1
 sources:
@@ -93,19 +93,23 @@ Orchestrator 面临的问题是理解用户目标、系统约束、历史日志�
 
 ## 深度分析
 
-### 从"执行能力"到"调度能力"的范式转移
+### 从"排障执行器"到"体检调度器"：失败归因改变问题定义
 
-这项研究的核心贡献在于将多智能体系统评估的关注点从执行器（Executor）转移到调度器（Orchestrator）。这与当前 Agent 系统的发展趋势密切相关：随着工具和技能库的不断扩展，单个 Agent 的能力已经不是瓶颈，如何组织和管理多个 Agent 的协作才是。这与 Harness Engineering 范式中强调的"调度层"设计理念高度一致。参见 [[entities/agent-harness-production|生产级 Agent Harness]] 和 [[entities/harness-paradigm|Harness 范式]]。^[raw/articles/icml-2026如何对multi-agent系统进行过程评估重新认识多智能体系统中的orchestrator.md]
+当一套多智能体系统在长链路任务中失败时，直觉反应是排查执行环节：搜索不准、代码写错、总结跑偏。但论文对 Deep Research、Agent Coder、GUI Browser、Agentic RAG 四类典型系统的失败归因分析给出了另一种答案：主要失败责任一致落在 Orchestrator 身上——派错 Agent、误读执行器输出、陷入重复循环、提前终止、遇错后无法恢复。此时工具并非不可用，而是没被用对。这个结论把优化坐标从"换更强的执行模型"挪到"约束调度行为"：为调度层单独建立过程指标，比把系统成功率当作唯一真相更能定位病灶。参见 [[entities/agent-harness-production|生产级 Agent Harness]] 对调度层设计的展开。^[raw/articles/icml-2026如何对multi-agent系统进行过程评估重新认识多智能体系统中的orchestrator.md:54-64]
 
-### Reasoning Trap 的深层启示
+### 熵动力学：把"调度稳定性"变成可拟合的曲线
 
-Reasoning Trap 的发现挑战了"更多思考 = 更好结果"的朴素直觉。在多智能体环境中，Orchestrator 的角色更接近"高效的项目经理"而非"深度思考的研究员"——需要快速理解反馈、决策，而非深入推理。这为 Agent 系统设计提供了重要指导：对于调度层，应该选择**信号过滤能力强、决策速度快**的模型，而非推理能力最强的模型。^[raw/articles/icml-2026如何对multi-agent系统进行过程评估重新认识多智能体系统中的orchestrator.md]
+论文的第二个贡献是给"调度稳定性"一个可测量的定义。Orchestrator 每一步都要回答"下一步调用谁"：确定时选择集中在少数合适的 Agent 上，不确定时在多个方向之间摇摆，这种调度分布的分散程度就是调度熵。熵的演化由两股反向的力共同塑造——任务推进带来聚焦力，随着任务被解决，不确定性下降、调度行为趋稳；上下文累积带来扩散力，历史日志、工具反馈与异常信息越堆越多，调度者反而可能被自己制造的历史淹没。Mean-Field Entropy Dynamics 框架把这场博弈刻画成随时间演化的熵曲线：系统走向收敛还是失稳，取决于两股力量的相对强度。对工程实践而言，这意味着"失控"不再是事后叙事——熵曲线的斜率与形态本身就是比二元成败更早、更细的预警信号。^[raw/articles/icml-2026如何对multi-agent系统进行过程评估重新认识多智能体系统中的orchestrator.md:79-91]
 
+### IWG 的逆向构造：绕开检查锚点稀缺
 
-### 熵动力学作为系统健康指标
+过程级评估长期卡在数据上：传统 benchmark 只给初始问题和最终答案，中间哪一步派错人、读错反馈、哪个节点引发连锁偏差无从知晓，而高质量工作流轨迹里的检查锚点天然稀缺。IWG 的回应是反转数据流：不从问题正向采集轨迹，而是从目标答案出发，反向构造一个可执行、可验证的交互环境。Scout Agent 从最终答案倒推必要的中间任务；Wrapper Agent 把抽象任务落地为具体的环境状态与工具反馈，而不直接泄露答案；Validation Committee 用多层验证保证任务可解、路径一致、事实可靠。最关键的设计边界在于：IWG 只构造带中间检查点的环境，不生成 Orchestrator 的执行轨迹——被测模型的调度轨迹由它自己在环境中生成，因此偏离、震荡、坍缩的起点可以被逐步定位，而不是靠最终成败倒推。^[raw/articles/icml-2026如何对multi-agent系统进行过程评估重新认识多智能体系统中的orchestrator.md:101-120]
 
-调度熵的引入为多智能体系统提供了一个可量化的"健康指标"。在实际部署中，运维团队可以实时监控调度熵的变化趋势：熵持续上升表明系统正在失控，需要干预（如重启 Orchestrator、清理上下文或降低任务复杂度）。这比仅监控"任务是否完成"的二元指标提供了更早期、更细粒度的预警。^[raw/articles/icml-2026如何对multi-agent系统进行过程评估重新认识多智能体系统中的orchestrator.md]
+### 两层指标与 Reasoning Trap：调度能力不等于推理能力
 
+论文在一个含 7 个 Executor Agent 的系统上让不同大模型担任 Orchestrator，并同时考察两个层面：System-Level 看整个系统最终是否完成任务，Orchestrator-Level 看每一步是否成功、是否忠实利用执行器输出、能否处理异常。两层并不同步：有的模型生成的工作流结构接近参考路径，最终完成却不稳定；有的最终成功率不算最高，Step-SR、Consistency 等过程指标反而更稳——调度能力不能简单等同于单轮推理能力。熵曲线还刻画出不同的调度风格：高探索型模型起步铺得开、路径切换频繁，却更容易后程失稳；稳定型模型熵增长慢，更擅长维持长程一致性。Reasoning Trap 则是最反直觉的一笔：封闭式推理任务里更长的思考链通常意味着更充分的推理，但 Orchestrator 每一步都要读取用户目标、系统约束、历史日志与多个执行器的反馈，在此基础上继续大量内部思考会挤占有限的注意力预算，让外部关键信号被自我生成内容稀释；实验显示抑制过度思考后，调度效率与步骤成功率反而更稳。^[raw/articles/icml-2026如何对multi-agent系统进行过程评估重新认识多智能体系统中的orchestrator.md:140-150]^[raw/articles/icml-2026如何对multi-agent系统进行过程评估重新认识多智能体系统中的orchestrator.md:167-177]
+
+熵动力学与 IWG 合起来回答了"如何对多智能体系统进行过程评估"：前者提供解释框架，后者提供可验证的数据基础。论文结尾的判断同样值得记下——单纯堆更多工具、更长上下文或更强执行器可能并不足够，未来更关键的问题是能否识别、度量并约束那个真正负责调度全局的 Orchestrator。^[raw/articles/icml-2026如何对multi-agent系统进行过程评估重新认识多智能体系统中的orchestrator.md:187-202]
 
 ## 实践启示
 

@@ -2,7 +2,7 @@
 
 title: "Rein：4 模块 + 5 类型边界防止 agent.go 膨胀到 3000 行"
 created: 2026-06-04
-updated: 2026-09-10
+updated: 2026-12-01
 type: entity
 tags: [agent, harness, go, architecture, type-boundary, modularity, tool-spec, session-replay, security, rein, observation-envelope, projection-compression]
 sources: [raw/articles/rein-go-agent-4-modules-5-type-boundaries]
@@ -23,8 +23,6 @@ review_category: tech
 
 ## 相关实体
 - [[entities/youre-building-agent-security-in-the-wrong-order]]
-
-→ [[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md|原文存档]] ^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md]
 
 ## 一句话定位
 
@@ -280,16 +278,21 @@ WithWorkingDir(cwd)            // 工作目录
 > "当 agent 决定调用 shell_exec 后，policy 如何判断该不该执行？execpolicy 如何规划 sandbox 和资源限制？sandbox 如何实施隔离？guardrails 如何校验最终输出？——**安全三明治的四层防线**。"
 
 ## 深度分析
+### 1. 契约优先于架构：类型边界才是防膨胀机制
 
-- **类型边界即安全契约**：Rein 的 5 条类型边界不只是模块划分，而是物理隔离保证。工具执行 metadata（risk、timeout、execution_mode）永远不出现在 `provider.Request.Tools` 中——这意味着模型无论通过何种 prompt injection 手段都无法推断工具的真实风险级别。相比之下，直接传递完整 Tool 定义的框架把安全决策权拱手让给模型本身 
+200 行的 agent 人人写得出来，失控发生在 2000 行附近：加 MCP、加沙箱、加上下文压缩，每一项新能力都以"再改一次 agent loop"的方式落地，最终 agent.go 长成 3000 行的上帝文件、模块边界消失。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:22-28] Rein 对病根的诊断是：不是架构图不够漂亮，而是模块之间的数据契约没定义——没有契约，新能力找不到归属，只能挤进循环本体。4 模块分工表并不罕见，罕见的是每个模块都同时写明"做什么"与"不做什么"；再配合"agent 只依赖接口、18 个 Option 全部可注入"，模块边界从口头约定升级为编译期可验证的事实，任何依赖都可 mock、替换或设为 noop。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:30-39] 真正承担隔离职责的是 5 条类型边界：每条数据流对应一个严格类型 + 单一职责 + 不可见字段，模块想越权时，类型系统就是那道墙。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:41-52]
 
-- **投影压缩 vs 替换压缩的长期代价**：Claude Code 的 compaction 生成摘要后替换旧消息，节省 token 但丢失完整历史——eval 无法基于残缺对话复现 bug，debug 时看不到被压缩的对话。Rein 的"存储完整，发送压缩"策略多占用磁盘，但换来完全确定的 session 回放。长期看，调试效率的提升远大于存储成本 
+### 2. 安全信息的不可见性是物理边界，不是访问控制
 
-- **7 个不变量是核心循环的"宪法"**：工具失败不终止 loop、Session 原子写入、observation 顺序确定——这七条一旦违反任何一条，agent loop 的可靠性就不再成立。其他模块（policy、sandbox、gateway）可以换实现，但这七条不能动。这是 Rein 设计中"约束即价值"的集中体现 
+模型只看到 ToolSpec 三字段（name/description/input_schema），完整 Tool 的 Metadata（risk、execution_mode、timeout、side_effect）与 Handler 全部不可见——这不是封装好习惯，而是把"模型能否知道某工具危险"从运行时约定变成结构性不可能：直接传完整 Tool 时，模型可从 risk=exec 经 prompt injection 推断"该工具会被拦截"，进而调整调用策略绕过检测；只传 ToolSpec 时，sandbox 隔离与人工审批的存在根本不在模型视野内。`tools.Registry.Specs()` 作为 agent 获取工具列表的唯一入口，返回类型是 `[]provider.ToolSpec`——无论新增多少工具、risk 怎么配置，模型可见面恒定不变。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:68-100] 这条边界再叠两层纵深：Metadata 三个字段空缺时各自落到最安全的默认（Risk=read、ExecutionMode=parallel、Timeout=全局 30s），开发者漏标也不会放大权限；^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:211-219] pre-tool hook 改写输入后必须重跑 schema → guardrail → policy——框架连"自己注入的可信扩展"都不信任，防止 hook 把"读 /safe/path"改成"读 /.env"而不被发现。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:221-230]
 
-- **Observation envelope 的 retryable 字段把错误恢复决策还给模型**：传统框架遇到工具失败就中断或重试整个 task，Rein 则通过 observation envelope 让模型自己判断——denied 可以换只读工具，timeout 可以拆分任务。这个设计假设模型有时比框架更懂得如何绕过错误 
+### 3. 确定性是一等公民：三条独立机制共同服务可回放性
 
-- **Hook 复检链防止安全边界被绕道**：pre-tool hook 改写输入后重跑 schema → guardrail → policy，而不是直接信任修改结果。这条复检链（7b → 7c → 7d → 重新跑 7b + 7c）是"hook 不被绕过"的技术保证，也是 agent loop 7 步骤中最容易被忽视的细节 
+7 个不变量里有四条指向同一价值：流式与同步路径等价、session 原子写入、observation 顺序确定、context 构建不改写历史——它们共同保证"同一份输入永远得到同一条回放轨迹"。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:54-64] 投影式压缩是其上下文侧的实现：logical_messages 原样保留，压缩只发生在发送给 LLM 的投影上，三级管道（滑动窗口 → token 预算 → 摘要）逐级降级，摘要失败退回纯截断，宁可少信息也不阻塞 agent；对比 Claude Code 的 compaction 生成摘要后替换旧消息，Rein 选择"存储完整、发送压缩"，用一点磁盘换完全确定的回放与 eval 复现能力。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:113-133] 流式侧同样如此：Stream() 最终组装的 Message 必须与 Complete() 的返回值完全一致，等价性由 provider 层保证、上层零判断，agent 不必为流式维护第二套后处理逻辑。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:102-111] 并行调度补上最后一环：observation 追加顺序按 provider 返回的 tool_call 原始顺序而非并行完成顺序，sequential 工具充当调度 barrier，回放确定性不因并发而破坏。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:206-209]
+
+### 4. 错误恢复的决策权分布：把"下一步"交还给模型
+
+agent loop 只在三种情况 return error（provider terminal error、session 持久化失败、非法配置），其余一切失败——panic、policy deny、hook block、guardrail fail、timeout——都转为 observation envelope 回传模型。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:162-193] retryable 字段是这套机制的精华：它不是布尔开关，而是一条压缩的"可行性判定"，告诉模型这个错误是"换个方式可能成功"（denied → 换只读工具、timeout → 拆分任务）还是"绝对不可修复"（别试了）。这与 Claude Code"工具错误中断 task、由外层 handler 决定是否重试"是两种哲学：Rein 赌的是模型有时能想到框架作者没想到的替代路径。结合"工具失败不终止 loop"与"单个 panic 不崩溃 loop"两条不变量，Rein 的可靠性来自不让工具级失败升级为循环级失败。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:54-64] 三条核心断言收束全篇：数据契约定义清楚是防膨胀的根本解，安全信息不进 provider.Request.Tools 是模型安全边界的物理保证，让模型看到错误并自行决策比框架重试整个 task 更灵活。^[raw/articles/rein-go-agent-4-modules-5-type-boundaries.md:251-255]
 
 ## 实践启示
 

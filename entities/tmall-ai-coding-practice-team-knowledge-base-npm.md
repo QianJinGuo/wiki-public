@@ -3,7 +3,7 @@
 
 title: "天猫 AI 编程实践：团队知识库 + NPM"
 created: 2026-05-08
-updated: 2026-09-10
+updated: 2026-12-01
 type: entity
 tags: [engineering, ai]
 sources:
@@ -147,6 +147,22 @@ AI 通过 curl 直接读取 npm cdn 资源（不依赖具体编码工具）
 **关键发现三：Prompt 构建的"让 AI 操作 AI"思路**值得深思。传统的 Prompt 工程是"人写 Prompt 给 AI 看"，而这里的思路是"让 AI 先理解朴素诉求，再让 AI 自己生成复杂 Prompt"。这实际上是将 Prompt 生成本身变成一个 AI 辅助任务，某种程度上是在用 LLM 自身的推理能力来弥补它对复杂指令理解的局限。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md]
 **架构演进趋势**：从"统一生成方案"→"补齐经验短板"→"轻量级知识库"的演进路径，揭示了一个规律——**AI 辅助编码的成熟度取决于团队知识沉淀的形态**，而不是工具本身。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md]
 
+### 场景分级：一张 AI 授权矩阵
+严苛程度分级表（五级）表面是质量标准，实际是一张 **AI 授权矩阵**：每一行同时回答"AI 可以自主到什么程度"与"人必须把关什么"。从 C 端频道的"0 容忍 + 高视觉还原"到研发 DEMO 的"能意会则容忍"。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:83-90]
+容错列的措辞尤其值得注意——研发自用工具一档写的是"hack 绕过则 0 容忍"：团队并不把"绕过"本身视为失败，而是把"绕过是否留下隐患"视为失败。这种务实的容错观使中间档位（★★ 至 ★★★）成为 AI 渗透最快、收益最高的地带。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:89-90]
+分级表还与需求分类构成两个正交坐标系：需求驱动型/工程主导型按业务形态路由开发模式，五级严苛度按质量要求路由人机审查强度。两者叠加解释了：同为内部系统，小二端可"AI 主导生码"，B 端商家平台仍 0 容忍。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:28-30]
+
+### 人机分工的三种操作化形态
+实用技巧集锦看似零散，实则可归纳为三种稳定形态，人的角色逐级上移：
+**形态一：AI 生产、人验收。** 数据转换场景中，人给出原始与目标数据格式（尽量覆盖所有字段）后，协议转换完全交由 AI，人只负责端到端边缘 case 验收；文档生成同理——从功能代码反推使用文档，AI 生成、人只审核。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:98-101]
+**形态二：AI 列举、人裁决。** 面对不熟悉的项目，先让 AI 给出多种方案并附优劣分析，人工选出倾向方案，确认改动大小后再实施——传统上最依赖资深经验的技术选型被改写为"AI 列举 + 人裁决"。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:102-113]
+**形态三：AI 操作 AI。** 复杂 prompt 构建中开发者只描述朴素诉求（neko 调试面板），让 AI 理解诉求后自行生成复杂 prompt，人退到需求定义层。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:93-97]
+三种形态的公共不变量：**人的输出从"代码"上移为"验收标准与判断"**，与 C 端"AI 产出技术方案 + 人工审核"同构。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:76-77]
+
+### 知识库模式的边界与遗留问题
+npm 包 + 类 Skill 封装解决的是"知识如何被 AI 无感读取"（curl 直读 cdn、不依赖具体编码工具），但文章结尾坦承的两个未解问题均在"生成"侧而非"读取"侧：精细化页面操作在对话场景下难以完成；未枚举页面的视觉一致性无法保证。知识库只能收敛**已知模式**的方差，无法替代对未知页面的设计判断。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:118-120]
+C 端的三个挑战进一步印证这一边界：业务隐含逻辑多、链路长且涉及多仓库，知识库无法压缩链路，只能靠公共组件设计与 workflow 标准化沉淀间接降低生码难度。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:67-71]
+文中的三个未来方向——知识库自动生成与更新、更 AI 友好的代码架构、整条链路 AI 串联——指向同一件事：让知识库从静态资源演进为随代码自动更新的活资产，用"读取侧"的优势反哺"生成侧"的短板。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md:78-81]
 ## 实践启示
 1. **建立场景分级意识**：在引入 AI 辅助编码前，首先对团队任务进行错误成本和视觉还原要求的分级。低要求场景（内部工具、DEMO）可以激进使用 AI，高要求场景（C 端业务）则需要建立完善的 AI + 人工审核流程。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md]
 2. **知识库封装优先考虑 npm/Skill 模式**：相比独立知识库平台，利用已有的包管理基础设施封装团队规范和代码模板，可以实现更低的接入成本和更高的复用度。关键是确保 AI 可以通过 curl 方式直接读取包内资源。 ^[raw/articles/tmall-ai-coding-practice-team-knowledge-base-npm.md]

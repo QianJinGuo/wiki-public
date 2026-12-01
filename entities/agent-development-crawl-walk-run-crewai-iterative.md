@@ -3,7 +3,7 @@
 title: "Agent 开发应小步快跑：第一个 Agent 只需做一件事（哪怕很烂）"
 description: "CrewAI 实战方法论：POC 墓地、爬行-走路-跑步迭代、高风险领域从单点切入、人在环是特性、故障要显而易见、按周而非按季度迭代、用证据而非直觉添加 Agent。15KB 深度总结。"
 created: 2026-06-09
-updated: 2026-09-07
+updated: 2026-12-01
 type: entity
 tags: [agent, agent-development, crewai, iterative-development, poc-graveyard, crawl-walk-run, human-in-the-loop, harness]
 source: "[[raw/articles/your-first-ai-agent-should-do-one-thing-badly]]"
@@ -128,21 +128,25 @@ Agent 系统的特殊性：行为**从 prompt + tool + data + MCP + model 的交
 - `[[entities/agent-development-crawl-walk-run-crewai-iterative]]` — 当前实体（CrewAI 实证方法论）
 
 ## 深度分析
+### 1. POC 墓地的根因：为尚未理解的系统做优化
+CrewAI 观察到的失败剧本高度一致：一支技能娴熟的工程师队伍从第一天起设计"理想系统"——研究员 Agent 供给规划 Agent，规划 Agent 协调执行 Agent，质检 Agent 验证结果；文档详尽、图示精致、交接与错误处理一应俱全。三个月后项目仍困在开发阶段，README 完美，生产流量为零、ROI 为零。文章把根因归结为一句话：这些团队并非能力不足，而是在为尚未理解的系统做优化。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md:18-28]
 
-### 1. Crawl-Walk-Run：AI agent 开发的阶段性框架
-CrewAI 的 Crawl-Walk-Run 框架为 AI agent 开发提供了一个渐进式路径：Crawl（单一简单任务）→ Walk（多步流程）→ Run（自主 agent）。这一框架的核心价值在于避免"一步到位"的失败——大多数 agent 项目失败是因为试图直接构建自主 agent 而没有先验证基础组件。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md]
+文章进一步把矛头指向工程师的职业直觉：我们被训练去预期边界情形、day one 就为规模化设计，于是连"发布一个没打磨到锃亮的东西"都感觉不对；结果是为不会发生的错误写错误处理，错过真正会发生的失败，甚至还没弄清什么值得扩展就先按扩展设计。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md:62-64] 这套直觉在传统软件里是美德，在行为无法预先规格化的 Agent 系统上恰恰反向生效。
 
-### 2. 与 [[how-we-built-cognitive-memory-for-agentic-systems]] 的互补性
-Crawl-Walk-Run 是 agent 开发的方法论，Cognitive Memory 是 agent 的记忆基础设施——两者在工程实践层面互补。先用 Crawl-Walk-Run 确定你需要什么能力，再用 Cognitive Memory 提供跨 run 的学习能力。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md]
+### 2. 高风险领域实证：医疗资质核验的完整弧线
+最有说服力的证据来自高风险行业：一家人力派遣公司每次 onboarding 医生，都要核验执照、查询医疗委员会、检查制裁名单、验证身份——多数据源人工流程动辄数天，而医生清关延误的代价远不止收入损失。CrewAI 的路径与传统相反：不自动化整条 onboarding 流水线，只挑"背景核验"一件事，初始版本就是收集医生数据、查询相关源、输出 JSON、据此决策、推送 Snowflake，明确不覆盖所有边界情形。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md:32-36]
 
-### 3. 迭代开发的核心：从失败中学习
-CrewAI 的迭代方法论强调从每次运行中学习——不是一次性完美设计，而是持续改进。这与 [[agent-reliability-engineering-skillify-continuous-improvement]] 中的持续改进理念一致。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md]
+演进弧线验证了整套方法论：他们没有花数月预演每种场景，而是数周交付；实战检验后陆续加上幻觉检测 guardrail、合规审计追踪、人工审核与并行工作流——这些质量杠杆全部来自真实执行的学习，而非规划会议。最终流程从数天压缩到数小时，第二个用例已在开发中。文章给出一个精确类比：若一开始就加满 checks and balances，会错失大量改进真实用例与架构的机会——如同传统应用不先解决性能问题就先加缓存，优化方向从一开始就反了。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md:38-42]
 
-### 4. "Walk"阶段是关键过渡点
-从 Crawl（单一任务）到 Walk（多步流程）是最难的跳跃——单一任务的错误是局部的，多步流程的错误会传播和放大。这一阶段需要投入最多的时间和测试。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md]
+### 3. 五条原则读作一套反馈控制设计
+"If I Were Starting Today" 五条原则可以统一读作一套反馈控制系统。其一，narrow scope、本周交付：目标不是令人印象深刻，而是尽快 ship 以便学习——迭代成本已低到"不利用就是浪费"，超过几周说明造多了。其二，human-in-the-loop 是特性而非限制：审核者会告诉你实际错在哪，而非你想象中错在哪；信任曲线 100%→80%→50%→完全自主，每一档下调都由系统用数据"赢得"。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md:44-48]
 
-### 5. Run 阶段的信任建立
-自主 agent 的信任建立需要渐进的自主权授予——先在受控环境中运行，逐步扩大权限范围。这与 [[agent-security-three-step-sequence-harness-governance-identity-crewai]] 中的治理框架一致。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md]
+其三，失败要大声：测试期不建精巧的 error recovery，只建显眼的 error surfacing——传统软件追求优雅降级，Agent 系统在开发期恰恰需要吵闹的失败，以便看懂失败、修到根因。其四，周迭代取代季度路线图：每周检视上周真实的失败，锐化 prompt、修模糊点、加 guardrail，用尽手头全部控制杆。其五，凭证据而非直觉加 Agent："我觉得需要 validator"是猜测，"47% 的错误是格式问题、validator 能抓住"才是数据；multi-agent 架构威力大，却按倍数扩大调试面——复杂度是要靠证明挣来的特权。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md:50-54]
+
+### 4. 行为涌现论证：为什么"跑了再看"是唯一可行的姿态
+全部建议最终落在一个论证上：Agent 行为从 prompt、工具、数据、MCP 与模型本身的交互中涌现，无法在前面完全规格化；理解这种交互的唯一方式，是用真实输入把它跑起来、观察会发生什么。文章强调这不是技术的局限，而是它本来的运作方式——一旦接受这一点，shipping 反而变得直白。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md:56-58]
+
+因此"你的第一个 Agent 应该把一件事做烂"不是自嘲口号：最有效的 agentic 系统全都起步于尴尬的简单——更少的 agent、更窄的任务、先做烂再说，以爬、走、跑的节奏迭代。这条看似寒酸的路，恰恰是通往你想象中复杂系统的路径，只是顺序与直觉相反。 ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md:12-16] ^[raw/articles/your-first-ai-agent-should-do-one-thing-badly.md:66-68]
 
 ## 实践启示
 
