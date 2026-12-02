@@ -125,4 +125,14 @@ Meta^n 的档案库、Dream-RSI 的回放池、OPST 的跨轮权重与教师、O
 - [[entities/taobao-shangou-shop-decoration-rsi-selection-agent-2026-10-29|淘宝闪购 RSI 选品]] 是工业侧的"改进策略与搜索状态"，与本篇 Meta^n（改进求解栈）、Dream-RSI（改进搜索策略）同构，可对照看学术与工业的边界处理。
 - [[entities/deepseek-super-agent-design-router-worker-architecture-2026-10-31|Super-agent 架构]] 的 Watchdog 与本篇"冻结驱动者"呼应：都是把**监督/驱动**放在可信任的固定层。
 
+
+## SUPP 追加（2026-11-28）：Vibe编码《最近的RSI十篇论文解读》（Elvis Saravia 年度书单）
+
+[[raw/articles/vibecoder-rsi-ten-papers-elvis-saravia-2026-11-28|Vibe编码十篇群读]] 与本篇五篇联合读书会**互补不重叠**：本篇覆盖 LOCi/Vibelife 等五篇，Vibe 编码篇覆盖另外一批——**增量三篇评测方法论此前库内零覆盖**：①**Harness-Delta Attribution**（把额外算力从涨分里扣出来：旧版补等量推理预算看追回多少+去掉题库捷径看跌回多少；25 组合 21 涨分中过拟合解释 54%/算力 14%；ALFWorld 候选零模型调用固定规则）；②**The Winner's Curse**（16 题选优虚高 13-20pp/256 题缩到 1-5pp；64 题审计 RMSE 15.5→5.7pp；真正超过原版本候选仅 4%-39%——小样本选优高估是 RSI 实验最常见陷阱）；③**Who Verifies the Verifier?**（裁判放行 97%-100% 而 Agent 曲线仍正常——"只看 Agent 成绩曲线会误以为裁判仍在工作"）。另 Meta-Harness 轨迹开放实验（只给分 34.6%→开放轨迹 50.0%）为 [[entities/rsihub-unified-rsi-experiment-benchmark-bytedance-sjtu-berkeley-2026-10-28|RSIHub]]"补齐 harness 欠账"论断提供了机制级解释。L1-L5 决定权五级可作本实体分级框架的补充坐标。
+
+
+## SUPP 追加（2026-10-03 文 12-02 入库）：清华 RSI 全景综述 404 篇（比较语言层）
+
+[[raw/articles/mindchain-tsinghua-rsi-survey-404-papers-2026-10-03|MindChain 编译清华综述]]（21 机构 404 项工作，preprints 202609.2680，未经同行评审）为本实体补**比较语言层**：任务系统 S 与改进过程 I 分离、**六条路线**（按更新对象：权重/任务/记忆/程序/反馈/改进过程）、**状态保留四分法**（答案修改/记忆/训练写参数/改进器更新）、**三类证据**（任务增益/能力保留/改进器增益——"方法属于哪一类要与它证明了什么分开判断"）、九维度综述比较表、设计 vs 修复验收差异（修复须验原正确行为不退化）。与本篇五篇实证及 Vibe 编码十篇（评测方法论）、RSIHub（统一基准）构成"框架-实验-评测-综述"四视角。
+
 → [[raw/articles/rsi-five-papers-oct-2026-joint-reading-loci-vibelife-2026-11-02|原文存档]]

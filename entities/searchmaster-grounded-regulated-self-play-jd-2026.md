@@ -1,7 +1,7 @@
 ---
 title: "SearchMaster：接地的受调节自博弈搜索 Agent 训练"
 created: 2026-08-07
-updated: 2026-11-11
+updated: 2026-12-03
 type: entity
 tags: [self-play, search-agent, agent-training, grpo, evidence-chain, reward-design, jd]
 sources: [raw/articles/searchmaster-grounded-regulated-self-play-jd-2026]
@@ -81,21 +81,41 @@ SearchMaster 与 Skill-SP（qwen-skill-self-play-hyman-2026 实体）同属 self
 
 ## 深度分析
 
-### 自博弈的瓶颈是信号质量而非算力
+### 一、瓶颈在信号质量，不在算力
 
-naive 与 SearchMaster 的差距主要来自「换掉误导信号」而非算力：+ECG 单项即把 BrowseComp-Plus 从 45.18 拉到 53.25。自博弈是闭环反馈系统——Proposer 依 Solver 成功信号出题，信号偏差被循环放大：伪多跳任务奖励浅查，Solver 在假难度上变强，任务随之变浅。论文的元贡献是把信号接地变成显式机制：True Multi-Hop 从 24.2% 升到 78.6%。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:66-68]
+naive 与 SearchMaster 的差距几乎全来自换信号：仅加 ECG 就把 BrowseComp-Plus 从 45.18 推到 53.25（+8.07），三控制全上到 60.24（+15.06）。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:66] 自博弈是闭环：Proposer 按 Solver 的成功出题，Solver 因题变强，下一轮又以此为据。偏差因此是乘性的——伪多跳奖励浅查，Solver 在假难度上变强，Proposer 见题被解掉便出得更浅，循环向内收缩。论文的元贡献是承认闭环会自我污染，把接地从期望变成可检查的机制。
 
-### SDR：行为可观察量优于结果统计量
+### 二、接地是结构修复，准确率阈值只是统计补丁
 
-成功率型课程是策略能力的函数——Solver 每变强一次，同批任务的表观难度就降一次，naive 信号下任务 hmin 衰减到 2-3；SDR 把难度锚定在最浅成功解深度 hmin 后，任务深度稳定在 8-10。一般性原则：结果统计量会被被评估者的进步博弈掉，行为锚点不会。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:71]
+伪多跳源于生成与取证解耦：Proposer 浏览多篇文档，却写出单篇可答的题。按准确率区间筛题只是结果端统计过滤，分不清「多跳可解」与「单跳伪装」——两者通过率可同分布。ECG 换成结构约束：先沿实体链接构建证据链 c_j = e_1 → ··· → e_n，再从整条链出题，要求无单文档可答，链不足 2 条证据即被 Format 过滤器拒。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:31-33] 效果可测：True Multi-Hop 24.2%→78.6%，伪多跳 47.1%→15.0%。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:68] 原则：能在生成阶段约束的结构，不要留到筛选阶段用统计量补。
 
-### OOP：惩罚行为形状而非行为用量
+### 三、课程塌缩：结果统计量会被策略进步博弈掉
 
-OOP 把「过度」定义在 open/search 比率（1.5 起罚、2.5 满罚）而非打开次数上，先测量后定则：56.3% 的额外打开是重开已见文档——病理是冗余而非探索本身，比率罚命中冗余、不误伤合法多文档探索。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:27] 无 OOP 时双角色持续漂移（Figure 4）：过度打开是自博弈梯度下的吸引态而非偶发噪声。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:72]
+成功率型难度是策略能力的函数：Solver 每强一次，同批任务表观难度就降一次，课程向浅处漂移，无人决策——这是优化动力学的副产品，即课程塌缩。论文测出了它：naive 信号下 hmin 从 8-10 衰减到 2-3，SDR 锚定最浅成功解深度后稳定在 8-10。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:71] 用 hmin 而非均值或最大值：均值被少数深搜拉高，最大值可被一条侥幸深解伪造。一般原则：行为可观察量优于结果统计量——成功率、pass@k 都会被进步博弈掉；工具深度、链长、检索跨度则锚定在任务与环境上。诊断：每轮记录保留任务的难度分布，单峰左移即塌缩早期信号。参见 [[entities/littlelearner-pedagogical-curriculum-llm-arxiv-2608-13545|LittleLearner 的课程受控实验]]。
 
-### 冻结 Verifier 与种子门控：循环外锚点
+### 四、三层防御各挡一种泄漏
 
-自博弈最易塌向评估者与被评估者共同漂移。SearchMaster 保留两类不随优化的锚点：Verifier 是初始模型冻结副本；种子级 gate 对低奖励任务集整体否决，只保留最高奖励 K_S 条 rollout 防样本主导——评估与筛选不随 πθ 移动，闭环有外部参照。这与 [[entities/tencentdb-agent-memory-hierarchical|腾讯云分层记忆]] 的治理立场同构：验证门槛决定哪种成功值得学。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:44-47]
+- **去 ECG（proposer 接地）**：题退化为伪多跳，Solver 学会「多开再猜」。消融中 +SDR 单独 52.89，低于 +ECG 的 53.25——难度信号再准也救不了假题。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:66]
+- **去 SDR（难度调节）**：题看似多跳，难度随 Solver 变强而塌缩，后期在浅题上过拟合，hmin 回落 2-3。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:71]
+- **去 OOP（solver 行为调节）**：open/search 单调上漂，56.3% 的额外 open 是重开已见文档。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:72] 它只再加 +2.53，增益最小，却唯一直接约束「长而浅」的行为形状。
+
+互补而非冗余：接地保真，难度保难，调节保形。
+
+### 五、与 Skill-SP/SESA：同脚手架，异接地
+
+三者共享自博弈骨架：单策略双角色、出题—作答—验证—优化、不依赖人工 QA。差别在信什么：Skill-SP/SESA 信记忆（Skill Card→Skill Bank），SearchMaster 信证据链（任务自带可核验的跨文档路径）。可复用的是脚手架：种子门控、冻结 Verifier、K_P/K_S 配比、masking；不可复用的是接地策略——Skill Bank 搬到搜索不长出多跳题，ECG 搬到写作也没有可核验的链。选型问题不是哪个框架更强，而是任务有没有可核验的证据链。
+
+### 六、局限与不该采用的场景
+
+成本仍在：可搜索环境、每任务多条 Solver rollout、每候选多次 Verifier 调用；20 迭代 × 64 种子 × (K_P=8 + K_S=8)、上限 200 次工具调用。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:48] 依赖可检索语料（15M 文档/11B token + FAISS），覆盖不到的事实出不了题也验不了答；本地环境与开放网络的保真度差——离线训练的五个在线基准全部提升（+6.8 到 +18.2）说明行为可迁移，不等于事实覆盖也迁移。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:64]
+
+判据：任务不存在可自动核验的证据链时不要用。开放式写作、创意策划没有「无单文档可答」的标准，ECG 无处落地，hmin 无从定义，自博弈只会放大评分者偏好。
+
+### 七、落到数据合成流水线的顺序
+
+顺序是三步而非并行：① 可验证性先行——每个样本有可机检答案与证据路径，否则后两步在优化噪声；② 再做难度课程——用行为量定义难度，设饱和点（Hsdr=10）防无限深搜成为唯一高分路径；③ 最后奖励塑形——比率罚（α=1.5 起罚、β=2.5 满罚、λ=0.5）只扣有效奖励，先测冗余再定阈值。^[raw/articles/searchmaster-grounded-regulated-self-play-jd-2026.md:23-27]
+
+每轮盯三个分布：True Multi-Hop 占比、hmin 直方图、open/search 比率。三者同稳才说明闭环没有向内塌缩；分数涨而分布漂移，多半是把评测集也训了进去。可验证奖励侧见 [[entities/overcoming-reward-signal-challenges-verifiable-rewards-based-reinforcement-learn|可验证奖励 RL 实践]]。
 
 ## 实践启示
 

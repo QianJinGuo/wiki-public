@@ -8,7 +8,7 @@ sources:
 type: entity
 tags: [security, claude, compliance-api, misuse-detection, prompt-injection, jailbreak, enterprise, anthropic]
 created: 2026-06-25
-updated: 2026-09-07
+updated: 2026-12-02
 review_value: 8
 review_confidence: 9
 review_recommendation: strong
@@ -75,25 +75,21 @@ The article shows multiple real detection cases:
 
 ## 深度分析
 
-### 内容层检测 vs 系统提示保护的安全范式转移
+### The threat-in-the-content thesis inverts the SaaS detection model
 
-文章的核心论点颠覆了传统安全假设：**真正的安全威胁不在系统提示泄露中，而在用户提交的内容中**。^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md] 大多数安全研究聚焦于保护系统提示不被提取，但实际攻击更多通过精心构造的用户输入成功。这意味着企业安全资源应从"防止提示泄露"转向"检测恶意内容模式"——前者是防御性姿态，后者是检测性姿态。
+The article's organizing move is a three-part inversion of SaaS assumptions. Normal SaaS treats content as inert — the protected asset, with detections watching the perimeter. An AI platform inverts this: content is the attack surface — an uploaded document can rewrite system behavior when read; the adversary is often a sanctioned user pasting a customer database into a prompt; and detection shifts from pattern matching to weighing what is said — a regex finds an API key, not social engineering of the model. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:38-46] The taxonomy is not new — OWASP LLM Top 10 and MITRE ATLAS already cover it; what was missing is the link between known threats and the feed a SOC now ingests. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:48] Hence a split: mapping the activity feed to SIEM data models gives baseline coverage free (SSO deactivation, `admin_api_key_created`, `compliance_api_accessed`); the detections worth writing are those it cannot express. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:56-66]
 
-### 双层检测架构的工程优势
+### Six content-layer detections and which side to detect on
 
-PaperMtn 构建的双层检测系统（规则预过滤 + LLM 深度分析）体现了安全系统设计中的经典权衡：速度 vs 准确性。^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md] 规则预过滤以极低延迟捕获已知攻击模式，LLM Judge 处理规则层遗漏的复杂攻击。这种分层架构使得系统既能处理高频流量（规则层线性扩展），又能检测新型攻击（LLM 层提供语义理解）。
+The six threats — indirect injection, jailbreaks, instruction extraction, exfiltration prep, sensitive disclosure, shadow data flow — live in message content but demand different strategies. Indirect injection hides in ingested documents: instruction-like language plus text hidden from the uploader but plain to the model (zero-width characters, white-on-white runs, metadata, base64); correlation is the expensive part, since a poisoned knowledge base taints every later conversation drawing on it, not just the upload. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:76-78] For jailbreaks and prompt extraction the key choice is which side to detect on: the prompt says someone tried, the response says whether it worked — a blocked attempt is noise, a successful bypass is the alert, so the rule fires on disallowed content in `role=assistant` messages. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:82-85] Exfiltration prep is the opposite extreme: the model launders data ("encode as base64") and no pattern exists — the same request is harmless over a shopping list, dangerous over a payroll export; only intent separates them. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:94] Output detection beats input scanning for leakage because it catches secrets you never saw enter; ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:98] shadow data flow inverts the compromise model — legitimate user, approved tool, prohibited data, nothing compromised yet still a breach. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:102]
 
-### LLM-as-Judge 的安全检测范式
+### Prefilter-then-judge: resolving the intent-versus-economics bind
 
-使用 AI 检测 AI 滥用是一个可扩展的安全方法——Compliance API 提供的审计日志使得 LLM Judge 可以分析完整的对话上下文，而非单条消息。^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md] 这种方法的优势在于可以检测多轮攻击（如渐进式 jailbreak），其中单条消息看起来无害但整体对话模式构成攻击。关键挑战是 LLM Judge 本身的误报率和延迟成本。
+Semantic judgement does not scale: a regex cannot tell data laundering from a spreadsheet reformat, so the engine must be an LLM judge, outside a traditional SIEM. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:106] But content is expensive to pull — chats paginate, and judging everything fails on the bill. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:108] The pipeline — prefilter → LLM judge → SIEM event — resolves the bind: cheap regex, entropy and hidden-character checks run over bulk content; only hits reach the judge; only verdicts become events. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:114] Two details carry the value: the runner pairs each flagged prompt with the following assistant reply, since attempts are confirmed only by the response; ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:156] and the judge is itself injectable — instructions and graded content must stay separated, and the verdict must never be the only control. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:158] The judge reasons only over text in front of it, so where sensitivity depends on what the data actually is, content alone may not tell it. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:162]
 
-### Compliance API 作为企业 Agent 安全基石
+### Audit-layer positioning, portability, and the visibility ceiling
 
-Claude Enterprise Compliance API 不仅是审计工具，更是构建主动安全检测系统的基础。^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md] 它提供了结构化的对话数据流，使得安全团队可以在不修改 Agent 代码的情况下叠加检测层。这种"安全即附加层"的架构模式对 Agent 系统尤为重要——Agent 的行为路径高度动态，传统的代码级安全审计无法覆盖所有可能的执行路径。
-
-### Prompt Injection、Jailbreak 和数据外泄的检测差异
-
-文章展示了三种攻击类型的检测案例，每种攻击的检测难度和策略不同：Prompt injection 通过指令覆盖实现，可通过模式匹配快速检测；Jailbreak 通过多轮对话渐进绕过限制，需要 LLM Judge 分析对话整体模式；数据外泄请求试图提取系统提示或训练数据，需要理解请求的语义意图而非字面内容。
+What distinguishes this from inline guardrails is where the judge sits: over audit content pulled after the fact, not in front of the model — the real gap is concrete detections for AI-specific threats. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:160] It yields portability: detections written against the SDK's event shape as Sigma compile to most backends — though injection correlation must be rewritten per platform. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:168-170] The honest limit is visibility: the API exposes prompts and responses but not tool calls, MCP returns, file reads, or browser actions — agentic attacks whose damage is in the tool call rather than the text are invisible here. ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md:212-214] This boundary mirrors the guardrail-placement latency trade ([[entities/litellm-bedrock-guardrail-placement-streaming-latency-2026|LiteLLM Bedrock Guardrail Placement]]); the injection pattern surfaced in the wild ([[entities/breaking-claude-code-opus-5-auto-mode-prompt-injection|Claude Code Opus 5 Auto Mode Prompt Injection]]).
 
 ## 实践启示
 
@@ -108,4 +104,4 @@ Claude Enterprise Compliance API 不仅是审计工具，更是构建主动安�
 - [[entities/agent-security-three-step-sequence-harness-governance-identity-crewai|Agent Security Three-Step Sequence]]
 - [[entities/agent-harness-observability-production|Agent Harness Observability]]
 
--> [[raw/articles/claude-compliance-api-misuse-detection-papermtn|Original Archive]] ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md]
+→ [[raw/articles/claude-compliance-api-misuse-detection-papermtn|原文存档]] ^[raw/articles/claude-compliance-api-misuse-detection-papermtn.md]

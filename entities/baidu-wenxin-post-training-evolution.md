@@ -1,7 +1,7 @@
 ---
 title: "百度文心大模型后训练进化（ERNIE 3.0→5.0）"
 created: 2026-05-01
-updated: 2026-09-07
+updated: 2026-12-03
 type: entity
 tags: [llm-training, post-training, rlhf, baidu, engineering, agent-training]
 sources: [raw/articles/baidu-wenxin-post-training-evolution]
@@ -37,16 +37,25 @@ RL 后训练形成飞轮闭环：RL 训练改善生成 → 丰富样本池 → �
 - **搜索 Agent 化**：从 RAG+搜索 演进到 RAG+搜索+Agent，Self-Fix 修改搜索 query + 多路召回搜索 plan 
 
 ## 深度分析
-### 分阶段 RL 后训练的分歧与验证
-百度明确反对「多目标同阶段混合」，主张优先级递增（安全→有用）。这一立场与主流社区实践中常将有用性/安全性放在同一 Reward Model 的做法形成对比。本质上，这种分治策略的前提是**Reward Model 的条件分布假设**——当多个目标存在耦合时，单一验证器无法同时捕捉安全约束与有用性信号的最优梯度方向。 ^[raw/articles/baidu-wenxin-post-training-evolution.md]
-分阶段训练的代价是训练周期变长，但百度通过**异步飞轮**（不同阶段用不同数据池独立演进）来摊薄这一成本。 ^[raw/articles/baidu-wenxin-post-training-evolution.md]
+### 后训练为什么必须分阶段：从「学会回答」到「在真实环境行动」
+百度将后训练从「二阶段」演进为「三阶段」，次序不可倒置：模型必须先**学会理解和回答**（有用性，RLHF 奖励模型训练），因为一切对齐都依附在生成能力之上；有了基本对话能力，才谈得上**辨别安全问答**（安全性，专家红队 + DPO 迭代）——红队攻击需要一个已能对话的模型作为靶子；最后用**加固性 DPO 巩固安全对齐**，防止能力继续提升时旧的越狱路径被重新打开。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:26-33]
+为什么不能混合？原文给出两个否定理由：同阶段混合，模型会混淆；先分开训练再统一，对齐难度巨大。分阶段的本质是把三个纠缠目标按优先级递增（安全先于有用）解耦为串行子问题——每阶段只训练一个目标、只对应一类验证器，梯度方向互不干扰。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:33]
+分阶段是骨架，闭环才是引擎：RL 训练改善生成 → 生成充实样本池 → 样本池喂养验证器 → 更精准的 reward signal → 回馈 RL 训练，形成飞轮。它把一次性对齐变成自我强化的能力增长；瓶颈在验证器，而样本池是燃料——生成质量直接决定验证器能长多准。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:34-40]
+验证器体系同样是混合的：RM + Rule-Based + LLM-as-Judge 三层各司其职——可枚举约束交规则（确定、可审计），主观偏好交奖励模型，开放场景交 LLM-as-Judge。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:41]
+Agent 能力训练是这条飞轮的自然延伸：前三阶段解决「说」，Agent 训练解决「做」——后训练目标从语言层下沉到行动层。
 
-### TransNets 的精度解耦思路
-传统 MoE 中不同 Expert 共享相同精度（通常 FP16/BF16），TransNets 的创新在于**让不同注意力头在Intra-FFN阶段使用不同精度**。这相当于在模型层面引入了一种「精度路由」——模型的不同子空间天然适合不同精度的数值表达（高频特征用 FP8 低表达，位势稳定的 head 用 BF16）。 ^[raw/articles/baidu-wenxin-post-training-evolution.md]
-KV-Normality 问题是 Transformer 训练不稳定的重要来源之一（KL divergence 散射导致），通过精度异构可以打破这种一致性约束，给模型更多的数值自由度。 ^[raw/articles/baidu-wenxin-post-training-evolution.md]
+### Agent 三维度：把智能体循环拆成三类可验证的信号
+三个维度对应智能体循环的三个环节：任务规划（Plan）决定「做什么」，工具调用（Grounding）决定「怎么做」，意图遵循（Goal adherence）决定「做得值不值」。按「信号从哪里来」切分而非当作黑箱目标，是这一划分的深层逻辑。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:42-45]
+各维信号选择由可获得性决定：Plan 没有即时真值（规划优劣要到执行末尾才显现），只能用模型的奖励模型评分这种学习型验证器；Grounding 有环境即时回馈——调用成功给奖励、失败不给，可全自动标注；Goal adherence 是延迟信号，必须检查最终结果是否满足用户查询。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:45]
+数据分工遵循同一逻辑：规划空间近乎无限，只能用大模型合成 agent 训练数据覆盖长尾；接地能力必须贴合真实分布，故搜索后训练数据用真实搜索记录——全靠合成会引入分布偏移。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:44]
+三者合看还暴露一个时序矛盾：即时信号与延迟信号在梯度回传时序上不对齐，混合训练会让模型优先过程指标（工具调用准确）而牺牲最终目标——信号设计必须与数据池分离配套，而非只调 reward 权重。
 
-### Agent 能力训练的评估困境
-三个维度的训练信号设计揭示了一个根本矛盾：**工具调用成功/失败是即时信号，但意图满足是延迟信号**。两者在梯度回传时序上不对齐，直接混合训练会导致模型优先优化即时信号（工具调用准确）而忽略用户最终目标。百度的解法是用「结果检查」机制将延迟信号注入训练，但代价是需要独立构建场景构造数据集，成本高于纯过程信号。 ^[raw/articles/baidu-wenxin-post-training-evolution.md]
+### 工程贡献三条主线：精度、发散控制与接口收敛
+搜索 Agent 化把飞轮思想外推到工具层：「RAG + 搜索」演进到「RAG + 搜索 + Agent」，重构搜索流程，用 Self-Fix 修改搜索 query + 多路召回搜索 plan。RAG 时代 query 由用户显式给定，Agent 时代由模型自主修正——验证-修复闭环第一次进入搜索主流程。
+TransNets（Intra-FFN 改造，多个头共享 FFN 但每个头不同精度 FP8/FP16/BF16）以打破 KV-Normality 为目标。因果机制：KV-Normality 把不同头的表征压向同质化；精度异构相当于引入「精度路由」，让各子空间获得匹配的数值表达，以近乎免费的容量细分换表征自由度。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:23]
+它与「25 个激活参数跑出大模型效果」是同一杠杆的两端：MoE 稀疏激活负责省算力，混合精度 FFN 负责让省下的算力不伤表达；缺一，则小激活参数的成本假设不成立。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:18-24]
+Twinlight 混合推理（强推理路径 + 高效路径，意图由模型自主选择）回应单一路径在简单任务上的算力浪费；推理增强用大模型对输出做 OOD 样本检测、防止无认知发散——验证器思想延伸到推理时：训练时筛样本，推理时筛输出。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:22-25]
+Chat Template 从 V1 单函数 → V2 多系统 → V3 Simplest JSON → V4 Simplified JSON，是接口复杂度先随能力膨胀、再主动收敛：多工具与多系统角色是能力扩张的必经代价，「一行展开、结构清晰」的终点说明工业级接口最终服从可读性而非表达力。 ^[raw/articles/baidu-wenxin-post-training-evolution.md:46-53]
 
 ## 实践启示
 1. **后训练分阶段优于混合**：当模型同时面临安全性、有用性、诚实性多个目标时，优先保障安全性，用独立阶段依次解决。强行合并会导致Reward Model歧义，最终对齐崩塌。 ^[raw/articles/baidu-wenxin-post-training-evolution.md]

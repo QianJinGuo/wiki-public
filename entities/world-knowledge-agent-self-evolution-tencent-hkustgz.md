@@ -4,7 +4,7 @@ title: "World Knowledge：Agent推理前先探索环境生成可迁移知识"
 type: entity
 tags: [agent, self-improvement, world-knowledge, reward-free, native-evolution, web-agent, tencent]
 created: 2026-05-28
-updated: 2026-09-10
+updated: 2026-12-02
 review_value: 8
 review_confidence: 8
 sources: [raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz]
@@ -101,21 +101,29 @@ R(K) = Success(T_E | K) - Success(T_E | ∅) ^[raw/articles/world-knowledge-agen
 
 ## 深度分析
 
-1. **World Knowledge 本质是环境先验的外部化存储**  ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
-   不同于参数化的隐式环境建模，World Knowledge 以 Markdown 形式显式存储页面结构、跳转关系、核心逻辑，使得知识可在 Agent 间共享复用，且无需修改底层推理框架即可接入。 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
+### 机制解析：解耦「知识生产」与「任务执行」
 
-2. **训练后知识才有效——base model 加 K 反而帮倒忙**  ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
-   论文实验明确显示：未训练的 base model 加载 world knowledge 反而拖累任务表现（22.04→19.84），说明环境知识必须与模型推理能力对齐才能发挥作用，非适配知识是噪音而非信号。 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
+框架的关键是把进化与执行拆成两个独立循环。Native Evolution Phase 在无任务、无奖励、无人工验证的条件下，让 Agent 按 Planning→Exploring→Summarizing→Refining 四步自主巡游环境并产出知识 K ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:40-46]；Knowledge-Enhanced Execution Phase 在下游任务到达时把 K 注入上下文，行为模式从「看见网页现找答案」转为「先有地图再找答案」 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:48-52]。由于知识以 Markdown 显式记录页面结构、跳转关系与组织逻辑，可插拔、易加载 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:28-30]，推理框架无需改动即可受益。
 
-3. **8k-16k tokens 是知识长度的甜点区间**  ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
-   Game 域数据表明：0→8k-16k 持续提升（39.71），16k-32k 边际收益（41.56），32k-64k 开始下降（40.72）。关键约束是**压缩质量**而非积累数量，过长的知识引人注意力分散和检索噪声。 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
+放进三代自进化 Agent 的谱系看，本文属 Meta-Learning-Driven 一支：经验驱动路线依赖外部奖励，本质是在教材里学习；对抗路线靠 challenger-solver 造题，工程负担重；本文把学习对象从任务经验换成环境结构本身 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:32-36]。环境先验不随任务变化，这为「训练时结算、推理时零奖励」提供了落点：唯一的训练信号是 outcome-based reward，R(K)=Success(T_E|K)−Success(T_E|∅)，只在轨迹末端结算知识对下游任务的实际增益，回避逐步打分的过程监督难题 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:69-73]。
 
-4. **跨模型迁移验证了知识的可迁移性而非模型的适配性**  ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
-   Qwen3-14B+K 超过未辅助的 Gemini-2.5-Flash（35.6% vs 31.3%），证明 World Knowledge 的价值不依赖特定模型，而是真正捕获了环境结构本身，可作为独立于模型的共享知识资产。 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
+### 量化证据：约 20% 绝对提升与 17% 步数下降
 
-5. **两步范式（探索→执行）将推理与知识生成解耦**  ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
-   Native Evolution Phase 和 Knowledge-Enhanced Execution Phase 分离设计，使得知识可离线积累、版本化管理、跨任务复用——这是从"每任务即时推理"向"知识积累驱动"范式转变的核心标志。 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]
+主实验量级可观：Qwen3-30B-A3B 在 WebWalker 从 22.04 升至 40.91，WebVoyager 从 41.08 升至 57.44；Seed-OSS-36B 的 WebWalker 提升 +21.24 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:75-82]。效率端同步改善：加载 K 后平均执行步数下降约 17%，Organization 域从 17.96 步压至 13.92 步 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:84-90]。成功率与步数同向优化，说明知识带来的不是更努力的搜索，而是更短的决策路径。
 
+训练管线同样有信息量：SFT 以 Gemini-2.5-Pro 为 teacher，每环境生成 3 份候选 K 按 outcome reward 择优，留下的 expert trajectory 平均 374.8 步、每步 3322.4 tokens ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:58-61]；RFT 让模型自探索并以下游收益做拒绝采样，共两轮 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:63-67]。反直觉的是，训练后的模型凭自产 K 可以超过 teacher prompt 的表现 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:75-82]——蒸馏出的是适配自身能力边界的环境理解，而非 teacher 输出的复制品。
+
+### 失效模式：知识何时从信号变成噪声
+
+最有信息量的失败来自 base model：未经训练的模型即使被明确要求总结环境，产出的 K 反而拖累任务 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:75-82]。这否定了「环境信息放进上下文就有用」的朴素假设——有效的 World Knowledge 是与模型推理习惯对齐过的决策先验，不适配的知识在长上下文中表现为注意力稀释与检索噪声。
+
+长度维度存在清晰的甜点区：Game 域 0→8k-16k tokens 持续提升（39.71），16k-32k 进入平台（41.56），32k-64k 反而回落（40.72），关键约束是压缩质量而非信息总量 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:92-99]。跨模型迁移进一步划定价值边界：Qwen3-14B+K 在 Conference 域达 35.6%，超过未辅助的 Gemini-2.5-Flash（31.3%） ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:101-105]，说明知识捕获的是环境结构而非模型特定技巧，可作为独立于模型的共享资产流通。
+
+### 边界条件：范式在哪里还站不住
+
+论文对自身边界的陈述相当克制。其一，「reward-free」仅对推理时成立，训练仍依赖下游任务成功信号，未完全脱离监督；其二，验证集中在网页环境，多模态 GUI、具身与代码仓库均未充分检验；其三，知识生产成本高（单条 expert trajectory 平均 374.8 步），性价比取决于环境复用频率；其四，静态 Markdown 缺少显式校验与持续更新，跨环境泛化（相对已验证的跨模型迁移）仍是空白 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:107-113]。
+
+未来路线指向三类补强：把静态文档升级为图结构的可执行世界模型、以不确定性感知与 value of information 驱动主动探索、以及带来源链接可回跳验证的证据化压缩 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md:115-121]。最后一点若落地，World Knowledge 将从经验文档演进为可审计的知识资产，与 [[concepts/agent-self-improvement-loops|Agent 自改进循环]] 强调的记忆可校验性互相印证；而「知识独立于模型本体流通」的迁移证据，也为 [[entities/agent-self-improvement-six-mechanisms|Agent 自进化六机制]] 中的知识外置路线提供了罕见的定量支撑。
 ## 实践启示
 
 1. **在 Web Agent 流水线中嵌人环境探索阶段**：参考 Native Evolution Phase 的 Plan-Explore-Summarize-Refine 循环，让 Agent 在处理下游任务前先用少量步数扫描页面结构，生成环境摘要后再执行具体任务，可显著减少执行步数和错误率。 ^[raw/articles/world-knowledge-agent-self-evolution-tencent-hkustgz.md]

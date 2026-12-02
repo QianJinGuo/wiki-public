@@ -78,3 +78,7 @@ Reference-based：100 例 5 分钟 = 20 例/分钟；人工极限 100 例/小时
 
 ## 相关
 与 [[entities/agent-evaluation-turing-meituan-2026|美团图灵 Agent 评测体系]] 同为国内大厂自建 Agent 评测案例，但本文是 LLM-as-a-Judge 具体实现 + 系统性偏见消除 + 量化人机一致率，属于实现级新维度；与 [[entities/llm-as-a-verifierageneral-purposeverific|LLM-as-a-Verifier]]（学术验证框架）互补，本文为生产环境外呼业务落地。→ [[raw/articles/llm-as-a-judge-agent-eval-offline-huolala-2026|原文存档]]
+
+## SUPP 追加（2026-11-23 文 12-02 入库）：Founder Park 凯一评测半年复盘（Steer 作弊机制）
+
+[[raw/articles/founderpark-agent-eval-halfyear-review-2026-11-23|凯一半年复盘]] 为本实体补**评测产品工程视角**：①Agent 评测 vs 模型评测的本质差——"模型评测只定义问题，Agent 评测同时要定义解决方案"（难以像模型团队从评测出发分工）；②**Steer 作弊机制**：模型训练刷榜"压缩即智能"尚有智能，Harness 工作是 Decompression/Steer——指标定"搜索要全面"、Prompt 写"没搜到二十个结果就重试"分数立涨而体验未必好（"Steer 在一定程度上就相当于作弊"）；③Prompt 强耦合（改一句牵动另一句，"内部复杂程度跟模型随机性在做乘法"）——评测从软件测试分化出来的原因。

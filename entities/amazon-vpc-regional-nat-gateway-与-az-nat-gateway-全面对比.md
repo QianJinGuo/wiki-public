@@ -2,7 +2,7 @@
 
 title: Amazon VPC Regional NAT Gateway 与 AZ NAT Gateway 全面对比
 created: 2026-07-10
-updated: 2026-11-11
+updated: 2026-12-03
 type: entity
 tags: [aws]
 sources: [raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比]
@@ -117,22 +117,21 @@ Regional NAT 网关与整个 VPC 关联，而不是某个子网。它会根据�
 更多细节可参考官方文档
 
 ## 深度分析
+### Regional NAT 的存在理由：把「手动拼装的高可用」收编为托管能力
 
-### 同一套计费公式，「换一个更省」是误区
+AZ NAT 的冗余只覆盖单个可用区内部，天然不具备跨区故障转移；要在区级故障下存活，只能人工搭出「每区一个网关 + 每张路由表指向本区网关 ID」的架构。这套手工模式有两个结构性代价：配置容易走样——多区工作负载共用一个 zonal NAT 就退化成单点，承载区一倒，其余绕行资源的出口全部断掉；而任何跨区绕行既加延迟又产生额外传输费。Regional NAT 的动机正是把这整套模式下沉为 VPC 级托管能力：网关与整个 VPC 而非某个子网关联，按工作负载 ENI 在各可用区的分布自动扩展与收缩，对外始终只呈现一个 NAT ID；路由模型随之从「N 张表指向 N 个不同网关 ID」收敛为「所有私有子网路由表指向同一个 ID」，新增可用区无需改动路由。还有两个易被低估的衍生收益：公有子网被取消（AWS 自动生成预配置 IGW 路由的路由表，降低了误暴露风险），以及 zonal affinity 让流量默认在本区处理、从源头规避绕行费。^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:48-50] ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:60] ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:65-67] ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:69-74] ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:250-257]
 
-两种模式同价（美东 $0.045）：AZ 按网关·小时计，Regional 按活跃可用区·小时计，跨 3 区的一个区域网关与三个 AZ 网关成本相当，没有每区折扣；省的是人力而非账单，降本杠杆是用 VPC 端点绕开 NAT 处理费。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:166-177]
+### 故障转移语义：默认跨区 HA，但扩展是「最终一致」而非即时
 
-### 自动跨区扩展是「最终一致」而非即时
+单网关内部故障两者都能自愈，分野在可用区级事件。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:103-104]zonal 模式没有跨区兜底：承载网关的区故障即切断绕行资源的出口（其他各区不受影响）；RNAT 单网关跨区，一个区出问题时其余区继续出网。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:278]但 RNAT 的跨区能力是逐步就位的：新可用区从出现 ENI 到扩展完成，AWS 文档口径最长约 60 分钟，期间该区流量由已有区跨区处理——连接不中断，但手动模式下未覆盖全部工作负载可用区时可能产生跨区费。再叠加三条硬限制：不支持私有 NAT、每 VPC 上限 5 个、zonal 转 regional 的模式切换会重置全部活跃连接（需维护窗口）。官方也尚未文档化「整个可用区彻底故障」时 RNAT 的确切行为。因此 RNAT 不是无脑替换项，容灾演练、告警阈值与变更计划都应把 60 分钟扩展窗口和连接重置当作一等公民写进 runbook。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:154-162]
 
-新可用区的 ENI 触发 RNAT 自动扩展，但官方上限约 60 分钟，期间跨区兜底可能产生跨区费用；叠加不支持私有 NAT、每 VPC 上限 5 个、模式转换会重置活跃连接，RNAT 不是无脑替换项。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:154-162]
+### 计费：同一套公式按活跃区计费，不存在「3 区平衡点」，省的是人力不是账单
 
-### 选型第一分叉是私有连接与区域覆盖
+两种模式共用同一套两段式计费（小时可用性费 + 处理费，俄亥俄区均为 $0.045/GB 口径）：AZ 按网关·小时、Regional 按活跃可用区·小时，小时费率完全相同、没有任何每区折扣——跨 3 个可用区的一个区域网关就是 $0.135/小时，与三个 zonal 网关持平；某区退出工作负载时账单自动下调，是账单随形态收缩而非单价让利。所以「用 1 个 RNAT 替换 3 个 AZ 网关能省网关费」是误区：任何区数下两者每小时成本都持平，不存在一个让 Regional 变便宜的「区数平衡点」，它省下的只是需要手工管理的弹性 IP、路由表与子网。真正的成本杠杆在公式之外：互联网出向按标准 EC2 费率（美东约 $0.09/GB 起分档）叠加在 $0.045/GB 处理费之上，用 VPC 端点把 S3/DynamoDB 等流量绕出 NAT 计费才是实打实的降本项；Regional 唯一能真正「省钱」的场景是对付反模式——多区工作负载共用单个 zonal NAT 时持续产生的跨区绕行费（约 $0.01/GB 每方向），zonal affinity 把这笔钱从账单上拿掉，同时顺手消灭单点。另注意各区域费率不同（东京 $0.062、法兰克福约 $0.052），比价须以目标区域定价页为准。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:115] ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:166-177]
 
-需要私有 NAT 或部署在 GovCloud(US)/中国区时只能用 AZ 模式；排除后，多可用区公网出口、可用区频繁增减、想去掉公有子网的场景才进入 RNAT 主场。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:179-200]
+### 选型分叉与运维走向：先排硬约束，再看出口形态与规格
 
-### 出口运维正从「配路由」走向「跑诊断」
-
-作者把选型逻辑沉淀成只读的 `vpc-egress-diagnostic` Skill：只调 describe-/get- 接口、只出报告、费用必给具体数字；规则库覆盖单点 NAT、跨区绕行、缺 S3/DynamoDB 端点、闲置网关、端口耗尽等七类。这条路线与 [[entities/aws-devops-agent-实战云网络故障自主调查与修复建议|AWS DevOps Agent 自主排查云网络故障]]、[[entities/aws-devops-agent-mcp-server打通混合云网络排障的最后一公里|MCP 打通混合云排障]] 同向，相对 [[entities/ec2-nat-instance-deploy-practice-aws-china-2026|EC2 NAT 实例自建出口]] 则是托管化的同题解答。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:284-321]
+第一道分叉是硬约束而非偏好：需要私有 NAT（VPC 到本地、按 IP 白名单互访、经 Transit Gateway 打通 CIDR 重叠的 VPC），或部署在 GovCloud(US)/中国区，任一命中就只能用 AZ 模式——RNAT 仅支持公有连接。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:109-110]排除之后第二道分叉看出口形态：多可用区公网出口、可用区频繁增减、想去掉公有子网与逐区路由的团队才进入 RNAT 主场；单可用区工作负载从 Regional 一无所获（成本持平、能力冗余），留在 zonal 即可。规格差异是第三条线索：zonal 每网关至多 8 个 IP、每 IP 对每个目的地约 5.5 万并发连接，RNAT 每可用区 32 个 IP 且自动扩容防端口耗尽，高并发出口场景天然倾向 Regional ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:107]；但同时注意其专用路由表不能再关联额外子网或其他 RNAT，每 VPC 限 5 个。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:160]运维方向上，作者把选型与巡检逻辑沉淀为只读的 `vpc-egress-diagnostic` Skill：只调 describe-/get- 接口、只出文字报告不出可执行代码、费用必给具体金额（可带 ±15% 区间），规则库覆盖 NAT 单点、跨区绕行、缺 S3/DynamoDB 端点、闲置网关、端口耗尽等七类——出口运维正从「配路由」走向「跑诊断」。这条路线与 [[entities/aws-devops-agent-实战云网络故障自主调查与修复建议|AWS DevOps Agent 自主排查云网络故障]]、[[entities/aws-devops-agent-mcp-server打通混合云网络排障的最后一公里|MCP 打通混合云排障]] 同向，相对 [[entities/ec2-nat-instance-deploy-practice-aws-china-2026|EC2 NAT 实例自建出口]] 则是托管化的同题解答。 ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:179-200] ^[raw/articles/amazon-vpc-regional-nat-gateway-与-az-nat-gateway-全面对比.md:284-321]
 
 ## 实践启示
 

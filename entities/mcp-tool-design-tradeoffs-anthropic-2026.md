@@ -1,7 +1,7 @@
 ---
 title: "MCP tool design: Practical approaches and tradeoffs"
 created: 2026-07-10
-updated: 2026-09-10
+updated: 2026-12-03
 type: entity
 tags: [mcp, tool-design, agent, claude, harness]
 sources: [raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs]
@@ -96,24 +96,46 @@ The article identifies several key dimensions in MCP tool design:^[raw/articles/
 
 ## 深度分析
 
-### 上下文工程：Agent 系统设计的核心约束
+### 上下文工程：Bloat 与 Confusion 是同一约束的两面
 
-MCP 工具设计的根本矛盾在于：**LLM 的上下文窗口是有限且昂贵的资源，但工具系统需要在其中承载尽可能多的语义信息**。AWS 这篇博客的核心贡献不是提出了某个具体的优化技巧，而是将"上下文工程"提升为 Agent 系统设计的显式维度。这与此前 [[entities/hermes-agent-operator上手-把一个-agent-养成可运营系统-若飞|Hermes Agent]] 和 [[entities/agent-harness-context-management-working-set|Agent Harness Context Management]] 中强调的"上下文管理是 Agent 生产力的关键瓶颈"一脉相承。^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md]
+本文的核心判断是：MCP 工具设计不是协议缺陷，而是**上下文工程**问题——决定 LLM 看到什么、何时看到。Bloat 与 confusion 是一个正反馈环：定义常驻推高占用，占用削弱推理，错选与重试再把更多输出写回上下文。只朝"描述更清楚"一个方向用力，必然缓解 confusion 却加重 bloat。^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:16-20]
 
+这推翻了"不够就多给"的直觉：**更多上下文不等于更好上下文**，每个 token 都在与决策所需的注意力竞争。这与 [[concepts/context-engineering]] 及 [[entities/agent-harness-context-management-working-set|Agent Harness Context Management]] 一致：上下文工程是调度而非堆叠。
 
-### 从"API 透传"到"Agent 封装"的演进路径
+### 六级阶梯：每级修掉什么失败、引入什么成本
 
-六种策略实际上构成了一条清晰的演进路径：V1→V2→V3 是工具表面（tool surface）优化，V4 引入系统架构变化，V5→V6 是推理转移。这条路径反映出 Agent 工具设计正在经历与微服务架构类似的演进——从"直接暴露 API"到"通过网关层封装复杂性"。Agent-as-Tool（V6）本质上就是 Agent 系统的 BFF（Backend for Frontend）模式。^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md]
+V1 到 V6 不是并列选项，而是一条**成本转移的阶梯**：每级把成本从"运行时重试"搬到定义体积、网络往返、服务器推理或基础设施上。
 
+| 级别 | 修掉的失败 | 引入的新成本 |
+|---|---|---|
+| V1 原始透传 | 无（基线） | 错选→重试的 churn |
+| V2 丰富描述 | 值域不明 | 定义常驻变大 |
+| V3 Schema+默认值 | 猜值、必填项过多 | 一次契约重构 |
+| V4 懒加载 | 定义过重 | 多一次发现往返 |
+| V5 服务器内省 | 弱模型不一致 | 查询推理账单 |
+| V6 Agent 即工具 | 跨客户端漂移 | 基础设施成本最高 |
 
-### Skills 与 MCP 工具设计的交汇点
+V1 的基线成本具欺骗性：定义最小，但 "quiz" 对不上 "Assessment" 只能靠空结果反复猜。V2 零重构、最快见效，代价是有效值全塞进常驻定义。V3 反直觉地"准确率升、定义更小"，因为名称与 enum 接管了描述的职责 ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:115-133]。V4 让明确查询跳过发现调用，只有模糊查询多一轮；V5 用小模型推理换跨客户端一致性；V6 把整条编排收进服务器 ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:139-157]。没有版本全维胜出，选择取决于字段数、词表稳定性、延迟预算与跨客户端一致性 ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:171]。
 
-Anthropic 的 Skills 系统和 AWS 的 AgentCore Gateway 都体现了同样的懒加载理念——只有在相关时才将工具定义加载到上下文。这与 garden-skills（[[entities/conardli-skills-7k-star-open-source-agent-2026]]）项目中"按需加载 Skill"的设计哲学一致。Skills 生态系统不仅是提示词的集合，更是 MCP 工具设计的客户端实现形式。^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md]
+### Tool bloat 的五种形态与减法对策
 
+原文把 confusion 来源归为三类：语义相似、选项过多、命名模糊 ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:18]。bloat 至少有五种形态：**命名混淆**（`content_bucket` 要求模型懂内部约定）、**语义重叠**、**schema 噪声**（罕用字段稀释注意力）、**参数过多**，以及**过期示例**——描述里的值映射一旦与后端数据漂移，就从帮助变成误导。对症手段是减法：重命名到模型语汇、删罕用字段、把重叠工具拆成职责单一者、参数维持在 8 个左右或更少 ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:40-45]。
 
-### 安全性：被忽视的设计维度
+"8 个或更少"不是审美偏好，而是**协议层约束**——约束契约形状，而非靠提示词提醒"尽量少用"。同理，用 `Literal`/enum 表达有限值域，与在描述里罗列有效值本质不同：前者让非法值在 schema 校验阶段被拒，后者只是请求模型自觉遵守 ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:131-133]。提示词层是可忽略的概率引导，协议层是确定性的门；描述只应留给无法形式化的部分——用途、边界、反例。
 
-文章未重点讨论安全性，但 V5（LLM 内省）和 V6（Agent-as-Tool）天然提供了额外的安全层——服务器端可以验证和过滤客户端的工具调用意图，防止恶意或异常请求直接访问后端 API。这在企业级部署中尤为关键。^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md]
+### 错误信息是工具表面的一部分
+
+"no results" 不给任何可操作信息；"search requires 2 or more terms" 精确指出下一次怎么改 ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:34]。**一条指导性错误消灭一次重试往返，降低的是总上下文开销**。于是判据很直接：错误文本比一次失败重试便宜，就该写。
+
+### Agent-as-Tool 是 MCP 的 Backend-for-Frontend
+
+动机很直白：你无法控制哪个模型解读你的说明，为一个模型调好的描述可能让另一个困惑，穷举测试所有客户端模型并不现实 ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:57-59]。这正是 BFF 要解决的——消费方异构时（不同模型、上下文窗口、工具预算），让服务端持有编排与适配，对外只暴露稳定接口。V5 把"解释"做成 BFF，V6 把整条链路做成 BFF ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:63]。代价同 BFF：服务端承担推理成本与延迟，编排维护面转移到自己身上。
+
+### 与 Skills 的收敛、与 harness 的分工及安全维度
+
+Skills 被定位为"懒加载的客户端实现"：本地文件只在相关时读入，分发成本更低；软肋是**无法保证需要时真被加载，也无法保证安装后不被改动** ^[raw/articles/mcp-tool-design-practical-approaches-and-tradeoffs.md:53]。它与 MCP 侧懒加载收敛，但分歧清晰：Skills 是客户端可编辑的提示资产，MCP 工具是协议级能力——前者灵活，后者可验证。[[entities/anthropic-mcp-revisited-tool-search-code-orchestration]] 与 [[concepts/harness-tool-design-evolution]] 正展示这两条线在 Anthropic 内部的合流。
+
+文章未正面讨论安全，但 V5/V6 顺带给出被低估的收益：服务器持有解释与编排，天然成为可校验、可过滤的关口，异常调用意图在触达后端前被拦下——这常是企业选它的真实理由。
 
 
 ## 实践启示

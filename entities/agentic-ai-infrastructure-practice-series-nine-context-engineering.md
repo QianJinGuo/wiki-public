@@ -1,7 +1,7 @@
 ---
 title: "Agentic AI Infrastructure Practice Series 9: Context Engineering"
 created: 2026-06-11
-updated: 2026-09-07
+updated: 2026-12-03
 type: entity
 tags: [context-engineering, aws, bedrock, agentic-ai, llm, architecture, context-window, strands-agents]
 sources: [raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering]
@@ -70,14 +70,13 @@ review_category: practice
 
 ## 深度分析
 
-### 上下文工程 ≠ RAG 的升级
+### 一次检索 vs 持续驻留
 
-很多人会把 Context Engineering 理解为"更好的 RAG"，这是一个根本性的误解。RAG 解决的是"从外部文档中检索相关信息"的问题，它管理的是**静态知识**。Context Engineering 解决的是"在 Agent 执行过程中管理动态上下文"的问题，它管理的是**运行时状态**。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
+把 Context Engineering 当作"更好的 RAG"是误解：RAG 管理**静态知识**，它管理**运行时状态**。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
 
+判据：**RAG 决定"检索什么、检索一次"；上下文工程决定"什么留在窗口里、留多久、何时离开"。**
 
-两者的区别：
-
-| 维度 | RAG | Context Engineering | ^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
+| 维度 | RAG | Context Engineering |
 |------|-----|---------------------|
 | 管理对象 | 外部文档 | 运行时状态 |
 | 数据特征 | 静态、结构化 | 动态、多类型、持续增长 |
@@ -85,34 +84,58 @@ review_category: practice
 | 优化目标 | 相关性 | 成本、延迟、准确率的多目标平衡 |
 | 架构位置 | 数据层 | 系统层 |
 
-### AWS 的解决方案框架
+差别可检验：前者产物是一次注入的文本，后者是每一步的窗口快照；Context Optimizer 在平均 50 步中持续决定压缩、丢弃、写记忆、回填。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
 
-文章结合 Bedrock AgentCore 和 Strands Agents 展示了三层框架： ^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
+### 五个原语，各防一类故障
 
-1. **上下文检索与生成**：从外部知识源获取相关信息，类似 RAG 但更动态
-2. **上下文处理**：对原始上下文进行压缩、摘要、优先级排序
-3. **上下文管理**：生命周期管理，包括缓存策略、淘汰策略、多 Agent 共享机制
+- **select** 只放入当前子任务需要的工具与片段，防窗口溢出；AgentCore Gateway 的语义工具搜索即此。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
+- **compress** 摘要、结构化、全文外置只留 metadata，防注意力稀释。
+- **cache** 稳定前缀命中而非重算，防单位成本失控。
+- **share** 按需传状态，用错方向即跨 Agent 泄漏。
+- **evict** 显式移除被推翻的结论，防陈旧上下文中毒——一条过时"事实"比缺失更危险。
 
-这个框架的核心设计理念是：**不是让上下文变得更多，而是让上下文变得更"对"。**^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
+### 工作集：真正的设计单位
 
+工作集是完成当前子任务必须同时持有的事实、工具输出与指令集合，是历史与记忆的投影而非历史本身。以它为设计单位会强制回答三个问题：进入条件、驻留期限、退出方式（摘要、外置、丢弃）。41 条记录的例子说明，不显式管理则工作集随子任务线性膨胀。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
 
-### 对 Agent 架构的启示
+工作集易失、任务作用域；长期记忆持久，只在检索时短暂进入。混淆二者是多 Agent 最常见的架构错误，见 [[concepts/working-set-vs-long-term-memory|工作集 vs 长期记忆]]。
 
-1. **上下文设计应该像数据库 schema 设计一样被认真对待**——它是 Agent 系统的核心数据结构
-2. **监控上下文长度与性能的关系**——建立成本/效果的最佳区间，而非盲目扩展
-3. **多 Agent 系统中的上下文边界设计**——过度共享导致耦合，过度隔离导致协作失效
-4. **优先处理高频场景的上下文优化**——而非追求通用解决方案
+### 参考实现的边界：AgentCore Memory + Strands
 
-^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
+Strands 管会话内编排，三种策略是 evict 的三种取值：Null 全量保留、SlidingWindow 按轮次滑动并截断超长工具结果、Summarizing 按 summary_ratio 摘要并保留最近若干轮。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
+
+跨会话挂 hooks：MessageAddedEvent 按 namespace（/users/{actorId}）检索注入，AfterInvocationEvent 写回。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md] AgentCore Memory 管存储：短期存会话事件，长期分偏好、语义事实、摘要三类，托管多租户隔离。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md] 参见 [[entities/strands-agents|Strands Agents]]。
+
+分工：框架给原语与钩子，服务给存储与隔离，策略归开发者。
+
+### Prompt Cache：前缀即契约
+
+缓存读取单价约为标准输入的十分之一，Agent 输入输出比可达 100:1，命中率超 90% 时成本可降约 80%。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md] 杠杆不是"少说几句"，而是"前缀长且不变"。
+
+Converse API 按工具配置、系统提示、消息历史、当前消息排列，顺序因此是架构决策。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md] cachePoint 表示"从此往前可复用"：易变内容插到前面，失效的是其后全部前缀——system prompt 顶部加日期，命中率可从 90% 掉到 0。做法是稳定块前置、缓存点后移，盯 cacheRead/cacheWrite 比值。参见 [[concepts/context-window-economics|上下文窗口经济学]]。
+
+### 多 Agent：边界与交接契约
+
+问题是共享什么形状：过度共享耦合成分布式单体，过度隔离则重复检索与失败。做法是把 handoff 定成契约，只传**目标**、**已定决策**、**产物引用**（路径与 ID）、**开放问题**。完整 transcript 是噪声；MCP、A2A、ANP 只解决传输，不解决"传什么"。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
+
+测试：换掉上下文仍能正确执行说明边界划对；必须回读 transcript 才干活说明划错。参见 [[concepts/multi-agent-context-isolation|多 Agent 上下文隔离]]。
+
+### 上下文即 Schema：失效与观测
+
+上下文有版本、有类型、有 owner；有版本就要有回归：改一次提示或摘要比例，用固定任务集验证准确率。
+
+四类失效：**poisoning** 错误事实进记忆被反复检索（坚持过时结论；写入校验+溯源）；**distraction** 上下文过长致偏离（答上一个问题；压缩+工作集重置）；**confusion** 指令或工具定义冲突（调用不存在的参数；工具语义过滤）；**clash** 多来源给出不同值（多轮摇摆；显式优先级）。
+
+四者都不报错，只让准确率缓降，故可观测性是前提：每轮 token 与命中率、每任务成本与延迟、任务集准确率。最优是内点，而非"能塞多少塞多少"。^[raw/articles/agentic-ai-infrastructure-practice-series-nine-context-engineering.md]
 
 ## 实践启示
 
-- **Agent 开发中，上下文管理是核心工程挑战**，需要像对待数据库 schema 一样对待上下文设计
-- **建立上下文监控指标**：token 数、成本、延迟、准确率，找到最优区间
-- **多 Agent 系统中，明确每个 Agent 的上下文边界**——什么该共享、什么该隔离
-- **上下文压缩和摘要不是可选优化**，而是 Agent 系统的必要基础设施
-- **缓存策略对成本影响巨大**——高频重复调用场景应优先实现上下文缓存
-- **个性化上下文需要独立管理**——不要把它混入任务上下文
+1. **把系统提示与工具定义冻结成缓存前缀**：为 system 与 toolConfig 各设一个 cachePoint，易变内容只放 messages 末尾；改动前缀后对比 cacheReadInputTokens / cacheWriteInputTokens，命中率跌破 80% 视为回归。
+2. **给每个子任务显式声明工作集**：写下进入条件、驻留期限、退出方式三栏；子任务结束强制 evict，结论写回摘要、原始工具输出外置。
+3. **按场景选对话管理策略**：客服类用 SlidingWindow（window_size 约 20），代码助手类用 Summarizing（summary_ratio 0.3、保留最近 10 轮），诊断与合规场景才用 Null。
+4. **多 Agent 只传四元组**：目标、已定决策、产物引用、开放问题；用"换掉上下文还能否正确执行"检验契约完整性。
+5. **把上下文当 schema 治理**：系统提示与记忆 namespace 定 owner 与版本，任何改动跑一次固定任务集，准确率下降即回滚。
+6. **监控四个指标找内点**：每轮 token、每任务成本、P95 延迟、任务集准确率；画成本-准确率曲线取边际收益归零处，而不是把窗口填满。
 
 ## 相关实体
 

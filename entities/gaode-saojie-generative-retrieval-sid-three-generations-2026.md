@@ -1,7 +1,7 @@
 ---
 title: "高德扫街榜生成式召回三代演进：从兴趣空间到地理空间（GeoGR → HF-SID → SPAR）"
 created: 2026-09-17
-updated: 2026-11-10
+updated: 2026-12-02
 type: entity
 tags: [generative-retrieval, semantic-id, lbs, poi-recommendation, geogr, hf-sid, spar, spatial-modeling, gaode, amap]
 sources: [raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026]
@@ -37,21 +37,25 @@ provenance_state: extracted
 
 ## 深度分析
 
-### 兴趣空间与地理空间的表征错位
+### 1. 兴趣空间范式在 LBS 失效的根因
 
-主流生成式召回的 SID 由文本语义导出，模型学到的只是行为共现的兴趣空间：坐标相邻的 POI 拿不到相邻 SID，连锁品牌相隔几十公里的门店共享几乎相同的 SID；机场与停车场式的跨类目强关联以时空共访而非文本相似的形式存在，文本路线天然表示不了。HF-SID 进一步拆出三类表征缺陷：坐标经数字子词/网格编码后边界突变，评分与访问量等异量纲数值共享子空间，细类目结构不可读。^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:16-16] ^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:39-51]
+生成式召回自回归生成 SID，但 SID 若由文本语义导出，模型内化的只是行为共现兴趣空间：知道谁常被一起去，不持有位置关系。失效证据：坐标相邻的 POI 拿不到相邻 SID，漏掉大量"近且相关"候选；连锁品牌相隔几十公里的门店共享几乎相同的 SID。机场与停车场式的跨类目强关联只以时空共访形式存在，文本相似度路线在表示层面无法覆盖——LBS 用户要的不只是"想去"更是"方便到达"，兴趣空间对此完全盲视。^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:16-16] ^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:39-39]
 
-### 方法论主线：空间监督信号逐代逼近物理真实
+### 2. 三代技术跃迁：间接邻近 → 连续保真 → 路网可达性
 
-三代共享「SID 构建→CPT→SFT→约束解码」范式，差异在监督信号来源：GeoGR 用共访正样本把邻近性间接写进表征；HF-SID 确立「先连续保真、再离散量化」，以米制三维地心坐标直接表示位置；SPAR 借鉴 NeRF 位置编码内化地理信号并注入路网可达性。量化 SID 技术族（同 [[entities/ebay-generative-retrieval-rq-vae-semantic-id-2026-06-30|eBay 生成式检索]]）由此分出电商文本与 LBS 地理两翼。^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:26-33] ^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:65-67]
+三代共享「SID 构建→CPT→SFT→前缀树约束解码」范式，差异在空间监督信号的来源与精度。GeoGR 用"谁和谁常被一起访问"的共访正样本把邻近性间接写进表征，配合 RQ-Kmeans/EM 优化，但地理监督是阈值内的定性判断，对真实坐标距离没有连续保真。HF-SID 确立"先补连续保真、再离散量化"原则：经纬度换算米制三维地心坐标，数值拆符号/整数位/小数并按类型加 type embedding，末层用对比学习精修结构。SPAR 借鉴 NeRF 位置编码把地理信号内化为 SI-SID 的内在结构，用 25 个真实路网数据集做三层级 MG-CPT，把空间知识生命周期工程化为「构建—培育—保持」。量化 SID 技术族（同 [[entities/taobao-generative-retrieval-rqvae-cikm-2026|淘宝生成式召回]] 一脉）由此分出电商文本与 LBS 地理两个演进方向。^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:41-47] ^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:51-53] ^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:63-69]
 
-### 定向空间训练胜过通用参数 Scaling
+### 3. 量化收益与"地理紧凑—码字区分"权衡的破除
 
-MG-CPT 后 Qwen4B 在 18 类空间认知任务平均准确率 35.9→78.1，超参数量 8 倍的 Qwen32B 达 34.8pp，而通用 scaling 只提升 8.4pp；不提供坐标时方向判断仍保持 76-79 分，说明学到的是城市空间布局本身而非「拿到坐标现算」。^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:67-71]
+三代线上增益叠加：GeoGR 对传统召回 PV_CTR +3%，HF-SID 对 GeoGR 再 +2%，SPAR 对 HF-SID 再 +2%，离线指标对 GNPR/PLUM 基线平均提升 38.32。HF-SID 更破除了经典权衡：RQ-OPQ 码字独立率 98.93% 但平均距离 7.27km，GeoGR 距离 0.49km 但独立率仅 54.69%，HF-SID 以 0.25km+84.22% 证明地理紧凑与码字区分可以兼得——市级 NMI 从 0.2615 跃至 0.9796，连续保真补齐后离散量化不必再取舍。消融还揭示组件收益分层：SPAR 中仅换 SI-SID +10.76%、加 MG-CPT 再 +15.38%、TV-SFT 再 +2.15%—17.90%，知识注入收益大于结构改造，防遗忘机制决定成果能否留存。^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:18-20] ^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:57-57] ^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:71-71]
 
-### 空间知识的「构建—培育—保持」生命周期
+### 4. 定向空间训练胜过通用参数 Scaling
 
-预训练语料覆盖不到城市细粒度 POI 分布与路网，CPT 注入的空间知识又会被海量行为 SFT 覆写。SPAR 把知识生命周期工程化：MG-CPT 相对基座的参数变化差作为空间知识任务向量整体冻结，行为分支全参微调拟合兴趣空间，空间分支只外挂 LoRA 增量，空间知识被锚定不被冲淡；后续方向含把可达性纳入生成目标的强化学习、街景多模态与持续学习。^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:63-73]
+MG-CPT 后 Qwen4B 在 18 类空间认知任务的平均准确率从 35.9 升到 78.1，反超参数量 8 倍的 Qwen32B（44.3）达 34.8pp，而通用模型 4B→32B 的 scaling 只提升 8.4pp——空间能力是数据分布问题而非容量问题。更强的证据是"拿到坐标现算"假设被证伪：不提供坐标时方向判断仍保持 76-79 分，navi_ 导航任务上 4B 显著优于 32B，说明学到的是城市空间布局本身。落地含义：中等模型加定向领域数据即可追平数倍参数的通用模型。^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:71-71]
+
+### 5. 能力边界与未竟方向
+
+三代边界逐代被接棒：GeoGR 的定性地理监督由 HF-SID 连续编码解决，其直线距离局限由 SPAR 路网可达性接棒。SPAR 用任务向量整体冻结加 LoRA 外挂增量对抗 [[concepts/catastrophic-forgetting|灾难性遗忘]]，但遗忘只是被锚定而非消解——融合系数退化为 0 就回到普通全参 SFT。未竟方向：强化学习把可达性纳入生成目标，弥合直线与真实可达的鸿沟；街景、道路形态等多模态信号尚未进入 SID 表征；参数高效更新与持续学习决定知识维护成本。^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:63-69] ^[raw/articles/gaode-saojie-generative-retrieval-sid-three-generations-2026.md:73-73]
 
 ## 实践启示
 

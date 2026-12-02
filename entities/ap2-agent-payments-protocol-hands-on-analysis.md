@@ -121,3 +121,7 @@ CartMandate 一小时有效期 + 单次 OTP 的设计，本质上是为 Human-Pr
 - ACP（OpenAI × Stripe）：github.com/agentic-commerce-protocol/agentic-commerce-protocol
 - → [[entities/agentcore-payments-x402-agentic-commerce|AgentCore Payments 与 x402 协议]]
 - → [[raw/articles/ap2-agent-payments-protocol-hands-on-analysis|原文存档]]
+
+## SUPP 追加（2026-11-28）：DataFunTalk《AI Agent大战升级，互联网最值钱的交易入口被盯上了》——Forter 实盘数据与协议格局
+
+[[raw/articles/datafun-agentic-commerce-forter-web-reversal-2026-11-28|DataFun 综述篇]] 为本实体补上**实盘数据面**（原 hands-on 分析偏协议机制）：①Forter 2026 黑五监测——Agent 订单量同比 105 倍（低基数声明）、**Agent 订单平均 $218 vs 直接购买 $102（近 2 倍）**；②**完成方式三个月反转：网页 12%→80%，专门协议只占 20%**（Muse/Grok 类 GUI Agent 浏览器自动化绕过协议改造，"覆盖 vs 可靠性"两路线并行）——AP2 类协议的落地速度被现实证伪了一半；③协议分工全景：MCP 连模型工具/ACP（OpenAI×Stripe）管结账交互/UCP（Google，能力发现+MCP/A2A/API 集成）管商业协商/AP2 管授权支付（Open Mandate 在场/Closed Mandate 离场）/Visa Trusted Agent Protocol 管身份签名；④企业改造清单（能力与界面解耦/幂等控制防重复扣款/价格变动重验授权/Agent 身份验证两难）。元原则："交易真实性、授权有效性和资金安全，不能只依赖大模型的判断。"

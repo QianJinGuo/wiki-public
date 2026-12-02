@@ -1,7 +1,7 @@
 ---
 title: "Superpowers 6.0 SDD 评审重写：文件交接 + 多平台支持"
 created: 2026-06-26
-updated: 2026-09-10
+updated: 2026-12-02
 type: entity
 tags: [superpowers, sdd, subagent-driven-development, reviewer, file-based-handoff, multi-platform, context-economics, visual-brainstorming, harness]
 sources: [raw/articles/superpowers-6-sdd-review-redesign-file-handoff]
@@ -112,26 +112,22 @@ server.cjs 增加的安全措施：
 
 ## 深度分析
 
-### 评审的价值来自发现缺陷，不来自仪式感
 
-Superpowers 6.0 评审重写的核心判断是：**评审的价值来自发现具体缺陷，不来自制造"我又完整检查了一遍"的仪式感**。旧版两个 reviewer 各读一遍 diff，同一段上下文被重复消耗，还容易从"检查当前任务"滑向"顺手看完整个仓库"。新版单一 Task Reviewer + 双 Verdict 的设计，把评审活动范围收窄，反而让发现问题的信号更干净^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:21-39]。
+### 评审收窄：从覆盖仪式到缺陷信号密度
 
-### 文件交接是上下文经济学的关键实践
+旧版双评审（spec compliance + code quality）是同一份 diff 被两个 reviewer 各读一遍：同一段上下文重复消耗，评审越容易从"检查当前任务"漂移成"顺手看完整个仓库"——越开放的评审 prompt，越容易把上下文烧在低价值搜索上^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:21]。6.0 把两个 verdict 合并给一个 Task Reviewer 一次阅读产出，任务窄审与最终 whole-branch broad review 的边界由此拉开^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:23]。prompt 进一步收窄活动范围：diff file 是主视图，只有能说出具体风险时才查 diff 之外代码；不重跑整套测试，只在产生具体疑问时做 focused test^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:31]。加上"implementer report 视为未验证声明"，评审从"我又完整检查了一遍"的姿态表演变成对缺陷的证据收集——活动范围收窄，发现问题的信号反而更干净，质量门也更难被自我说服绕过^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:33]^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:81]。
 
-把交接材料文件化（task-brief、review-package、progress ledger）是 6.0 中最被低估的改动。这解决了 Agent 软件工程中的一个结构性问题：主会话的上下文是稀缺资源，不应该被每个 task 的 diff 反复挤占。文件化交接让 implementer 只读当前任务 brief，reviewer 只读预生成的 diff 包，controller 只读 progress ledger——每个角色只加载自己需要的上下文^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:41-55]。
+### 文件交接：把上下文从对话流搬进文件系统
 
-### "任务窄审"与"最终宽审"的边界设计
+文件化交接是 6.0 最被低估的改动——把"谁在何时需要知道什么"显式化为文件：task-brief 抽出单个任务写成 task-N-brief.md，implementer 只读当前任务；review-package 预生成含 commit list、files changed、net diff 的 diff 包，reviewer 读文件而非临场跑 git 命令；主会话不再被每个 task 的 diff 反复挤占，reviewer 也不必临场"还原发生了什么"^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:39-43]。派发阶段由此变成流水线：controller 生成 brief → implementer 写 report → review-package 生成 diff → reviewer 双 verdict，每步都有文件作交接物，代价是流程慢一点点，换来可恢复、可审计、可复跑^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:53]。评审失败时修复环围绕同一个 brief 和 diff package 继续转，而不是在 prompt 里越补越乱^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:43]。v6.0.3 把 scratch 从 .git/sdd/ 移到 .superpowers/sdd/ 并写入自忽略 .gitignore，暴露了隐藏前提：Claude Code 会保护 .git/，子代理写 report 可能被挡——scratch 位置必须先摸清 harness 保护边界，再配自忽略避免污染 git status^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:45]。这与 [[entities/claude-code-subagents-context-hygiene|subagent 上下文隔离]] 一脉相承：每个角色只加载自己需要的上下文，中间产物留在文件系统而非对话流。
 
-6.0 把评审分为两个明确的阶段：任务级窄审（每个 task 后，只看当前 diff）和分支级宽审（最终阶段，看整个分支）。这个边界设计解决了 Agent 评审中的常见问题：任务级评审不应该承担跨任务集成风险的检查，那是宽审的职责。清晰的边界让每个评审阶段都有明确的范围和目标^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:32-33]。
+### 窄审成立的前提：计划前移与可恢复账本
 
-### 多平台 Harness 映射的方法论价值
+单 reviewer 窄审不是无条件的省法，它把缺口转移到两处基础设施。其一是计划质量前移：task reviewer 按 brief 评审，计划里没写清楚的 Global Constraints、Interfaces、Non-negotiables，不能指望 reviewer 自动脑补——评审质量的上限实际由计划阶段决定，窄审把计划从"参考"变成了"验收标准"^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:51]。其二是可恢复性：上下文压缩或会话中断后，controller 读 .superpowers/sdd/progress.md 和 git log 找到第一个未完成任务继续——对多小时、多天开发是基础设施而非锦上添花^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:57]。三者互为条件：没有文件化交接就没有可恢复账本，没有账本窄审后的主会话撑不住长任务——官方 eval 速度约快一倍、token 花费近少一半正是这种结构性收益：流水线省掉的是重复读 diff 与临场还原^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:79]。
 
-skill 层说方法论，harness 层负责工具映射——这个分离让同一套 SDD 方法论可以跑在 Claude Code、Codex、Kimi Code、Pi、Antigravity 等不同平台上。skill 文本从 Claude Code 方言改写为 vendor-neutral 动作描述，是 Agent 工具生态从"平台绑定"走向"方法论可移植"的关键一步^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:58-69]。
+### Harness 分层：方法论可移植与本地服务的边界纪律
 
-### 可恢复性是长任务 Agent 工程的基础设施
-
-progress ledger（.superpowers/sdd/progress.md）让长任务在上下文压缩、会话中断、分支暂停后可以恢复。这不是锦上添花，而是多小时、多天 Agent 开发的基础设施。没有可恢复性，Agent 一旦中断就必须从头开始——这对复杂功能开发是不可接受的。^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md]
-
+skill 层说方法论、harness 层负责工具映射的分离，让 vendor-neutral 动作描述（dispatch a subagent、your instructions file）取代 Claude Code 方言（Task tool、CLAUDE.md），由各平台 reference 映射到具体工具：Kimi 用 .kimi-plugin/plugin.json 声明 sessionStart.skill，Pi 注册 resources 并注入 bootstrap，OpenCode 做 bootstrap 缓存避免每步重复读文件。brainstorm、TDD、SDD、finish branch 由此成为可迁移的协作流程，而非单一产品的私有手册^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:63-67]。这与 [[entities/thin-harness-fat-skills|薄 harness 厚 skills]] 互证：方法论沉淀在 skill 层获得可移植性，平台差异被 harness 层吸收。Visual Brainstorming 补强是同一纪律在本地服务上的应用：per-session key 认证、WebSocket origin 检查、no-referrer/no-store/frame deny/CSP、拒绝 dotfile/symlink/硬链接数异常文件并把真实路径锁在 content 目录内；生命周期复用 .last-port/.last-token、防 stale PID 误杀、idle timeout 适配长头脑风暴——"临时开本地页面"被改造成有会话边界的小型服务，说明 harness 工程的边界意识不分组件大小^[raw/articles/superpowers-6-sdd-review-redesign-file-handoff.md:71-75]。
 
 ## 实践启示
 

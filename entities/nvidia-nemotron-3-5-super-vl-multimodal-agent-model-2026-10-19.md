@@ -1,7 +1,7 @@
 ---
 title: "NVIDIA Nemotron 3.5 Super VL：120B MoE 多模态 Agent 模型与推理侧三件套"
 created: 2026-10-19
-updated: 2026-11-08
+updated: 2026-12-03
 type: entity
 tags: [model-release, multimodal, moe, inference-optimization, agent, nvidia]
 sources: [raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19]
@@ -41,21 +41,36 @@ Agent 反复回传系统指令、工具定义与会话历史，前缀缓存复�
 
 ## 深度分析
 
-### 训练期与推理期的边界正在消失
+### 三个推理优化里，两个的关键工作发生在训练期
 
-三个推理优化中有两个把关键工作放在了训练期：QAD 让量化模型在训练中学习匹配 BF16 原模型输出，精度差在训练里闭合，推理时零额外开销；MTP drafter 通过专门的 boosting 阶段对齐主模型。推理效率正被「烘焙」进权重，而不是部署后调参调出来的。对使用者的直接含义：拿到这类 checkpoint 后不要再自行做事后 PTQ，那可能重新打开训练期已经闭合的精度差。
+QAD 把量化搬进训练：量化模型以 BF16 原输出为目标做蒸馏，误差真实存在于前向、梯度穿过它，4-bit 下被迫复现 BF16，部署时无需校准集与补偿 kernel，KV cache 走 NVFP4 而非 FP8 也靠这条路径达标。MTP 的 drafter 同理，由专门的 boosting 阶段与主模型对齐，不是外挂小模型。所以这份权重是咬合的部件组：事后 AWQ/GPTQ 或换通用 drafter 会重开已闭合的量化差、打散已调好的接受率，而且不报错，只表现为「精度略低、投机没快到预期」。^[raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19.md:90-94]
 
-### Agent 效率是多维量，吞吐只是其中一个因子
+### Agent 效率是四因子的乘积，不是吞吐竞赛
 
-文章把任务完成时间拆成吞吐、token 用量、工具调用次数、达到正确结果所需步数四个因子，4x 提速来自吞吐与 token 效率的联合而非单纯刷 TPS。对 agent serving，一个话多、多绕几轮工具调用的模型会吃掉吞吐优势，只用 decode 速度做选型会误导。EXO Labs 的独立评测用「准确率-任务完成时间」Pareto 前沿而非单点分数，是更贴近生产口径的评估形状。
+完成时间 = 吞吐 × token 用量 × 工具调用 × 到正确结果的步数，四者相乘 ^[raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19.md:73-74]。单卡 5x 吞吐、600+ TPS 只是第一项 ^[raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19.md:16]，4x 完成时间来自吞吐与 token 效率的联合；话多、反复试错的模型能把吞吐全吃掉——吞吐 4 倍而 token 3 倍、步数 2 倍，端到端不到 2 倍，账单还按 token 结。故选型要用 agent 形状的负载（工具循环、真实工具返回、按任务计分）并固定 scaffold 与步数预算，像 EXO Labs 那样看「准确率-完成时间」前沿而非单点 TPS ^[raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19.md:76]。
 
-### 会话亲和是混合架构 serving 的一等约束
+### 混合注意力 + Mamba：两种缓存，两套失效模式
 
-Agent 会话状态现在同时存放在 attention KV cache 与 Mamba 递归状态两处，投机解码恢复输入还要靠额外 Mamba checkpoint 减少重放——调度层不能随意迁移请求。配套 Dynamo 口径：16 张 B200、每用户 50 TPS 下，KV 感知路由 + 会话亲和 + KV offload 可服务 8 倍用户数、首 token 时延降 85%。这把「会话钉在哪个 worker」从性能优化提升为正确性问题：状态跟着会话走。
+前缀缓存与状态复用是两个缓存问题。attention 侧是可寻址 KV block：命中省掉 prefill，工具输出插进中段只需截断到注入点后重算，失效边界清晰；Mamba 侧是递归状态，历史压成定长状态，没有 per-token 寻址，只能在特定位置存 checkpoint、回滚时重放 ^[raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19.md:96-97]。于是前者怕工具输出被改写与历史被压缩，后者怕状态漂移——漂移没有局部修复手段，这正是要额外存 Mamba checkpoint 以减少投机解码恢复输入重放的原因。请求因此不能当无状态任务随意迁移，会话亲和从性能优化升为正确性约束：Dynamo 在 16×B200、每用户 50 TPS 下以此支撑 8 倍用户、TTFT 降 85% ^[raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19.md:101]。机制细节见[[entities/llm-prefix-caching-comprehensive-guide|前缀缓存指南]]。
 
-### 合并视觉栈：复杂度从推理编排迁移到训练管线
+### 120B MoE 的账按常驻成本算，不按 FLOPs 算
 
-单模型合并文本/图像/文档/视频理解的核心价值不在跑分，而在消灭「文本模型 + VLM」双部署之间的任务上下文传递与延迟叠加；代价是训练管线显著变重——语言与视觉两阶段 SFT、视频推理与视觉工具使用等专门教师打分。CharXiv 80.8%（对照 63%，配 Python 代码解释 84%）说明合并后的模型在图表推理上仍能与专门能力竞争。对系统设计者这是一次交易：把复杂度从推理编排层搬到训练管线层。
+每 token 激活 12B，算力账接近 12B dense；但 120B 总参数必须常驻显存，容量账是 120B 的。expert parallelism 的 all-to-all 在小批量摊不薄，延迟反不如同等算力的 dense。甜点区因而是高利用率、多租户、可大批量的常驻后端：权重被摊薄、不同会话拼进同一批、专家保持热态；不适合突发单用户低 QPS——为 12B 的算力付了 120B 的显存与跨卡通信。
+
+### 评测边界：跨模型 agent 数字只在同等 scaffold 与步数预算下可比
+
+评测来自 Hermes、LangChain、OpenClaw、OpenCode、Pi、Codex、Claude 等 harness 提供方，各家用自己评测集 ^[raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19.md:71]；CharXiv 80.8% 相对干净，是单能力指标。agentic 分数对 scaffold 极敏感：系统提示、工具集、重试策略、上下文压缩、步数预算都会改结果，预算放宽一倍弱模型也能追平。故跨模型比较只在同等 scaffold 与步数预算下有意义（见[[concepts/agent-evaluation-benchmark-frameworks|评测框架]]）；厂商自报的 40x 成本、41% 准确率是后训练专用模型在特定工作流上的数字 ^[raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19.md:47-49]，不能外推为基座能力。
+
+### 定制与生态数据：买断能力，还是租用能力
+
+后训练买到的是「组织怎么做事」的隐性知识：术语、工具接口、流程、政策，案例里 40x 成本与 41% 准确率都来自把它写进权重。代价三项常被低估：能力遗忘（用保留集守住）、回归成本（数据或工具一变就重跑评测）、搭车成本（SFT/RL 破坏 MTP-boosting 的 drafter 对齐）。判定：任务高频、工具面稳定、可自动判分、提示层塞不下时才值得微调；工具与政策周更、或失败源于「不知道去哪查」时，prompt/skill 层加检索更便宜，而且微调是买断、提示层是租用 ^[raw/articles/nvidia-nemotron-3-5-super-vl-multimodal-agent-model-2026-10-19.md:55-56]。
+
+### 部署决策清单
+
+- 选它：常驻、多租户、图文/文档与工具调用混合且并发不低，用 120B 常驻显存换掉「文本模型 + VLM」双部署。
+- 不选它：单用户突发、低 QPS、纯文本高并发——12B 级 dense 更优，在每 token 只用 12B 的负载上扛 120B 常驻是浪费。
+- 试点测：agent 负载的完成时间与 token/任务、工具调用与步数分布、长轨迹的缓存命中率与 Mamba 重放开销、会话亲和下的 TTFT 与并发上限。
+- 量化只用官方 NVFP4 checkpoint 并单测 KV 走 NVFP4 后的精度；SFT/RL 后先重跑 drafter 对齐，再谈吞吐。
 
 ## 实践启示
 
@@ -70,6 +85,10 @@ Agent 会话状态现在同时存放在 attention KV cache 与 Mamba 递归状�
 5. **后训练之后重新校准 drafter。** 自有数据的 SFT/RL 会破坏 MTP-boosting 建立的 drafter-主模型对齐，需重跑对齐训练或复测投机解码接受率；按平台选 drafter（DGX Spark 推荐 LiLiCorr，最高 2.3x）。
 
 6. **多模态域适配优先 RL + 环境化评测。** 官方对多模态定制的推荐起点是 RL 与环境化评测而非纯 SFT；合并视觉栈部署前先预算训练侧成本（两阶段 SFT、专门教师、视觉语言数据集筛选）。
+
+7. **MoE 常驻基座先算利用率，再算单价。** 用「目标并发下每完成任务成本」比较 120B MoE 与 12B dense：MoE 的优势来自把常驻权重摊到高并发上，低 QPS 场景下 all-to-all 与 120B 显存都摊不薄。
+
+8. **先问「权重还是提示层」，再决定要不要微调。** 工具面与政策还在变、失败主要来自找不到信息时，prompt/skill 层加检索的维护成本远低于 SFT；确定微调就同步建保留集防遗忘，并把评测回归纳入发布流程。
 
 ## 关联
 

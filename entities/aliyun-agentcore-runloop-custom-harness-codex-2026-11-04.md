@@ -160,3 +160,7 @@ TTFT 典型值与 P95 只差 0.25 秒、网关 0.18 秒就开始吐 SSE，说明
 - [[entities/harness-engineering|Harness Engineering]] 提供概念框架；本篇是"harness 与平台如何分工"的具体案例。
 
 → [[raw/articles/aliyun-agentcore-runloop-custom-harness-codex-2026-11-04|原文存档]]
+
+## SUPP 追加（2026-11-23 文 12-02 入库）：海尔盈康一生"小盈 Agent OS"全员规模化案例
+
+[[raw/articles/aliyun-agentcore-yingkang-yisheng-xiaoying-os-2026-11-23|盈康一生案例]] 为本实体补**行业落地数据面**：1.3 万员工/7721 高质对话场景/465 个 AI 原生应用；**质量闭环四步**（规范执行[责任边界/交接时限/人工接管熔断]→全链路 Trace→评估归因[AI 评审+专家标注定位在提示词/工具/知识/模型]→沙箱回测+人工确认+版本回滚）；**三难点共性**="不是模型不够聪明的问题"（工程化/规模化[毫秒级隔离+多租户+医疗审计证据链]/协作化["谁授权、边界多大、责任归谁"可追溯]）；**能力资产仓**（应用为中心沉淀 Agent Skill/插件/流程自动化/知识资产/复用模板+观测→复盘→迭代回路）。

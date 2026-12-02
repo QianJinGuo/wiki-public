@@ -2,7 +2,7 @@
 title: "Instacart 广告检索架构演进：从 BERT 打分到生成式 token-by-token 检索"
 description: "Instacart 将广告检索系统从传统的 BERT 打分模型重构为生成式检索（token-by-token），展示大规模广告系统架构演进的工程实践"
 created: 2026-06-18
-updated: 2026-09-07
+updated: 2026-12-02
 type: entity
 tags: [ads-retrieval, generative-retrieval, architecture-evolution, search-engine, large-scale-system, bert, instacart]
 source: "[[raw/articles/instacart-ads-retrieval-generative-token-by-token]]"
@@ -63,47 +63,23 @@ CR 模型依赖原子产品 ID 作为独立 token，这定义了模型能理解�
 
 ## 深度分析
 
-### 从打分到生成：范式转换的本质
+### 打分范式的结构性上限
 
-传统检索的「打分范式」本质上是一个判别式问题：给定查询和候选，输出相关性分数。其核心限制在于**候选集的构建先于相关性判断**——你只能从预定义的候选中选择，无法「创造」新的匹配。^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md]
+CR 的推理路径是「会话编码 + 全词汇表打分」：对词汇表中每个产品 ID 逐一打分，取 Top K 返回^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:44]。成本与词汇表规模线性挂钩——扩展词汇与丰富上下文的迭代都在同一架构内，短期带来了加购与广告覆盖的提升^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:50-52]，但天花板随之显形：词汇表越大，模型体积与推理延迟越高，低频商品训练信号越稀疏，而新商品持续上架使覆盖缺口不断扩大^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:56]。
 
+更深的问题在训练信号本身：历史会话的原子 ID 序列使模型倾向记忆共现而非意图层面的泛化——烧烤购物车场景中，系统给出牛奶这类高频通用商品，而非契合意图的新品牌调味品^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:60]；全词汇表概率分布缺乏层级约束，早餐购物车可能召回洗衣液这类离题商品，下游排序校准不足时异常候选会混入展示^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:62]。三条约束叠加的后果是尾部品类缺失、品牌表征收窄与偶发错位推荐^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:64]。
 
-生成式检索将问题翻转为生成式问题：给定上下文，直接输出目标产品的 token 序列。这带来了两个根本性变化：^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md]
+### token-by-token：生成式检索改写了什么
 
+受 TIGER 启发，新方案把检索从「对预定候选集打分」翻转为「直接生成下一个相关产品的语义 token」^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:66-68]。从打分到拼写的措辞变化映射到机制层面：产品被分解为语义 token 序列，由自回归解码逐个生成。这一表示层面的变化逐条对准三大瓶颈——长尾商品无需专属原子 token，词汇表瓶颈被组合式表达消解；新商品经由共享语义 token 被生成，冷启动不再完全依赖其自身历史会话；token 序列的生成结构为候选提供隐式聚焦，抑制结构漂移。原文将收益概括为「发现数千个此前无法检索的相关产品」^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:36]，可见覆盖增益而非点击率微调才是范式迁移的首要动机。
 
-1. **模型参数即索引**：不需要维护独立的向量索引或倒排索引，产品目录的知识编码在模型权重中。更新目录意味着微调模型，而非重建索引。
-2. **无候选集限制**：理论上可以检索训练数据中出现过的任何产品，不受 ANN 搜索的近似约束。
+### 延迟与成本的再分配
 
-### 权衡与工程挑战
+两种范式的延迟结构不同：打分模式下会话编码一次完成、候选打分批量并行，延迟压力主要来自词汇表规模；生成模式下解码逐 token 串行，延迟与语义 ID 长度成正比。系统由此把成本从「更大的打分模型」转移到「串行解码步数」：语义 ID 越短推理越快但表达力越弱，越长则延迟代价越高。广告检索在线延迟预算严格，该权衡必须与排序阶段统筹设计。原文未披露解码长度与尾延迟数据，此框架属范式推论，落地需实测校准。
 
-| 维度 | BERT 打分 | 生成式检索 |
-|------|----------|-----------|
-| 延迟特性 | 向量索引查找（O(log n) 或 O(1) ANN） | 自回归解码（O(seq_len)） |
-| 索引更新 | 重建索引 | 模型微调或增量学习 |
-| 可解释性 | 相对直接（相似度分数） | 需要额外机制 |
-| 新产品处理 | 添加向量即可 | 需要训练数据覆盖 |
-| 目录扩展性 | 索引规模线性增长 | 模型容量受限 |
+### 系统组件与 Instacart 的特殊约束
 
-### Instacart 场景的特殊性
-
-杂货购物的独特性在于**意图的宽泛性和动态性**。用户可能同时在为晚餐、早餐和家庭清洁用品购物，且意图随购物车内容动态演变。这要求检索模型具备：^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md]
-
-
-- **多意图并行建模**：同时理解用户当前会话中的多个购物子任务
-- **实时上下文敏感性**：购物车的每次变化都应影响后续推荐
-- **跨零售商泛化**：同一意图在不同零售商目录下应映射到不同产品
-
-这些需求使得简单的序列到序列迁移变得复杂，需要在产品 token 编码、上下文注入和训练策略上做大量定制化工作。^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md]
-
-
-### 与业界实践的对照
-
-| 平台 | 方案 | 特点 |
-|------|------|------|
-| Google DeepMind | TIGER | 开创性工作，证明生成式检索可行性 |
-| Spotify | GLIDE/NEO | 音乐推荐，意图相对窄 |
-| YouTube | PLUM | 视频推荐，长序列挑战 |
-| Instacart | CR → Generative | 杂货购物，多意图+多零售商 |
+组件视角下，检索模型负责从庞大广告目录中选出展示产品^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:34]，同一检索层驱动广告与自然推荐、横跨所有主要浏览界面；排序模型是第二道闸门，其校准质量决定异常候选是否被推送^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:62]。生成式检索改变了组件职责边界：候选质量在生成阶段即被决定，排序层校准压力前移。Instacart 的约束比 Spotify、YouTube 等窄意图平台苛刻：单次会话横跨生鲜到宠物护理、意图中途漂移、用户分散在多个独立目录的零售商之间^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:68-70]，模型必须同时理解历史购买与活跃会话的实时动态^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:72]，故不能照搬通用方案。业界同类实践亦各自做了领域化改造，参见 [[entities/taobao-generative-retrieval-rqvae-cikm-2026|淘宝 RQ-VAE 生成式检索]]、[[entities/tencent-tgr-generative-recommendation-stack-2026-10-30|腾讯 TGR 生成式推荐栈]] 与 [[entities/gaode-saojie-generative-retrieval-sid-three-generations-2026|高德生成式检索三代演进]]。
 
 ## 实践启示
 
@@ -111,6 +87,10 @@ CR 模型依赖原子产品 ID 作为独立 token，这定义了模型能理解�
 2. **生成式检索的适用边界**：在候选集动态变化、意图多样、需要上下文敏感匹配的场景下，生成式检索比传统打分模型更有优势
 3. **领域特化的重要性**：直接照搬 TIGER 等通用方案不足以应对杂货购物的独特挑战，需要在 token 编码、训练数据构建和推理策略上做深度领域适配
 4. **渐进式迁移策略**：Instacart 保持了与旧系统的兼容性，在生产环境中逐步验证和切换，这种策略对大规模系统重构至关重要
+
+5. **解码预算先行**：迁移到自回归检索前，先按语义 ID 长度核算 P99 解码延迟与推理成本，并与排序阶段共享延迟预算，避免覆盖收益被推理成本吃掉 ^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:66-68]
+6. **候选质量左移后的排序校准**：生成式检索把候选质量的决定权前移到生成阶段，应建立离题候选的离线评估集，持续校准下游排序模型的异常候选过滤 ^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:62]
+7. **词汇表治理常态化**：目录非平稳意味着覆盖缺口是持续性运维问题，应监控语义 token 对新上架商品的覆盖率，并将其作为模型再训练的触发信号 ^[raw/articles/instacart-ads-retrieval-generative-token-by-token.md:56]
 
 ## 相关实体
 

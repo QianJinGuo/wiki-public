@@ -1,7 +1,7 @@
 ---
 title: "异步调用模式：Serverless 流水线中调用 Agent（避免空闲计算成本）"
 created: 2026-08-20
-updated: 2026-10-08
+updated: 2026-12-02
 type: entity
 tags: [agent, serverless, async, orchestration, aws, agentcore, harness, cost, step-functions]
 sources: [raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore]
@@ -67,21 +67,21 @@ Step Functions 用 `waitForTaskToken` 集成调用 Lambda，传入 task token �
 
 ## 深度分析
 
-### 成本归属的不对称性：账单落在调用方一侧
+### 等待的持有者决定成本：三种异步模式共享同一经济内核
 
-AgentCore runtime 是消耗型计费：Agent 等待 LLM 生成、等待 tool/MCP 返回时只收内存费、不收 CPU 费；而发出同步调用的 Lambda/容器/EC2 全程持有并支付完整计算配额。这种计费不对称决定了"浪费"永远落在空等的一侧——调用方的计费时长约等于 Agent 的整个处理时间，Agent 侧却对思考时间几乎无感。[[concepts/ai-cost-optimization-framework|AI 成本优化框架]]中"先定位谁在付费、再谈优化"的思路在此直接适用。^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:14-18]
+等待本身无法消除——Agent 思考多久，流水线就得等多久。三种模式真正做的是同一件事：**把等待从计费的 Lambda 计算里挪到一个不按等待时长计费的持有者身上**。阻塞反模式中持有者是存活的 Lambda，其计费时长约等于 Agent 的全部处理时间；Pattern 1/3 把持有权交给暂停的 Step Functions 执行或挂起的 durable function，只为几秒钟的 dispatch 突发计费，Agent 之后工作多久都不再产生调用方计算成本；Pattern 2 更彻底，Step Functions 以按状态转换计费（而非按等待时长计费）的 Standard workflow 持有等待，路径中根本没有 Lambda，也就没有空闲计算可言。这与 SQS+Lambda 的异步推理是同族思路：让队列/状态机替代长连接，成为等待的持有者。[[entities/aws-bedrock-serverless-async-inference-sqs-lambda|Bedrock Serverless Async Inference]] ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:111-113] ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:152] ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:172] ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:187]
 
-### 换编排不用改 Agent：return-of-control 作为解耦契约
+### 入口信号协议：一个 Agent 服务四种调用模式
 
-三种异步模式能共享同一个 Agent，靠的是 Agent 内部的 return-of-control action：收到 task token 就唤醒 Step Functions 执行，收到 durable-function callback ID 就唤醒 durable function，两者都没有就同步内联返回。这是个干净的契约设计——调用协议由 Agent 运行时探测而非部署时绑定，编排层可独立演进（阻塞原型 → task-token → 直接集成）而 Agent 零改动、零重部署。^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:39-43]
+三种模式能共享同一个 Agent，靠的不是巧合，而是一层显式的入口信号协议。Agent 检查每次调用并选择响应方式：带 task token 就唤醒该 Step Functions 执行，带 callback ID 就唤醒 durable function，两者皆无则同步内联返回；entrypoint 代码同样以 `taskToken`/`callbackId` 的有无来分支出异步路径（后台启动任务后立即返回 accepted）与同步路径。这把"怎么被调用"从部署时绑定变成运行时探测——迁移编排模式不需要改 Agent、不需要重新部署，原型可以先用阻塞模式起步，再演进到 task-token 或直接集成。return-of-control action 则在推理完成后负责把结果连同 token 回投给正确的编排器。这层契约正是 [[entities/agentcore-harness|AgentCore Runtime]] 平台化能力的价值所在。 ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:39] ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:79-85] ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:41-43]
 
-### 度量陷阱：总时长不是指标，billed duration 才是
+### 异步化的隐性代价：可靠性职责从"等待"转移到"护栏"
 
-总流水线时长被 Agent 自身推理时间主导、每次运行都不同，用它比较模式毫无意义；有意义的只有两个值的关系——task-token 模式下 Validate state 活跃 19.6s，dispatcher 函数只计费 4.8s，中间 ~14.8s 等待期没有任何 Lambda 在运行。验证很具体：Step Functions 事件历史里 `TaskSubmitted` 与 `TaskSucceeded` 的间隔就是释放掉的等待期，X-Ray 把"Agent 思考 vs 调用方等待"直接可视化。^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:191-218]
+调用方不再空等，也就不再第一时间看到失败——原来由那个"一直活着的等待者"隐式承担的可靠性，必须显式重建为护栏。Agent 静默时，暂停的执行靠 `TimeoutSeconds`/`HeartbeatSeconds` 以 `States.Timeout` 干净失败并路由到失败或人工审查路径，而非无限挂起；重试语义则靠把 `sessionId` 派生自执行上下文（如 Step Functions 执行名）来保住——重试恢复同一 Agent 会话而非从头推理。换句话说，异步模式没有消灭复杂度，而是把它从"长时间持有计算"换成了"配置超时、心跳、IAM 回调与幂等 session"——这正是模式对比表里 Pattern 1 集成成本标注为中高的来源。 ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:233] ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:235]
 
-### 复杂度与成本的真实权衡
+### 验收与选型：billed duration 比值与业务逻辑所在层
 
-三种模式都消除空闲计算，但代价分布不同：Pattern 2（直接集成）最简单、调用方成本为零，但业务逻辑只能写进 ASL intrinsic functions；Pattern 1/3 保留自定义逻辑，代价分别是 token/callback IAM 配置和 checkpoint/replay 心智模型。模式选择的实质不是"哪个省成本"（三个都省），而是**业务逻辑住在哪一层**——Lambda、状态机定义、还是单个 durable function 的顺序代码。^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:222-229]
+测量方法本身就是这套设计的一部分：事件历史里 `TaskSubmitted`（函数返回并关机）与 `TaskSucceeded`（Agent 唤醒执行）的时间差，就是被释放掉的等待期；文章实测单次运行为 state 活跃 19.6s、dispatcher 计费 4.8s，中间 ~14.8s 没有任何 Lambda 在运行。文章同时明确警告：总流水线时长不是有用的比较指标——它被 Agent 自身推理时间主导、逐次运行都不同，dispatcher 计费时长在 Agent runtime 增长时保持平坦才是真正的信号，且这些数字只是关系示意而非基准，须在自己的工作负载上复测。选型判据同样不是"谁更省"（三个都省），而是业务逻辑住在哪一层：Pattern 2 把逻辑压进 Amazon States Language 的 intrinsic functions，Pattern 1/3 保留 Lambda 自定义代码，Pattern 3 则用单个函数里的顺序代码表达复杂异步工作流。 ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:194-205] ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:218] ^[raw/articles/asynchronous-patterns-for-calling-amazon-bedrock-agentcore.md:226-229]
 
 ## 实践启示
 

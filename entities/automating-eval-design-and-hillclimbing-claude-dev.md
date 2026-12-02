@@ -1,7 +1,7 @@
 ---
 title: "Automating eval design and hillclimbing with Claude (claude-api skill build-eval / hillclimb)"
 created: 2026-09-30
-updated: 2026-09-30
+updated: 2026-12-02
 type: entity
 tags: [agent, claude, claude-code, evaluation, harness, skill, context-management, overfitting]
 sources: [raw/articles/automating-eval-design-and-hillclimbing-claude-dev]
@@ -56,13 +56,25 @@ Claude 面试用户后在代码库内构建 eval，样例来源优先级：生�
 
 ## 深度分析
 
-**Adversarial sampling 的本质是把模型能力面的 jaggedness 换成了应用无关的噪音**。模型能力在任务间不平滑，若以"今天的模型失败"为选例标准，采样到的会是该模型的 valleys——eval 测出的是该模型的 failure fingerprint 而非应用内在难点。文中给出的反直觉推论是：连用户流量都不能盲信，因为用户倾向尝试他们预期可行的东西，严格取自用户流量的任务分布会系统性偏易。可操作的判据是"加入前先能说出这题对人类为何难"。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:73-77]
+### 1. 噪声预算是 hillclimb 全回路的计量单位
 
-**Grader 校准错误比任务设计错误更隐蔽、更高频**。两个实测案例都指向这一点：一个 grader 要求三重 catch 而任务只需一种，另一个 grader 指令与官方文档矛盾而实测文档正确——两者都让"内容已修复"的任务永远不涨分。这与 build-eval 内置的诊断逻辑一致：同一输出跑两遍验一致性、排除 timeout/API 错误等 plumbing 噪音、baseline ≥95% 时警告 headroom 不足。结论：相信任何分数之前，人工读一批 scored transcripts。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:99-112,185-187]
+Hillclimb 的每个决策只用一种货币计价：eval 噪声——分数仅凭偶然能移动的距离。首轮前校验"最小可行动改善 > 噪声"，否则加 replicates/case 而非浪费轮次。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:145-148] 每轮一个 patch：多改动同轮使涨分无法归因到单一 surface，等于在噪声之下决策；从根因修（重写出错的代码段）而非改措辞，让效应整体穿过噪声地面。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:149-153] 终止判据同理：停在 test 最优版本，增益落在噪声内就建议不合并。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:156-158]
 
-**停滞分诊轮是编辑与归因的行为分离**。每轮只提一个 patch 的常规循环在测量精度以下会浪费轮次；分诊轮不编辑、只把全部剩余失败按根因分桶，因此能暴露三类正常循环发现不了的问题：歧义 case、harness bug、run-to-run 方差。性能 hillclimb 的关键跃迁（66%→~88%）正是发生在分诊轮：发现"内容在但 Claude 写旧 API 形态"（trained priors 覆盖了 skill 内容），解法是新旧形态映射表而非补内容。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:149-160,185-187]
+### 2. 分诊轮：从单例贪心切换到跨例归因
 
-**Overfitting 防御是结构性的，不是提示词层面的**。eval 泄漏进 harness 的形式可以很具体（为需要 OCR 的 eval 任务给应用加上生产中无用的 OCR 工具），三条对策各自切断一条泄漏路径：train/test split 监测"train 涨 test 平"；hillclimber 读失败 transcript 但永不把失败内容粘进 prompt；答案与模型的结构性隔离防 reward hacking。所有这些机制的前提都是同一个门槛——目标效应必须大于 eval 噪音，否则整条反馈回路无意义。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:123-134,148-158]
+常规编辑轮只为最常见失败修一次，盲区是单份 transcript 看不出、只有跨例分桶才现形的系统性失败——内容在却按 trained priors 写旧 API 形态，解法是新旧形态映射表而非补内容，贡献 77%→80%。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:182-186] 编辑与归因分轮，与 [[concepts/eval-optimizer-firewall]] 同属解耦直觉：停滞或单轮效应低于噪声时，从 exploitation 切到 exploration。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:156-157] 分诊轮还暴露三类贪心循环看不到的问题：歧义 case、harness bug、run-to-run 方差——审计对象是 eval 自己。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:149-160,185-187]
+
+### 3. eval 自身缺陷的两种证据签名
+
+签名一来自 grader："内容修复后永不涨分"——任务要一层 catch，grader 却要三层，修法是改写任务而非堆内容；另一例 grader 与文档矛盾、实测文档对，等于持续奖励错误行为。签名二来自选例：按"今天的模型失败"选例，采到的是模型能力面的 valleys，测出 failure fingerprint 而非应用难点；用户流量同样偏易——用户只试预期可行的事，判据是加入前能说出"为何对人类难"。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:73-77] 内置诊断（双跑验一致性、排查 plumbing 噪音、≥95% 警告）只覆盖确定性与基础设施故障，语义错接只能靠人工读 scored transcripts——scoring failures 是 eval 配置错误的最常见来源。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:99-112,185-187]
+
+### 4. Overfitting：harness 是泄漏面，test set 只是探测器
+
+泄漏通道很具体：为需要 OCR 的 eval 任务挂生产无用的 OCR 工具。更普遍的累积机制：每个保留 patch 都经 eval 验证，harness（prompt、工具、调用循环，[[concepts/evaluation-harness-design]] 刻画的层面）系统性漂向 eval 特有补丁。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:123-125] 因此 test set 只能做事后探测器：train 涨 test 平触发回滚时漂移已发生；更前置的防御是切断内容流——可读失败 transcript 但永不把失败内容粘进 prompt，答案结构性隔离防 reward hacking——防御效力上限仍由噪声决定：小于噪声的泄漏无法被 train/test 分叉探测。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:123-134,148-158]
+
+### 5. 饱和 eval 的经济学：cost-at-parity 是默认退路
+
+baseline ≥95% 时 quality 已无 headroom，objective 不枯竭——换成性能持平下的降本，文中点名的跨场景强目标。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:119-122] 杠杆有限：prompt caching、prompt 与所选模型的兼容性审计、换模型与 effort 档位。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:145-147] 成本案例演示叠加顺序：先删工具调用仪式/scratchpad/矛盾规则，再逐级降档模型（每级以"过 bar"为门槛），最后加 routing rules 与 refund-cap 交叉引用——holdout 90.5% vs 78.6%，成本约 1/5。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:162-176] surface 与 objective 共享同一筛选：便宜、可回滚、可归因（文本类优先），开放式改 harness 贵到不可迭代——hillclimb 适用域由此圈定。^[raw/articles/automating-eval-design-and-hillclimbing-claude-dev.md:113-118]
 
 ## 实践启示
 

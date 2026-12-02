@@ -4,7 +4,7 @@ title: "Recent Developments in LLM Architectures: KV Sharing, mHC, and Compresse
 type: entity
 tags: [llm]
 created: 2026-05-19
-updated: 2026-09-10
+updated: 2026-12-02
 review_value: 8
 review_confidence: 8
 review_recommendation: worth-reading
@@ -13,6 +13,8 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: tech
 ---
+
+# Recent Developments in LLM Architectures: KV Sharing, mHC, and Compressed Attention
 
 ## 核心主题
 2026年4-5月推出的主要开源权重模型（Gemma 4、Laguna XS.2、ZAYA1-8B、DeepSeek V4）共同指向一个核心趋势：**长上下文效率优化**。随着推理模型和 Agent 工作流需要保留更多 token，KV-cache 大小、内存带宽和注意力计算成本成为主要瓶颈，各大厂商纷纷引入架构层面的 trick 来降低这些成本。 ^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md]
@@ -35,28 +37,24 @@ DeepSeek V4 引入两大架构变化：
 **CSA/HCA（Compressed Sparse Attention / Heavily Compressed Attention）**：与 MLA（压缩每 token 的 KV 表示但保留每 token 一条 entry）不同，CSA/HCA 在**序列维度**上压缩。CSA 以 m=4 的压缩率 + DSA 风格 top-k 选择；HCA 以 m'=128 的重度压缩，然后对高度压缩后的 entries 执行密集注意力。两者均保留最近128 tokens 的滑动窗口分支。DeepSeek V4-Flash 在 1M token 上下文下仅需 DeepSeek V3.2 的 10% FLOPs 和 7% KV cache。 ^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md]
 
 ## 深度分析
-### 长上下文效率：架构演进的主轴
-2026年春季的这批开源模型释放了一个明确信号：LLM 架构设计进入"效率优先"阶段。GQA（Grouped Query Attention）作为经典方案已被普遍采用，而新一代方案则从不同维度进一步压缩： ^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md]
-| 优化维度 | 技术方案 | 代表模型 |
-|---------|---------|---------|
-| KV cache 跨层共享 | Cross-Layer Attention | Gemma 4 |
-| 参数量感知的 Embedding 扩展 | PLE | Gemma 4 |
-| 每层注意力预算差异化 | Layer-wise Q Head Budgeting | Laguna XS.2 |
-| 注意力计算压缩 | CCA（Latent Space Attention） | ZAYA1-8B |
-| 序列维度压缩 | CSA/HCA | DeepSeek V4 |
 
-### 压缩范式的本质区别
-两代压缩技术有本质差异：
+### KV 复用的两级递进：从 head 级共享到层间共享
 
-- **MLA 系列**：压缩的是每条 entry 的表示维度（per-token latent representation），KV cache 长度不变、宽度收窄
-- **CSA/HCA 系列**：压缩的是序列长度本身，多个 token 被合并为一个压缩 entry
-DeepSeek V4 的 CSA/HCA 代价更高（丢失 token 级细节），但通过 CSA（轻压缩+稀疏选择）和 HCA（重压缩+密集注意力）的交替使用，在效率和建模质量间取得平衡。 ^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md] See also [[entities/context-window-management]]
+GQA 在多个 query head 间共享 KV head（E2B 实为 MQA，单 KV head 的 GQA 特例），cross-layer attention 则推进到 layer 维度：后续层不自算 K/V，复用最近同类型（sliding-window 或 full-attention）非共享层的 KV 张量，但仍保留独立 query 投影。E2B 共 35 层仅前 15 层自算 KV，E4B 共 42 层仅前 24 层。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:47-52] 约一半层的 KV 被跨层共享，KV cache 近乎减半：E2B 在 128K 上下文下省 2.7GB，E4B 省约 6GB。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:53] 代价是模型容量的"近似"损失，但对小模型影响很小。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:56] 该思想并非 Gemma 4 首创（Brandon et al., NeurIPS 2024），Gemma 4 只是首个主流开源实现。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:40-41]
 
-### mHC 的意义：从"注意力改造"到"残差流改造"
-大多数架构改进聚焦于注意力机制（MQA→GQA→MLA→DSA→CCA）或 MoE 路由，而 mHC 首次在生产级大模型中验证了"残差路径宽化"的价值。传统观点认为残差连接已足够高效，但 mHC 证明通过多条并行残差流 + 约束性映射，可以在几乎不增加 FLOPs 的前提下提升信息流动性。这与 CSA/HCA 在注意力侧的优化形成正交互补。 ^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md]
+### 压缩的两个正交轴：表示宽度（MLA/CCA）与序列长度（CSA/HCA）
 
-### 复杂度 vs 效率的权衡
-这些优化显著增加了实现复杂度。基本 transformer block 可用约50-100行 PyTorch 实现，而当前这些注意力变体的组合实现可能10倍于此。但这是有意义的复杂——每个优化都在**降低运行时成本**，而非增加功能。架构演进的方向是让相同的定稿模型在推理时消耗更少资源，同时保持建模质量。 ^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md]
+MLA 压缩每条 KV entry 的表示宽度，每 token 仍保留一条 latent entry，cache 变窄不变短；CSA/HCA 压缩的则是序列维度本身——把多 token 汇总为更少的压缩 entry，cache 变短。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:140] CCA 与 MLA 同样引入压缩 latent，但 MLA 是压缩存储后投影回 head 空间再做注意力，CCA 则直接在压缩后的 latent 空间执行注意力再 up-project，因此不仅省 KV cache，还省 prefill 与训练阶段的注意力 FLOPs。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:96-99] 为弥补压缩的表达力损失，CCA 在压缩后的 Q、K 上做卷积混合注入局部上下文——只作用于 Q/K 而非 V，因为分数由 Q/K 决定，V 只是被加权平均的内容；论文实验显示相近压缩下 CCA 优于 MLA。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:104-109]
+
+CSA/HCA 则是一对互补机制：CSA 以 m=4 轻压缩 + DSA 风格 top-k 稀疏选择保留更多细节；HCA 以 m'=128 重压缩换取全长覆盖，对压缩后 entries 做密集注意力；两者都保留最近 128 tokens 滑动窗口分支，DeepSeek V4 交替堆叠两者而非单用其一。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:142-145] 效果上，V4-Flash 在 1M token 上下文下仅需 V3.2 的 10% FLOPs 与 7% KV cache。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:148] 但论文没有 ablation，CSA/HCA 应视为激进的长上下文效率设计而非普遍优于 MLA——强基准属于含数据、Muon 优化、mHC 的完整 recipe。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:151-152]
+
+### mHC：第三条优化路径——改造残差流而非注意力
+
+架构改进通常集中在注意力、归一化或 MoE 路由，mHC 改造的是最"古老"的部件：残差连接。Hyper-Connections 把单一残差流替换为 n 条并行流加 Pre/Res/Post Mapping 线性映射；mHC 的关键约束是把 Res Mapping 投影到双随机矩阵流形（非负、行列和为 1），使跨流混合成为稳定的信息重分布，Pre/Post Mapping 同样非负有界以避免信号抵消。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:131-132] 成本结构特殊：映射只作用于小的 residual-stream 轴（n=4）而非隐藏维度，FLOPs 几乎不变（7B OLMo 实验 13.36G→13.38G per token）；27B 实验模型上经 fusion、重计算与流水线调度仅增 6.7% 训练时间。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:127-136] 真实开销更多来自 memory traffic 与实现复杂度而非算术。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:129] mHC 与 CSA/HCA 正交互补。参见 [[entities/deepseek-v4]] 与 [[entities/xhc-expanded-hyper-connections]]。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:137]
+
+### 复杂度预算：每个优化都在缴"实现复杂度"税
+
+基础 transformer block 约 50-100 行 PyTorch，这些注意力变体可能放大 10 倍，组件交互也更难理解。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:158-161] 但方向是有意义的：所有 tweak 都在降低而非增加运行时成本；Transformer（仍是 GPT 式 decoder-only）未被替代，建模质量更多由数据与训练 recipe 驱动。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:159-160] 这解释了 2026 年的共同策略：不缩小总参数、只压缩长上下文成本——容量用 PLE 这类 lookup 式廉价参数补回，计算用共享与压缩消化。参见 [[entities/context-window-management]]。^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md:69-72]
 
 ## 实践启示
 ### 对模型选择的影响
@@ -79,7 +77,9 @@ Agent 工作流通常需要长时间记忆和上下文窗口。架构层面的 K
 - 评估压缩导致的精度损失是否在业务可接受范围
 - 确认硬件和框架对这些注意力变体的支持程度
 - 预留足够的基准测试和 A/B 对比实验
----^[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention.md]
+---
+
+→ [[raw/articles/recent-developments-in-llm-architectures-kv-sharing-mhc-and-compressed-attention|原文存档]]
 > [!note] 延伸阅读
 > - MLA、DSA、GQA 等注意力变体的详细解释可参考各模型官方技术报告
 
