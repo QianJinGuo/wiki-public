@@ -315,3 +315,7 @@ v×c=7×8=56, stars=4。AWS 官方博客提供的 HippoRAG 部署指南，使用
 HippoRAG on AWS 提供了一个**经典的 GraphRAG 生产实现模板**，与 SAG 的 event hyperedge 路线形成对照，两者在多跳 RAG 的图实现和推理方式上有本质区别。 ^[raw/articles/hipporag-neurobiologically-inspired-rag-using-amazon-bedrock.md]
 
 → [[raw/articles/hipporag-neurobiologically-inspired-rag-using-amazon-bedrock|第4原文存档]]
+
+## SUPP 追加（2026-12-04 文同日入库）：Ontology 四层架构落位——LLM Wiki/GraphRAG/Ontology/RDF+OWL 各归其层
+
+[[raw/articles/jiazhuan-ontology-four-layer-rdf-owl-llmwiki-graphrag-2026-12-01|Ontology 技术架构：RDF、OWL、LLM Wiki、GraphRAG]]（架构师带你玩转AI 2026-12-01，同号 11-11 RDF/OWL/SPARQL/SHACL 四件套的续篇——该 raw 尚无实体，故挂本实体）给本实体"向量库是前菜、图谱是答案、本体是灵魂"的三层架构补上 Agent 实战落位与边界：①**四层各归其位**——知识库层 LLM Wiki（来源可溯、矛盾发现；"页面不是权威业务数据"）+ 图谱层 GraphRAG（沿关系链检索；**自动抽取≠业务确认**、关系过期传播错误）+ 语义层 Ontology（usesMaterial 设计需要 vs 实际领料、ApprovedSubstitute 已批准 vs 候选——业务含义形式化）+ 表达层 RDF/OWL（OWL 推理不能替代审批）。②**六大企业误区**：Wiki 当权威数据/抽取关系当已确认事实/知识图谱等同 Ontology/RDF 当自动治理工具/OWL 决定复杂业务结果/只评估最后一句答案——后两条是本实体多跳 QA 与证据链讨论的镜像检查清单。③供应链"北辰电池 M-27 延期"贯穿例（供应商→物料→产品→计划→订单五跳链）是本实体 multi-hop 场景的具体化。④"建设起点应是实际业务缺口，而不是技术清单"。^[raw/articles/jiazhuan-ontology-four-layer-rdf-owl-llmwiki-graphrag-2026-12-01.md]

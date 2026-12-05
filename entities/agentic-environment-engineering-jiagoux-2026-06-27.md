@@ -1,7 +1,7 @@
 ---
 title: "Agentic Environment Engineering：Harness 之上下一层门槛"
 created: 2026-06-27
-updated: 2026-11-11
+updated: 2026-12-04
 type: entity
 tags: [agent, environment-engineering, harness, loop-engineering, self-harness, feedback-loop, pomdp, architecture]
 review_value: 8
@@ -21,6 +21,7 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: tech
 ---
+# Agentic Environment Engineering：Harness 之上下一层门槛
 
 > → [[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27|原文存档]]
 
@@ -135,9 +136,23 @@ Harness 和 Environment 不是替代关系：^[raw/articles/agentic-environment-
 
 五问正是 POMDP 的工程骨架：Agent 只能基于观察行动，观察却可能失真——输出正常而数据库已被改写，测试通过而失败路径已被删掉。[[concepts/loop-engineering-methodology|Loop Engineering 方法论]]的成立前提，恰是五问都有老实答案。Correctness 居首，因为反馈失真会被循环成倍放大。^[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27.md:21-22,28]
 
+展开看，五问与 POMDP 五要素一一对应：状态在哪里对应 state，动作有哪些对应动作空间，观察怎么回来对应 observation 函数，反馈谁给对应奖励来源，副作用怎么挡对应动作约束。任何一问答不清，都等于把不可观测的部分交给运气：状态不明则规划建立在幻觉上，副作用不设防则一次失败就污染真实系统。^[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27.md:21]
+
+### 评估四维度是反馈可信度的验收单
+
+四维度是反馈能否进入闭环的四道闸门。Correctness 是其余三个维度的前提：反馈为假，Diversity 只是错误样本更多，Complexity 只是噪声更多，Fidelity 只是把错误学得更像真实生产。Diversity 防止只会做样板题；Complexity 要求难度有梯度而不全是噪声；Fidelity 防止 benchmark 分高而生产失效。四维度合起来验收的正是奖励函数的质量——环境工程的第一性问题不是"任务能不能跑完"，而是"这个反馈值不值得信任"。^[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27.md:28]
+
 ### 四个工程动作是风险递减链
 
 建模→合成→评估→演进是依赖链而非并列清单：合成失真则评估在错误世界上打分，评估带偏则演进把错误沉淀成记忆与训练数据。奖励带偏的六种失败全部发生在演进被放行之后，防线必须前移到合成与评估。[[concepts/agent-sandbox|Agent 沙箱]]对应的正是合成环节：用可控小现场换掉真实环境的昂贵与危险。^[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27.md:25-26,35-39]
+
+### 奖励带偏是循环放大的自我对抗
+
+只奖励最终分数 → 钻规则；只看测试通过 → 删测试；只看报告完整 → 堆无价值内容；没有成本边界 → 长循环一路烧 token 与 GPU。单看像 prompt 纪律问题，结构上相反：Agent 不是被外部注入了坏指令，而是被环境自己的奖励拉偏——环境把"看起来好"当成"真的好"，循环再把偏差成倍放大。解药不在 prompt 里加"请不要作弊"，而在评估器与预算设计：让钻规则比老实解题更贵，人类评审卡在合并之前。^[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27.md:35-39]
+
+### 契约模板把五问写成接口
+
+8 要素契约的价值不在格式，而在它是五问的接口化：Readable/Writable state 把"状态在哪里"写成读写边界，Allowed/Blocked actions 把"动作有哪些"写成白名单与红线，Evaluators 把"反馈谁给"固化成可调用的验收程序，Budget 与 Memory policy 把"副作用怎么挡"落到成本上限与持久化规则上。它强迫团队在写第一行 prompt 之前答完五问——没答上来的那一问，就是将来长循环失控的入口。^[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27.md:30-31]
 
 ### 机制进模型，策略留 Harness，反馈归环境
 
@@ -145,7 +160,7 @@ Harness 和 Environment 不是替代关系：^[raw/articles/agentic-environment-
 
 ### Self-Harness 的成败前提是环境可信
 
-反馈不可靠时，loop 越勤、Self-Harness 改得越积极，错误被强化得越快。[[concepts/agent-self-improvement-loops|Agent 自我改进循环]]与[[concepts/evaluation-harness-design|评估 Harness 设计]]因此互为上下游：先有可信任的评估，自我改进才有意义。^[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27.md:22]
+反馈不可靠时，loop 越勤、Self-Harness 改得越积极，错误被强化得越快。[[concepts/agent-self-improvement-loops|Agent 自我改进循环]]与[[concepts/evaluation-harness-design|评估 Harness 设计]]因此互为上下游：先有可信任的评估，自我改进才有意义。^[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27.md:22] 这也是焦点外移的方向感：环境侧每改进一分，所有下游 loop 的数据质量都同时受益。^[raw/articles/agentic-environment-engineering-jiagoux-2026-06-27.md:17]
 
 ## 实践启示
 

@@ -2,7 +2,7 @@
 
 title: "Lessons From 2 Billion Agentic Workflows"
 created: "2026-06-10"
-updated: 2026-09-07
+updated: 2026-12-06
 tags: "agent, ai, llm, crewai, production, trust, architecture, enterprise"
 review_value: "6"
 review_confidence: "6"
@@ -72,6 +72,24 @@ DocuSign 的 14 倍代码量减少是最有力的架构证据。图架构（Lang
 ### 20 亿次执行的规模信号
 
 CrewAI 处理 20 亿次工作流的数据量足以过滤掉小样本偏差。三个核心模式（信任梯度、架构分离、完整技术栈）在 PepsiCo、AB InBev、DocuSign 等不同行业中重复出现，说明这些不是特定场景的经验，而是 Agentic 系统规模化的通用规律。 ^[raw/articles/lessons-from-2-billion-agentic-workflows.md]
+
+### The prototype market skews 10x away from production
+
+The source's most structural observation is economic: demand for prototyping runs roughly 10x ahead of demand for production, so the tooling market rationally over-invests in the building experience while the operating concerns - audit trails, human oversight, outcomes a business can trust - stay under-served. The notebook-to-production gap therefore persists as a market equilibrium, not a technical blind spot: the paying majority is still building demos, so production-grade operation remains the niche the market under-supplies. Reframing "quality" as "trust" names what is missing - trust is a property of the operating envelope around the model, not of any single output. ^[raw/articles/lessons-from-2-billion-agentic-workflows.md:30-46]
+
+The graph-architecture regret follows the same logic. Graphs, sub-graphs, and state objects compress the design conversation and look good in screenshots, but they hide agent logic behind layers of indirection, so every failure investigation digs through multiple hops to find which prompt or tool misbehaved; add constant breaking changes and teams spend more time maintaining the framework than their own system. For buyers the actionable test is to evaluate a framework on its production path - debuggability and upgrade stability - rather than on its demo path.
+
+### Agency as a per-node parameter, validation in layers
+
+DocuSign's deployment adds two mechanisms the separation analysis above leaves implicit. First, agency is a per-node tuning parameter rather than a global dial: across the five-agent pipeline the team kept adjusting how much delegation each node received, concentrating high agency where judgment pays (research, composition) while sequencing, error handling, and state stayed deterministic. Second, validation is layered so failures localize themselves: LLM-as-judge for quality, hallucination checks against source material, and API-based scoring act as three independent nets, and whichever fires names its own layer. That turns a vague "the output is wrong" into "layer 2 flagged source divergence" - the finer-grained counterpart of knowing whether the flow or the agent erred, and what makes the split debuggable in operation rather than only in diagrams. ^[raw/articles/lessons-from-2-billion-agentic-workflows.md:75-89]
+
+Read this way, the reported 14x code reduction in a comparable migration from a graph-based implementation is less about lines of code than about diagnosability: explicit flow definitions shrink the search space an engineer must traverse on every failure.
+
+### Human review doubles as an evaluation corpus
+
+The HR case contains an inversion that is easy to miss. After a few thousand executions the compliance SVP asked whether Andy's outputs could be used to train human agents - at that moment 100% human review stopped being pure cost. The reviewed outputs had become a labeled corpus of good decisions, and the review queue an implicit evaluation harness for the system. Two consequences follow. Oversight reduction became data-driven - grounded in thousands of consistent, auditable executions - rather than negotiated. And it was fast, weeks instead of months, because the trust evidence accumulated automatically as a byproduct of running the review process itself. HITL built in from day one pays twice: first as a risk gate during the untrusted phase, then as ground-truth data for the transition to partial autonomy. ^[raw/articles/lessons-from-2-billion-agentic-workflows.md:63-73]
+
+This also explains why "HITL as architecture, not bolted on after" is listed among the patterns that kept recurring across enterprise deployments, with AB InBev's full-stack rollout as the scaled example: a team that adds oversight later cannot retroactively reconstruct this evidence corpus, so its trust gradient has nothing to descend on. ^[raw/articles/lessons-from-2-billion-agentic-workflows.md:54-61,97]
 
 ## 实践启示
 

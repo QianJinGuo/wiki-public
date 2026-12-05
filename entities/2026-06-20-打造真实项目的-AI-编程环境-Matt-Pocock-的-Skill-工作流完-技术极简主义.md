@@ -1,7 +1,7 @@
 ---
 title: "打造真实项目的 AI 编程环境 Matt Pocock 的 Skill 工作流完 技术极简主义"
 created: 2026-08-01
-updated: 2026-11-30
+updated: 2026-12-03
 type: entity
 tags: ['raw', 'article']
 sources: [raw/articles/2026-06-20-打造真实项目的-AI-编程环境-Matt-Pocock-的-Skill-工作流完-技术极简主义]

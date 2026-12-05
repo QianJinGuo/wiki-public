@@ -4,7 +4,7 @@ type: entity
 tags: [security, secret-scanning, ai-ml, github, devsecops, false-positive-reduction]
 provenance_state: inferred
 created: 2026-06-23
-updated: 2026-11-29
+updated: 2026-12-03
 sources:
   - raw/articles/github-secret-scanning-ai-ml-false-positive-reduction
 review_value: 8

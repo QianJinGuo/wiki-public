@@ -3,7 +3,7 @@ title: "UltraEP：300微秒实时 MoE 专家负载均衡"
 type: entity
 tags: [moe, ultraep, load-balancing, xiaohongshu, dots-infra, distributed-training, inference, gpu]
 created: 2026-07-29
-updated: 2026-11-29
+updated: 2026-12-03
 rating: v8c7
 sources:
   - raw/articles/ultaep-moe-expert-load-balancing-300us

@@ -4,7 +4,7 @@ title: "从零复刻 Claude Code：Harness 构建学习笔记"
 type: entity
 tags: [agent, claude, coding, harness]
 created: 2026-05-21
-updated: 2026-09-10
+updated: 2026-12-03
 review_value: 7
 review_confidence: 8
 sources: [raw/articles/准备开一个新坑从零复刻一个-claude-codenn目标是在这个过程中和大家一起学习-claude-code-的-harness-是如何做的nnclaude-]
@@ -68,13 +68,35 @@ Claude Code 源码泄漏后本来想根据它的代码直接出一个分析解�
 
 ## 深度分析
 
-本文作者选择了一条独特的学习路径：不是被动地阅读源码，而是通过主动复刻来深入理解 Claude Code 的 Harness 设计。 这种"Learning by building"的方法论在技术学习中一直被推崇，但在 Agent 开发领域尤其有价值，因为 Agent 的 Harness 涉及多个复杂子系统的协同工作。 ^[raw/articles/准备开一个新坑从零复刻一个-claude-codenn目标是在这个过程中和大家一起学习-claude-code-的-harness-是如何做的nnclaude-.md]
+原文信息量很低：30 项待办清单、一句"边复刻边学"、一个仓库地址。可分析的不是条目而是**排序**——顺序暴露依赖，依赖就是架构。原文没写的机制细节，下文标为推演。 ^[raw/articles/准备开一个新坑从零复刻一个-claude-codenn目标是在这个过程中和大家一起学习-claude-code-的-harness-是如何做的nnclaude-.md]
 
-从作者规划的 30 个功能模块来看，Claude Code 的 Harness 可以被解构为几个核心层次：基础设施层（项目脚手架、LLM 通信层、终端 UI）、Agent 核心层（Agentic Loop、Tool 接口、权限控制、Sub-Agent）、认知增强层（记忆系统、上下文压缩、Token 预算管理）、系统扩展层（MCP 协议支持、Skills 系统、沙箱机制）。 这种分层架构的设计思想体现了工程化 Agent 的成熟度。 ^[raw/articles/准备开一个新坑从零复刻一个-claude-codenn目标是在这个过程中和大家一起学习-claude-code-的-harness-是如何做的nnclaude-.md]
+### 排序即依赖图
 
-作者强调每个章节都包含"可复现的代码"，并建议读者"直接把每个章节的内容和关键代码发给你的 Coding Agent"从零完成复刻。 这揭示了 AI 时代技术传播范式的转变——人类不仅可以利用 AI 来学习，AI 本身也可以作为学习过程的协作伙伴。 ^[raw/articles/准备开一个新坑从零复刻一个-claude-codenn目标是在这个过程中和大家一起学习-claude-code-的-harness-是如何做的nnclaude-.md]
+0 到 2 是"能跑"的最小面：脚手架、最简通信层、React/Ink 界面。第 3 项"Tool 接口与第一个工具"排在第 4 项"Agentic Loop"之前，多数人会把顺序做反：先写 `while (true)` 再塞工具，循环体里就会长出 `if (tool === 'read_file')`，工具从插件退化成 case。第 8 项 QueryEngine 在 loop 之后，说明 loop 只管一次 query 内的"模型—工具"往复，跨 query 的历史、取消、并发属于外壳。第 9 项持久化紧跟其后：要序列化的是 QueryEngine 状态，不是裸消息数组。第 10 项记忆先于第 11 项压缩、压缩先于第 12 项 Token 精算，这不是难度递进而是因果——压缩丢信息，所以先要有存事实的地方；只有压缩存在，预算才有花费与回收的账。第 15 项 MCP 在任务系统后、沙箱前也合理：MCP 是工具注册表的第二个来源，外部工具一进场执行面就得收窄，沙箱遂成前置条件而非可选加固。第 18 项 Sub-Agent 在沙箱之后：子 agent 继承父级权限与执行边界。
 
-值得注意的是，作者规划的 30 个功能点覆盖了从"多 Agent 协作"到"多 Provider 支持"的广泛范围，这暗示了企业级 Agent 系统的核心挑战不在于单个功能的实现，而在于如何设计一个可扩展、可组合的架构来容纳多元化的功能需求。 这种"功能清单即架构视图"的方法值得借鉴。 ^[raw/articles/准备开一个新坑从零复刻一个-claude-codenn目标是在这个过程中和大家一起学习-claude-code-的-harness-是如何做的nnclaude-.md]
+### Loop 的最小闭包
+
+循环体只有四步：发消息数组给模型；取回 assistant 内容块；遇到 `tool_use` 就分发执行，并把结果以 `tool_result` 追加为一条 user 消息；再调用。两个不变量决定复杂度：每轮都要重发**全部**历史，上下文是每轮重建的输入而非缓存，成本随轮次超线性上升；终止条件是"这一轮没有 tool_use 块"而非"模型说完了"，把结束语当信号会在模型边说边继续时提前退出。推论：工具异常必须在分发层被捕获并转成 `is_error: true` 的结果，让模型看见失败并改策略；异常冒泡出循环，一次权限拒绝就终结整条链。所以第 25 项"错误处理与韧性"看着靠后却难补：它要求分发层从第一天就返回结构化结果。 ^[raw/articles/准备开一个新坑从零复刻一个-claude-codenn目标是在这个过程中和大家一起学习-claude-code-的-harness-是如何做的nnclaude-.md]
+
+### 工具 Schema 是契约
+
+工具三件套：name、description、参数 schema。最易写错的是 description——它常被当文档写给同事，实际是给模型的路由信号，决定它在"读文件 vs 搜索""编辑 vs 写入"间选谁。分发器的责任链比想的更长：解析参数（可能有非法 JSON）、按 schema 校验、走 [[concepts/claude-code-tool-design-evolution|工具设计演化]] 里那类权限判定、执行、**截断输出**（工具输出直接进上下文预算，一个 `cat` 大文件能吃掉半窗）、转 tool_result。原文只给了一句"Tool 接口设计与第一个工具"，上述是按 [[concepts/coding-agent-architecture|编码 Agent 架构]] 反推的最小实现；截断放在分发器而非工具内，是让所有工具共享同一条预算策略的关键。
+
+### 上下文是预算，不是容器
+
+当容器会一直塞到溢出，当预算才会问"值不值"。按增速排：工具输出 > 文件读取 > 对话历史 > system prompt。压缩因此分层：微压缩把陈旧 tool_result 换成占位摘要（留下"读过什么"，丢掉内容）；中压缩把早期对话折叠成摘要；宏压缩重建会话。风险在于压缩点之后模型会忘记推理链，摘要必须刻意保留**未完成的意图**（正在改哪个文件、下一步验证什么），否则 resume 后会重复劳动。第 10 到 12 项的排列已隐含这套层级，[[concepts/context-window-economics|上下文窗口经济学]] 提供了把"值不值"量化的口径。 ^[raw/articles/准备开一个新坑从零复刻一个-claude-codenn目标是在这个过程中和大家一起学习-claude-code-的-harness-是如何做的nnclaude-.md]
+
+### 三道不同粒度的闸门
+
+第 7 项权限紧接工具集：它是工具层属性而非模型自觉，输入是（工具名，参数模式），输出 allow/ask/deny，挂在分发器上。第 17 项沙箱是权限的执行端——权限决定"要不要问人"，沙箱决定"即使允许也只能碰到什么"；被批准的 `rm` 也不该能删家目录，两者不可互替。第 27 项 Auto Mode 用分类器替人回答 ask，改的不是权限模型而是判定者，引入误判风险，故排在末段。第 21 项 Hooks 是第四个接缝：在 PreToolUse 否决调用，等于把策略从代码搬到配置，让 [[concepts/agent-sandbox|沙箱]] 与权限规则可按项目覆写。
+
+### 会话是状态机
+
+要存的不是消息，而是可重放的决策序列：消息、工具结果、压缩点、文件改动。第 24 项文件历史与回滚必须与会话绑定，否则会出现最隐蔽的不一致——resume 后模型记得改过某文件，磁盘却不是那个状态，于是它基于幻觉的现状继续编辑。第 26 项管道模式把人从循环摘掉，此时 ask 必须降级为 deny 或预授权，否则一条等输入的请求会把进程挂死。会话边界因此不是"存盘"，而是"哪些副作用需要一起回放"。
+
+### 复刻教得了文档教不了的东西
+
+文档给接口，复刻给顺序和代价。三个只有写出来才知道的点：工具输出的体积控制主要是 harness 的事而非模型的；压缩后的摘要质量决定长任务能否收敛；子 agent 的成本是双份上下文（父级 prompt 加子级完整轨迹），收益只在"子任务上下文用完即弃"时成立，与 [[concepts/subagent-spawning-pattern|子 agent 派生模式]] 的适用条件一致。原文还有层元设计：教程每章带可复现代码，读者可把章节直接喂给 Coding Agent 完成复刻——用一个 agent 去造 agent，学习闭环本身被自动化了。这也解释了 MCP 为何进核心清单：[[concepts/model-context-protocol-mcp|MCP]] 是这套 harness 对外的标准扩展缝，缺了它就只是个自娱自乐的工具箱。 ^[raw/articles/准备开一个新坑从零复刻一个-claude-codenn目标是在这个过程中和大家一起学习-claude-code-的-harness-是如何做的nnclaude-.md]
 
 ## 实践启示
 

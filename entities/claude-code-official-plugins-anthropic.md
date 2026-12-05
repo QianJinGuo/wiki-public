@@ -4,7 +4,7 @@ title: "Claude Code 官方插件系统 (claude-plugins-official)"
 type: entity
 tags: [claude, agent, plugin, claude-code, workflow]
 created: 2026-05-28
-updated: 2026-09-07
+updated: 2026-12-03
 review_value: 8
 review_confidence: 7
 sources: [raw/articles/claude-code-official-plugins-anthropic]
@@ -79,25 +79,29 @@ Claude Code 插件可以包含： ^[raw/articles/claude-code-official-plugins-an
 
 ## 深度分析
 
-### 1. 多智能体并行架构的意义
+### 1. 插件是打包单位，不是能力单位
 
-feature-dev 在架构设计阶段（第4阶段）同时启动 2-3 个架构师 Agent，分别从「最小改动」「干净架构」「务实平衡」三角度设计方案。这种并发多视角方法论直接借鉴了 Anthropic 自身的 AI 编程研究经验——单一智能体容易陷入局部最优，多智能体并行能显著提升方案质量。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
+原文把插件定义为「可以包含斜杠命令、子智能体、Skills、Hooks、MCP Servers」的容器，这句描述最容易被读漏的一层是：插件本身不提供任何能力，它只是把四类异构工件装进一个可安装单元。四者的语义层级完全不同——斜杠命令是用户显式触发的入口，Skill 是进入上下文窗口的说明性知识，Subagent 是拥有独立上下文的隔离执行体，[[concepts/model-context-protocol-mcp|MCP Server]] 是跨进程的工具协议，Hook 则是宿主在特定事件点回调的确定性代码。混为一谈会直接导致错误的复用决策：想让模型「知道怎么做」应写 Skill，想让模型「必须做」应写 Hook，想让模型「能碰到外部系统」才需要 MCP。打包也有代价：插件内任一 Hook 的规则变更都会强制使用者整体升级，粒度带来的便利与爆炸半径同时被放大。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
 
-### 2. Hook 系统的安全防护边界
+### 2. 多智能体并行的收益与编排成本
 
-hookify 支持 block（直接拦截）模式，这意味着插件可以在危险操作执行前终止它。但需要注意的是：block 模式仅对 Claude Code 会话内的操作有效，对直接通过终端执行的命令（如手动 rm -rf）无法拦截。因此 hookify 更适用于新人引导和习惯培养，而非纵深防御。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
+feature-dev 在第 4 阶段同时启动 2-3 个架构师 Agent，分别从最小改动、干净架构、务实平衡三个角度出方案；第 6 阶段再并行 3 个审查 Agent，覆盖代码质量、Bug 检测与规范检查。值得注意的不是「并行更快」，而是并行买到的是视角多样性，代价是 N 倍的 token 与互相冲突的结论。原文没有交代三份架构方案如何收敛，也没有说明三个审查 Agent 的分歧由谁仲裁——这是超出原文的推断：缺少仲裁步骤时，多智能体容易退化为投票，而多数票并不能保证更优设计。因此它适合方案空间大的决策点（架构选型、审查维度正交），不适合机械改动；把并行当成默认加速手段，只会放大人力评审的负担。并发度还应随阶段递减：探索期可宽，编码期应收窄。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
 
-### 3. 遗留代码现代化的行为不变性保证
+### 3. Hook 的执行语义：确定性门禁 vs 提示词约束
 
-code-modernization 的核心约束是「行为不变」，这意味着迁移过程中需要大量回归测试来验证输出等价性。对于 COBOL 等老旧语言的迁移，当前缺乏公开的自动化行为验证基准，实际落地需要搭配额外的测试框架。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
+hookify 把自然语言规则编译成 markdown 配置，监控 bash、file、stop、prompt 四类事件，并区分 warn（警告但放行）与 block（直接拦截）。这个二档设计真正的分界不在「严重程度」，而在执行主体：Hook 由宿主在事件点确定性执行，不依赖模型是否记得遵守；写在 CLAUDE.md 或 Skill 里的规范只是提示词层约束，模型可以合理地忽略它。所以只有 block 构成门禁，warn 属于可观测性手段。原文示例「执行 rm -rf 时警告我」也暴露了边界：Hook 只能看见经由 Claude Code 发起的操作，绕过 CLI 的进程不在其视野内，因此它无法替代 [[concepts/agent-security-architecture|沙箱与权限最小化]]，只能作为会话内的第一道护栏。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
 
-### 4. 只读扫描的安全信任模型
+### 4. 行为不变性必须由测试契约兑现
 
-claude-code-setup 采用只读分析模式，这是建立用户信任的关键设计决策。如果插件需要写入权限才能推荐配置，用户会担心推荐本身是否会被执行。只读模式让用户可以先看推荐结果，再决定是否手动采纳。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
+code-modernization 的核心承诺只有「行为不变」四个字，原文没有给出任何验证手段，这是整篇文章最大的空白。超出原文的推理是：行为等价无法靠模型自证，只能靠外部契约——先由 `/modernize-extract-rules` 把隐式业务规则显式化，再把每条规则写成可执行的回归用例，逐模块 transform 时用同一套用例比对输入输出。没有测试覆盖的 COBOL 系统上，「行为不变」只是未经证验的声明。`modernized/` 目录隔离原代码是必要的工程卫生，但它保证的是可回滚，不是正确性；两者常被混为一谈，而后者才是迁移项目真正的风险点。更微妙的是 `/modernize-reimagine` 与「行为不变」互相拉扯：从业务规则推倒重建必然改动实现与交互细节，此时等价性只能收缩到业务结果层面，否则两条路径的验收标准自相矛盾。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
 
-### 5. 插件生态的开源策略
+### 5. 只读扫描的最小权限信任模型
 
-Anthropic 采用「官方维护 30+ 内部插件 + 社区贡献 10+ 外部插件」的双层模式。内部插件保证质量和稳定性，外部插件提供生态多样性。这种策略与 VS Code 的 marketplace 模式相似，但通过 `@namespace` 语法（`plugin-name@owner`）实现明确的版本隔离和作者归属。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
+claude-code-setup 明确「只读分析不修改文件」，输出的是 MCP Servers、Skills、Hooks、Subagents、Slash Commands 五类推荐。这个设计的价值在于把「建议」与「执行」切成两步，用户先拿到可审计的中间产物，再自行决定采纳哪一条；如果插件需要写权限才能给建议，推荐本身就会变成不可信的操作。代价同样明显：只读意味着它只能看到静态结构（目录、依赖清单、文件类型），看不到运行时行为、构建产物与 CI 历史，推荐因此系统性偏向「代码长什么样」而非「项目实际怎么跑」。这是信任模型换来的覆盖面损失，理解它才不会把推荐当成架构审计的结论。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
+
+### 6. 分发经济学与版本漂移的失效模式
+
+官方仓库的结构是 30+ 内部插件加 10+ 外部插件，安装语法 `plugin@claude-plugins-official` 用命名空间同时表达来源与作者归属。推断其经济学含义：官方仓库卖的是信任背书而非代码托管，`@` 后缀是这条信任链的唯一凭据。风险则藏在封装层里——插件是 CLI 之上的一层薄壳，斜杠命令名、Hook 事件名、配置 schema 全部由 Claude Code 定义，而 install 语法中不含版本号。一旦 CLI 升级而插件未跟进，症状通常不是报错，而是命令静默消失、Hook 不再触发或配置被忽略，排查成本极高。缓解思路同样超出原文：把插件清单与 CLI 版本一起纳入仓库配置，并在 CI 里对关键命令做冒烟测试，让漂移在合并前暴露。 ^[raw/articles/claude-code-official-plugins-anthropic.md]
 
 ## 实践启示
 

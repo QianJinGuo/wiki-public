@@ -131,3 +131,7 @@ PR 层的 AI review 做了一次关键拆分：**发现 bug 的 agent 与确认 
 - [[entities/claude-code-architecture-analysis|Claude Code 架构分析]]
 
 → [[raw/articles/claude-code-team-code-review-pipeline-anthropic-2026|原文存档]]
+
+## SUPP 追加（2026-12-04 文同日入库）：编排税视角的流水线上下游补全（Addy 12-02 两篇编译）
+
+[[raw/articles/jiazhuan-addy-osmani-agent-rd-pipeline-orchestration-tax-2026-12-04|Agent 越智能，团队越忙？]]（架构师带你玩转AI，编译 Addy Osmani《Your Ambition is your Agent's Bottleneck》+《The Orchestration Tax》+本实体源博客）在评审流水线两侧各补一层：**上游**——人是 Agent 的 GIL（阿姆达尔：写码 60% 提速 10 倍仅快 2.17 倍/上限 2.5 倍），编排税=生成持续快于消化，**背压**治积压（在制上限+评审等待计入周期；碰同一公共接口/共享表的任务硬拆并行互相踩踏）；**worktree 只隔离工作树文件与 Git 索引**——进程/端口/数据库仍共享（beforeEach 清表→隔壁任务测试飘红例），每 worktree 需独立端口/测试库 schema/临时目录；**验证三类**（E2E 查数据库与外部副作用/属性测试撞不变量+反例最小化/差分测试新旧比对）共同底色"完成标准独立于当前实现存在"，且 Agent 是严格反馈闭环——flaky 会诱导"多跑几次赌通过"、慢测试诱导攒批。**下游**——与源[3]同源补充：三态提交门禁（off/observe/enforce，observe 排误报再转强制，连续两次被拦第三次附说明放行）、审批绑定 commit SHA、**59% 收敛事故**的完整因果（审大 diff 每次只挑一部分→写审 Agent 彻夜 50+ 轮）、噪音对 Agent 比对人贵、Merge Queue 候选态重跑、"关开关≠撤销已产生副作用"、每日评测集三段召回率分开统计（原始发现/复核后/最终输出——真 Bug 是没找到还是被过滤误删）、坦承短板=回退抬头时审批门槛不能自动收紧（自动熔断器待补）。另补 Addy 落地三尺（回退与事故/决策等待时间/实验按期退出率）与 IMPOSSIBLE.md 换模型重跑法。^[raw/articles/jiazhuan-addy-osmani-agent-rd-pipeline-orchestration-tax-2026-12-04.md]

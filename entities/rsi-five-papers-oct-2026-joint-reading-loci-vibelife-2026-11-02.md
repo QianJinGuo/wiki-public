@@ -1,7 +1,7 @@
 ---
 title: "RSI 的五种改进对象：求解栈 / 探索策略 / 模型权重 / 优化器代码 / 团队配置"
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-03
 type: entity
 tags: [rsi, recursive-self-improvement, meta-n, dream-rsi, opst, opal, eat, evolution-archive, replay-simulator, self-generated-data, optimizer-rewriting, agent-team-reorg, survey]
 sources:

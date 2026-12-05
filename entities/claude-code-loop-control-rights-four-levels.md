@@ -1,7 +1,7 @@
 ---
 title: "Claude Code Loop 四档控制权：自检→目标→定时→工作域"
 created: 2026-07-08
-updated: 2026-11-26
+updated: 2026-12-05
 type: entity
 tags: [claude-code, loop-engineering, control-rights, agent-autonomy, harness-engineering, turn-based, goal-based, time-based, proactive]
 sources: [raw/articles/claude-code-loop-control-rights-four-levels]
@@ -47,15 +47,27 @@ review_category: practice
 
 ## 深度分析
 
-四档 Loop 的本质不是功能清单，而是一条**委托梯度**：每往前一档，人让渡出一类判断——检查权（Turn-based）→ 继续/停止权（Goal-based）→ 触发权（Time-based）→ 工作域处置权（Proactive）——系统的自主半径与失败半径同步放大。^[raw/articles/claude-code-loop-control-rights-four-levels.md:13-22] 这与 [[concepts/harness-loop-architecture|Harness Loop 架构]] 中"循环即受控自主"的框架互为印证。
+四档 Loop 的本质不是功能清单，而是一条**委托梯度**：每往前一档，人让渡出一类判断——检查权（Turn-based）→ 继续/停止权（Goal-based）→ 触发权（Time-based）→ 工作域处置权（Proactive）——系统的自主半径与失败半径同步放大。^[raw/articles/claude-code-loop-control-rights-four-levels.md:13-22] 这与 [[concepts/harness-loop-architecture|Harness Loop 架构]] 中"循环即受控自主"的框架互为印证：控制权档位是 harness 侧一个可显式度量的旋钮，而不是提示词风格差异。
 
-**评估器的证据边界**是 Goal-based 档最容易被误读的细节：评估模型只能读取已进入 transcript 的证据，因此"完成判定"的质量上限由"验证证据是否被显式写进记录"决定——口头声称"已修好"不构成可评估证据。^[raw/articles/claude-code-loop-control-rights-four-levels.md:32-38] 这把验收问题前置成了 [[concepts/evaluation-harness-design|评估面设计]] 问题。
+### 检查权档：自检质量是整条委托梯度的地基
 
-**愿望句 vs 条件句**是停止条件的判别式：愿望句（"把页面优化一下"）把判断留回模型，等于没交出控制权；条件句（"Lighthouse performance ≥ 90，最多尝试 5 次"）把判断锚到可观测证据上，是"交出继续权、但握住验收标准"的关键机制。^[raw/articles/claude-code-loop-control-rights-four-levels.md:36-38]
+Turn-based 交出的只是检查权：把人平时手动检查的步骤——启动页面、操作关键控件、看控制台、必要时截图或跑性能追踪——写进 SKILL.md，由 Agent 替人执行。它的关键信号只有一个：能否区分"已修改"与"已验证"。自检不稳时自动继续，只会让错误走得更远；因此这一档不是梯度的起点装饰，而是后三档共同的地基。^[raw/articles/claude-code-loop-control-rights-four-levels.md:24-28] 换句话说，决定团队敢放多远的不是模型能力，而是验证证据的密度与质量——这与 [[concepts/eval-surface-rotation|评测面轮换]] 强调的"验证信号质量先行"完全一致。
 
-**时间维度引入了新的成本模型**：Time-based 的关键边界包括 `/loop`（session 内间隔重复）与 recurring task 的 7 天过期边界，以及节奏三问——外部信号多久变化一次、空跑成本能否接受、发现问题最多处理到哪一步。触发权交出后，成本核算单位从"每次操作"变成"每次空跑"。^[raw/articles/claude-code-loop-control-rights-four-levels.md:40-47]
+### 继续权档：评估器的证据边界把验收问题前置
 
-**Proactive 档的收敛前置条件**：输入是否稳定、身份与权限能否单独收敛、每次运行的决策与成本能否审计。工作域处置权只有在审计面闭合后才可交出——这与 [[concepts/autonomous-agent-systems|自主 Agent 系统]] 的治理要求一致。^[raw/articles/claude-code-loop-control-rights-four-levels.md:49-53]
+`/goal` 交出的是"下一轮是否继续"的判断：人写完成条件，每轮结束后由额外的评估模型检查。两个关键细节最容易被误读。其一，评估器只能读取已经进入 transcript 的证据，口头声称"已修好"不构成可评估证据；其二，目标带上轮次或时间边界（"最多尝试 5 次""超过 20 轮就停下来汇报"）会稳很多。^[raw/articles/claude-code-loop-control-rights-four-levels.md:30-36] 这把验收问题前置成了 [[concepts/evaluation-harness-design|评估面设计]] 问题：完成判定的质量上限由"验证证据是否被显式写进记录"决定，而不是由模型聪明程度决定。当评估信号进一步暴露给会自我优化的执行侧时，还需要 [[concepts/eval-optimizer-firewall|评测防火墙]] 式的信息隔离，防止系统针对评估信号本身套利。
+
+愿望句 vs 条件句是这一档停止条件的判别式：愿望句（"把页面优化一下"）把判断留回模型，等于没有交出控制权；条件句（"Lighthouse performance ≥ 90，最多尝试 5 次"）把判断锚到可观测证据上——交出继续权、握住验收标准。^[raw/articles/claude-code-loop-control-rights-four-levels.md:38]
+
+### 触发权档：时间维度引入"每次空跑"的成本模型
+
+`/loop` 与 `/schedule` 解决的是"事情会在你不发 prompt 的时候发生"：`/loop` 适合当前 session 内按间隔重复；recurring task 带 7 天过期边界；更持久的调度交给 Routines、Desktop scheduled task 或 GitHub Actions。^[raw/articles/claude-code-loop-control-rights-four-levels.md:40-45] 真正的设计问题是节奏三问：外部信号多久变化一次？空跑成本能不能接受？发现问题后最多处理到哪一步？^[raw/articles/claude-code-loop-control-rights-four-levels.md:47] 触发权交出后，成本核算单位从"每次操作"变成"每次空跑"，生命周期管理（过期边界、调度持久化层级）随之成为这一档的第一类约束。
+
+### 工作域档：审计面闭合之前不交处置权
+
+Proactive 档用定时检查反馈、`/goal` 定义完成标准、Skills 记录验证方式、dynamic workflows 编排多 Agent 分类修复审查、auto mode 减少人工确认组合出工作现场，但成立与否取决于三问：输入是否稳定？身份和权限能否单独收敛？每次运行的决策与成本能否审计？^[raw/articles/claude-code-loop-control-rights-four-levels.md:49-53] 工作域处置权只有在审计面闭合后才可交出，这与 [[concepts/autonomous-agent-systems|自主 Agent 系统]] 的治理要求一致。
+
+官方渐进路线（第一周自检 → 第二周 `/goal` 写窄 → 第三周定时检查 → 第四周以后沉淀 routine/workflow）本身就是一张降级路线图：跑不稳就从 Proactive 降到 Time-based，目标写不清就从 Goal-based 降回 Turn-based——能降级，才敢升级；证据越密，团队越敢让它多跑一层。Loop Engineering 也因此更像 Agent 进入真实工作现场后自然长出的一层**接口工程**。^[raw/articles/claude-code-loop-control-rights-four-levels.md:55-60,62-68] 同一官方分层的功能视角详见 [[entities/claude-code-loop-types-official-taxonomy-four-modes|Claude Code Loop 官方四模式分类]]。
 
 ## 实践启示
 

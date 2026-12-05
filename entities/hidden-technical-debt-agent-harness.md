@@ -4,7 +4,7 @@ title: "Hidden Technical Debt of AI Systems: Agent Harness"
 type: entity
 tags: [agent, harness, technical-debt, ai-systems, context-engineering]
 created: 2026-06-24
-updated: 2026-11-27
+updated: 2026-12-04
 review_value: 9
 review_confidence: 8
 review_recommendation: strong
@@ -92,3 +92,8 @@ Agent 系统的 Harness 层（系统提示词、工具包装器、规划-执行�
 ## 关联
 - 相关概念: [[concepts/harness-engineering-framework|Harness Engineering]]
 - 相关: Agent 架构
+
+
+## SUPP 追加（2026-12-03 文同日入库）：Freehand 极简 Harness——技术债判据的定量验证
+
+[[raw/articles/mozhi-freehand-minimal-harness-bitter-lesson-2026-12-03|微软 Freehand 论文]]（arXiv:2612.02442）把本实体的核心论点（外围代码藏着对当时模型的假设）做了**定量版**：判别式="一个预设是否划算，取决于它防住的错误是否仍大于它阻止的正确调整"。八主流 Harness 三轴审计（策略前缀 Codex 15.1K/CC 8.5K/Gemini CLI 9.5K token；专用工具 23/22/34 个；30 秒固定超时把长计算逼成 334 次轮询）→ Freehand 三件套（200 词提示词 + Bash 唯一工具 + 可编辑 transcript.json）在 **11 个模型×基准组合全部胜第一方 Harness**（+5.1pp、成本 −49%）；**反转边界**：Sonnet 5.5 时 Claude Code 仍领先 6.7pp、Opus 5.5 时 Freehand 反超 7.0pp——预设价值随模型能力单调递减的实证，部署模型变更即触发本实体所述"重新评估外围代码"。

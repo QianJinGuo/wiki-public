@@ -4,7 +4,7 @@ title: "基于 Harness + SDD + 多仓管理模式的 AI 全栈开发实践｜得
 type: entity
 tags: [harness, agent, pdca, cdd, three-layer-knowledge, highway, atv, story, skill, hybrid-agent, duwu, ai-full-chain, tprd, contract]
 created: 2026-05-21
-updated: 2026-09-07
+updated: 2026-12-04
 review_value: 7
 review_confidence: 7
 sources: [raw/articles/harness-sdd-duiwu-ai-fullstack-dewux, raw/articles/agent-enterprise-rd-full-chain-duwu-harness-infoq-2026]
@@ -112,3 +112,7 @@ AI 生成代码的最大风险不是功能错误，而是"看起来对但隐性�
 ### 阶段性实战结果
 
 AI 在需求链路渗透率约 30%（但非所有需求适合 AI，如只改一行配置没必要强引复杂流程）；问题排查处理时长下降约 80%（部分场景更高）——将已知问题代码化后一轮执行跑完，处理速度接近人工甚至更快。 ^[raw/articles/agent-enterprise-rd-full-chain-duwu-harness-infoq-2026.md]
+
+## SUPP 追加（2026-12-04 文同日入库）：同厂 SDD 系第 2 篇——10 天全程量化与能力边界框架
+
+[[raw/articles/dewu-spec-coding-claude-code-10day-bounds-2026-03-11|AI 编程能力边界探索：Spec Coding 项目实战]]（得物技术 2026-03-11，作者阳凯，第一方）是本实体（同团队 2026-05-06 全栈 SDD 实践）的**量化和边界框架补全**，增量首来源零覆盖：①**全程量化**（10 天/25,546 行/2,754 工具调用/217 指令/提效 36%，109 个 .jsonl 会话统计——报告由 Claude Code 基于会话生成人工校准）；②**AI 失效三模式**（规范真空/信息孤岛/任务目标模糊——"把该问人的问题当执行问题"）；③**排障边界案例**（4 小时 59 指令 AI 最受限日："AI 每次分析都正确，但问题结构性特征超出其信息范围"——云上构建不可复现/多根因互相掩盖/Prisma postinstall 沉默卡死藏 node_modules 2319 行）；④三层规范体系（约束+示范+视觉——"只有约束层会产出符合规则但不地道的代码"）与 6 接口零联调返工（SDD+MCP 直连文档）；⑤同厂前篇的 Harness 思维（给模仿对象）在此扩展为按颗粒度选协作模式（对话/Rules 模板/OpenSpec）。^[raw/articles/dewu-spec-coding-claude-code-10day-bounds-2026-03-11.md]

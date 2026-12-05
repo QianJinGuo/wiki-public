@@ -1,7 +1,7 @@
 ---
 title: "LLM-as-a-Judge 离线评估引擎：货拉拉 AI 外呼 Agent 实践"
 created: 2026-08-26
-updated: 2026-10-25
+updated: 2026-12-03
 type: entity
 tags: [agent, evaluation, llm-as-a-judge, harness, huolala, ai-outbound, bias, gsb, reference-based]
 sources: [raw/articles/llm-as-a-judge-agent-eval-offline-huolala-2026]

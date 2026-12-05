@@ -2,7 +2,7 @@
 
 title: "4 ways we’re using our MCP server at Figma"
 created: 2026-06-19
-updated: 2026-09-07
+updated: 2026-12-03
 type: entity
 tags: [agent, ai, mcp, figma]
 source: "[[raw/articles/4-ways-were-using-our-mcp-server-at-figma]]"
@@ -25,8 +25,6 @@ Two months after [opening the canvas to agents ![Image 1: Dark terminal window l
 
 Here are four workflows Figmates are running right now using these new capabilities. ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md]
 
-## [1. Create and refresh decks in Figma Slides](http://www.figma.com/blog/4-ways-were-using-our-mcp-server-at-figma/#_1-create-and-refresh-decks-in-figma-slides)
-
 Mallory Dean, a designer advocate at Figma, maintains an evergreen deck covering Figma’s AI product launches. It's a living deck that she refreshes every few weeks so that what she's presenting at design talks and customer meetings stays current as we ship. ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md]
 
 The [Figma MCP server](https://www.figma.com/blog/the-tldr-on-mcp/) now supports uploaded custom fonts, so any typeface saved on your machine can be prompted to render correctly in designs or slides. ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md]
@@ -37,11 +35,41 @@ After we launched the [Figma agent ### The Figma design agent is here Starting t
 
 **MCP 从"数据通道"到"创作引擎"的跃迁**：Figma MCP server 的核心突破不在于技术架构本身，而在于它将 MCP 协议从被动的上下文提供者（读取设计 token、样式变量）转变为 agent 的主动创作工具。Slides 自动生成、FigJam 数据聚合、Make 双向代码-设计循环——这三个场景共同指向一个趋势：MCP 工具链正在重新定义"设计系统"的边界，从静态组件库扩展到 agent 可执行的动态工作流 ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md]。
 
+### Slides automation: agents as maintainers of living documents
+
+Mallory Dean's evergreen AI-launches deck fits agents unusually well: the job is keeping a document permanently current. Her refresh prompt names its grounding sources — Slack, Google Drive, the Shortcut blog, release notes — and asks for refreshes plus new-slide proposals ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:26]. Execution runs through two layers: the `use_figma` MCP tool for canvas operations and the `/figma-use-slides` skill for Slides workflow, updating against her template rather than an invented structure ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:26].
+
+Custom font support matters: the agent renders her uploaded typefaces, not web-safe approximations — the difference between a customer-presentable deck and a merely draftable one ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:24]. The setup also generalizes across PM kickoffs, design explorations, GTM plans, and customer-facing sales decks — all template-plus-refresh work ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:30]. Maintenance against a fixed template is a better agent fit than greenfield creation: the template constrains the output, so errors stay localized and review is cheap.
+
 **"最后 20% 仍需人类判断"的工程现实**：Mallory 的 deck 更新案例揭示了当前 agent 辅助设计的真实形态——agent 完成了 80% 的内容填充和布局工作，但图片替换、文案微调、品牌一致性检查仍需设计师介入。这不是技术缺陷，而是设计工作的本质属性：审美判断和上下文理解是 LLM 最后才能攻克的堡垒 ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md]。
 
-**跨工具编排的隐性成本**：Prasant 的 FigJam builder 案例展示了 agent 从 Slack + Asana + Notion + Hex 聚合数据的能力，但也暴露了隐性工程成本——每个数据源需要独立的 MCP connector 配置、权限管理和错误处理。当 connector 数量超过 3-4 个时，编排复杂度呈指数增长，这正是 Vercel Connect 等 connector 标准化方案试图解决的问题 ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md]。
+### Design-data grounding: starting from the company's current state
+
+Prasant Lokinendi's `/figjam-builder` skill attacks the cold start: prepping a kickoff FigJam used to mean manually importing company context and formatting it to fit; the skill encodes those instructions once ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:34]. For the Make voice-to-text launch, a single prompt assembled the board from four systems — Slack, Asana, and Notion for project structure, Hex for analytics — so the workshop opened on current product vision, customer insights, and decisions already made, not an empty canvas ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:36].
+
+The value here is data grounding, not drawing: a FigJam built from live sources is an organizational snapshot, one built from imagination is a mockup of one. The cost is real too — each source adds its own connector configuration, permission scoping, and failure handling, so a four-source prompt sits near the practical ceiling for a hand-wired workflow.
+
+**跨工具编排的隐性成本**：Prasant 的 FigJam builder 案例展示了 agent 从 Slack + Asana + Notion + Hex 聚合数据的能力 ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:36]，但也暴露了隐性工程成本——每个数据源需要独立的 MCP connector 配置、权限管理和错误处理。当 connector 数量超过 3-4 个时，编排复杂度呈指数增长，因此把"去哪里取数、如何排版"固化成可复用的 skill（如 `/figjam-builder` ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:34]）成为控制复杂度的关键手段。
+
+### Internal workflow integration: one component, two representations
+
+The third workflow moves the MCP server into the actual product-development path. The server now works inside Figma Make, closing the loop from design edits to a production pull request without leaving Figma ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:40]. Iris Lin's audio-editor demo shows why: drag-to-reorder clips, a level popover, and a scrubbing playhead are hard to judge in a static file, so she branched the code and built them as real software first ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:42].
+
+The round trip is the notable part: she brought the Make preview back onto the canvas as design layers, rebuilt from her library's components; restyled the audio-clip component with default, hover, and drag states; then had the agent pull those states back into the code ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:44]. Canvas and codebase become two representations of one component instead of two artifacts kept in sync by hand — retiring the design-handoff ceremony rather than accelerating it.
 
 **设计-代码双向循环的架构意义**：Iris 的 Make 案例（设计→代码→设计的完整闭环）代表了 MCP 工具链的最高价值形态——不是单向的"从设计生成代码"，而是双向的"设计变更自动同步到代码，代码实现反馈到设计"。这对传统的 design handoff 流程构成了结构性替代 ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md]。
+
+### Lessons for MCP adoption
+
+Together the three workflows read as an adoption checklist for teams bringing MCP in-house:
+
+1. **Tools plus skills beats context alone.** Read-only design data was MCP's first generation of value; every workflow above executes through `use_figma`, while domain knowledge lives in skills like `/figma-use-slides` and `/figjam-builder`, not in prompts ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:34].
+2. **Name the grounding sources in the prompt.** Each workflow names concrete systems (Slack, Google Drive, Shortcut, Asana, Notion, Hex); connector breadth and permission hygiene, not model quality, set the ceiling ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:36].
+3. **Budget for the human last mile.** All three stories end in a planned review pass — image swaps, copy edits, design judgment — not treated as agent failure ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:28].
+4. **Start with recurring maintenance, not greenfield creation.** Evergreen decks and workshop templates have stable structure and cheap review; that is where agent leverage compounds first.
+5. **Aim at bidirectional loops.** The highest-leverage pattern is the Make-style round trip: a change in one representation propagates to the other ^[raw/articles/4-ways-were-using-our-mcp-server-at-figma.md:44].
+
+This trajectory — context provider → tool executor → workflow encoder — mirrors [[concepts/model-context-protocol-mcp]], and freezing team workflow into reusable skills aligns with [[concepts/skill-engineering-principles]].
 
 ## 实践启示
 

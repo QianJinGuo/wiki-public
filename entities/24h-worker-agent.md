@@ -1,7 +1,7 @@
 ---
 title: "24h打工人"
 created: 2026-05-09
-updated: 2026-09-07
+updated: 2026-12-04
 type: entity
 tags: [agent, tool, scheduler, sdd, autonomous]
 summary: 24 小时无人值守的 AI Agent 代码开发系统，基于文件队列调度、CLI 工具集成、SDD 流程和失败自动切换实现。
@@ -13,6 +13,7 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+# 24h Worker Agent：24 小时自主打工的 AI 编码系统
 ## 核心架构
 **文件 + 轮询调度**：
 ```python
@@ -111,6 +112,21 @@ SDD（Spec-Driven Development）不只是文档规范，更是一套结构化记
 ### 工具切换的工程价值
 Tool Prober + 冷却机制解决了 AI CLI 工具的配额不可控问题。这个设计的巧妙之处在于：它不依赖任何单一工具的成功，而是把失败当作常态来设计系统。当 codex 配额耗尽，系统自动切换到 gemini-cli，这个切换对用户透明，且不会丢失任务状态。这种"容错降级"思路是 Agent 系统工程化的关键——不是追求每个工具都完美，而是让系统在任何工具失败时都能继续运行。^[raw/articles/ai-agent-exploration-path-legacy-tech.md]
 
+
+### 多工具配额的经济学
+Tool Prober 的三工具池（codex / gemini-cli / claude）不是冗余备份，而是一套配额池设计：AI CLI 工具经常遇到配额限制，配合 Tool Prober 定时探测可用性，单个工具挂掉只触发一次自动切换，全部不可用才等待 5 分钟探活恢复，系统因此从 4 个终端的人工并发上限扩展到 20-30 个并发任务的稳定执行。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:169-173] 更关键的是经济学判断：24h 打工人用的不是最贵的模型——codex 配额用完切 gemini，gemini 挂了切 claude，都不是顶配；作者给出的投入回报估算中，模型升级是成本 +300% 只换效果 +20%，脚手架升级是成本 +50% 换效果 +200%。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:242-247] 配额组合的本质由此浮现：把模型能力从单点依赖变成可耗尽、可替换的资源，让预算流向调度层而非 token——设计精良的系统让弱模型发挥惊人性能，烂系统则完全浪费顶级模型的能力。
+
+
+### Skill 沉淀的闭环
+留痕只是原料：SDD 留下的 prompts/ 与 agent.log 要回答的第四个关键问题是"哪些动作已经足够稳定，可以固化成 Skill"——没有这一判断，系统只能不断"重来一次"；有了它，系统才可能"学会下一次做得更好"。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:153-158] 沉淀之后还需持续校准：作者把"某个 Skill 是否真的提高了成功率"列为 Eval 的四个持续校准问题之一，目的在于避免"加了等于没加"——Skill 不是静态资产，而是靠成功率数据决定保留或淘汰的活组件。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:224-232] 在六步落地路径中，"高频动作沉淀为 Skill（模板 + 规则 + 代码）"排在第四步，先于调度并发与 Goal-Driven：按作者"先复盘、再重复、再规模化、最后有限自主"的次序，Skill 沉淀被定位在可复盘与可规模化之间的一环。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:356-366]
+
+
+### 七天效率曲线：Vibe Coding 的实证节奏
+作者记录了一条完整时间线：Day 1-3 几句话出一个完整页面，产出速度惊人；Day 7 代码开始乱，陷入"打地鼠"——修一个 bug 冒出两个新问题；Day 14 被迫亲自打开每个文件，症状是大量过度设计与冗余逻辑——三层抽象解决一个本该一个函数搞定的问题，重复的工具方法散落在五六个文件里；Day 15 整整一天做"设计与实现对齐"，比前两周加起来都累，价值也比前两周加起来都大。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:73-95] 曲线的机制是"先易后难"：前期省掉的设计时间以 10 倍 debug 时间还回来，AI 的上下文越来越混乱，每次修改都在埋雷；SDD 恰好相反，spec 写清楚后执行、验证、迭代全都有据可循——先难后易。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:90-93] 补救窗口因此被压到第三天：此时对问题已有足够理解、修改成本尚低，哪怕只写三段话——要做什么、不做什么、怎么算完成。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:95]
+
+
+### 失败模式的检测与降级
+作者把 demo 与系统的分界线画在"跑偏时可否归因"上：目标歧义还是分解问题？工具挂了还是权限不够？Prompt 不稳定还是边界不清？偶然成功还是可以稳定复现？——这四个问题回答不了，demo 就永远是 demo。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:207-212] 检测的基础设施是 6 维 observability：目标、当前步骤、所用工具、失败原因、是否触发重试/回退/切换、token/时间/成本——作者的判断很直接，没有这些视图，系统一复杂就只能靠猜。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:216-223] 质量劣化还有一类隐蔽来源：修复本身制造新失败，"失败切换有没有制造新错误"因此被列为持续校准问题，以避免"修了一个坑，挖了两个坑"。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:224-232] 而降级不能无限继续：工具级失败走自动切换与探活（机制已在上文工具切换一节展开），但"哪些任务失败后必须停下来"是 control plane 的权限与边界问题——容错的终点是治理，不是重试。^[raw/articles/ai-agent-exploration-path-legacy-tech.md:233-239]
 
 ## 实践启示
 1. **原型阶段用文件系统，正式生产换队列系统**：24h 打工人的文件队列设计适合快速验证，但规模化后需要升级到 Redis/RabbitMQ 等专业队列，以获得原子操作、持久化、重试等企业级能力。

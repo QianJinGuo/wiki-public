@@ -1,7 +1,7 @@
 ---
 title: "AgentCore + Codex：把平台能力和 Harness 职责切干净"
 created: 2026-11-04
-updated: 2026-12-01
+updated: 2026-12-03
 type: entity
 tags: [aliyun-agentcore, runloop, custom-harness, codex, mcp-aggregator, tool-registry, skill-mount, agenticfs, oss, sts-credentials, agent-identity, access-control, otel, file-driven-multimodal]
 sources:

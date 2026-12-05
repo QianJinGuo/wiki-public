@@ -1,7 +1,7 @@
 ---
 title: "Graphsignal: LLM Inference Profiler"
 created: 2026-06-25
-updated: 2026-11-29
+updated: 2026-12-03
 type: entity
 tags: ["mlops", "profiling", "llm", "observability", "inference"]
 provenance_state: inferred

@@ -2,7 +2,7 @@
 title: "Latest open artifacts (#21): Open model bonanza! Gemma 4, DeepSeek V4, Kimi K2.6, MiMo 2.5, GLM-5.1 & others. On CAISI's V4 assessment."
 description: "CAISI V4 IRT基准评估方法论批判：harness选择如何扭曲能力对比，开放模型与闭源模型差距的真实面貌。"
 created: 2026-06-07
-updated: 2026-09-07
+updated: 2026-12-04
 type: entity
 tags: [open-model, benchmarking, ai-research, caisi, irt]
 source: [[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek]]
@@ -49,20 +49,20 @@ CAISI（Center for AI Standards and Innovation）使用 Item Response Theory 在
 
 ## 深度分析
 
-### 1. #21 期的模型密集度反映了开源加速趋势
-本期标题"Open model bonanza"直接反映了 2026 年 Q2 的开源模型发布密度——Gemma 4、DeepSeek V4 系列等多个旗舰模型同期发布^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md]。这种密度在 2025 年是不可想象的，说明开源模型的开发生态正在从"少数玩家"转向"多玩家并行"。
+### 1. 三个 benchmark 异常值如何主导 CAISI 的 Elo 差距
+CAISI 的 V4 评估在 9 个 benchmark 上以 IRT 计算 Elo，而 DeepSeek V4 的总分实际被三个异常项拉低：CTF-Archive-Diamond 仅以子集运行、再用 IRT 外推；PortBench 是 CAISI 私有评测；ARC-AGI-2 的评分方法与公开 leaderboard 不同。原文明确指出，这些 benchmark 层面的差异对总体 Elo 影响巨大，会放大能力差距的感知幅度^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md:16-20]。最有力的对照是 Epoch AI 的 ECI：同样基于 IRT 与多 benchmark 集合，开放-闭源差距自 R1 以来大致稳定在 3-7 个月^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md:22-24]。同一批模型、同一类方法论，两个体系的读数相差悬殊，说明"差距多大"在很大程度上是 benchmark 选择与外推方式的函数，而非稳定的物理量。
 
-### 2. Gemma 4 的 Google 战略定位
-Google 通过 Gemma 系列在开源生态中建立了与 Qwen、DeepSeek 不同的定位——不是最大参数模型，而是"最易部署的高质量小模型"^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md]。这与 [[gemma-4-open-model-adoption-framework-interconnects]] 中的采纳框架分析一致。
+### 2. Harness 失配：bash+for-loop 与训练环境的系统性错配
+CAISI 与 ECI 共享一个更深的缺陷：用过度标准化的 setup 比较能力。编码任务只提供 bash 加固定 token 预算的 for-loop，而模型实际是在 Claude Code、OpenCode 这类 harness 中训练的^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md:26-28]。失配的证据是评测结论与工程现实的对撞：ProgBench 据此断言"把应用移植到另一种语言目前不可能"，而 Bun 已完成 Zig→Rust 移植，涉及约 100 万行代码修改。原文据此主张，开放与闭源模型的前沿对比必须使用各模型偏好的 harness 与 model-specific prompting——评估框架的选择本身就是选择偏见，会系统性低估在真实使用环境中训练的模型。这与 [[concepts/evaluation-harness-design]] 的立场一致：harness 不是中立的测量仪器，而是能力引出的组成部分。
 
-### 3. 项目反应理论（IRT）在模型评估中的应用
-#21 期引入 IRT（Item Response Theory）进行模型评估，这是一个从教育测量学借用的统计框架——不仅看"答对多少题"，还看"题目有多难"和"区分度多高"^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md]。这比简单的准确率更公平，因为它校准了题目难度对得分的影响。
+### 3. 发布密度与 Apache 2.0 拐点：开放生态的结构变化
+本期所有开放前沿实验室（DeepSeek、Xiaomi、Moonshot、Poolside 等）同期发布新模型，密度本身就是生态成熟的信号。其中结构意义最大的是许可证拐点：MiMo-V2.5-Pro 以 Apache 2.0 发布，在基准与真实使用中与 Kimi K2.6、GLM-5.1 并驾齐驱；Gemma 4 同样转向 Apache 2.0，一次性移除了自定义许可证的解释不确定性与法律挑战，并给出 4B/9B/31B dense 与 26B-A4B MoE 的完整尺寸谱系^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md:36-40]。当头部实验室不再以自定义条款设防，开放模型的采纳摩擦显著下降——这与 [[entities/gemma-4-open-model-adoption-framework-interconnects]] 的采纳框架分析互为印证。
 
-### 4. 开源模型的"长尾评测"问题
-主流 benchmark（MMLU、GSM8K）被大量模型刷榜后区分度下降，需要更具挑战性的评测来区分前沿模型^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md]。IRT 是一个方向，但社区还需要更多"不可刷"的评测（如真实工程任务、多步推理）。
+### 4. Flash 与 Pro 的分化：规模不是能力的代理指标
+DeepSeek V4 系列内部出现罕见的分化：Pro 是 1.6T-A49B MoE，Flash 仅 284B-13B，但按多方使用经验，Flash 才是真正的主角——性能相对更强，Pro 则相对自身规模明显欠交付；技术报告将长上下文"更好且更便宜"归因于架构调整而非参数堆叠^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md:48-48]。对选型的直接含义是：参数规模不能当作能力的代理指标，命名（Pro/Flash）与实际定位可能倒置；[[entities/deepseek-v4]] 与 [[entities/wetesteddeepseekv4proandflashagainstclau]] 的实测对照比规格表更有信息量。
 
-### 5. DeepSeek V4 发布对竞争格局的影响
-DeepSeek V4 的发布（如 [[deepseek-v4]] 所述）重新定义了开源前沿的竞争基准——其他模型需要在 V4 的能力水平上竞争而非 V3^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md]。
+### 5. 长时程战场与仍未裁决的差距读数
+Kimi K2.6 与 GLM-5.1 把更新重点同时押在长时程（long-horizon）任务上：前者展示开放模型能连续运行数小时完成任务或优化性能，后者明确以长时程为迭代焦点；在各方竞相构建 autoresearch 类系统的背景下，这正是最贴近真实生产形态的维度^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md:42-63]。与此同时，原文两位作者对同一份 CAISI 数据仍持相反读解——Florian 认为开放前沿模型在真实性能上更接近闭源，Nathan 认为 benchmark 虽不完美但闭源领先更多。专业读者面对同一证据方向相左，说明任何单一读数都不足以裁决开放-闭源差距；结论应表述为区间与条件，而非点估计。这一不确定性正是 [[entities/reading-todays-open-closed-performance-gap]] 与 [[entities/how-open-model-ecosystems-compound]] 持续追踪的主题。
 
 ## 实践启示
 
@@ -89,4 +89,4 @@ IRT 校准后的得分更能反映模型的真实能力，减少了"简单题目
 - [[entities/wetesteddeepseekv4proandflashagainstclau.md]]
 
 ## 相关引用
-→ [[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek|原文存档]]
+^[raw/articles/latest-open-artifacts-21-open-model-bonanza-gemma-4-deepseek.md]

@@ -2,7 +2,7 @@
 
 title: "从零构建 LLM 七阶段实战教程"
 created: 2026-05-20
-updated: 2026-09-07
+updated: 2026-12-05
 tags: [llm, transformer, gpt, pretraining, fine-tuning, pytorch, 教程]
 rating: 8.0
 confidence: 7.5
@@ -114,24 +114,21 @@ LayerNorm → FeedForward → Dropout → Shortcut
 4. **节省计算**：每个 batch 各自填充到当前 batch 最长长度，而不是整个数据集最长长度
 
 ## 深度分析
-### 知识体系的承上启下
-这篇教程以 **Makeling LLM** 风格呈现，将大语言模型的核心知识分解为数据预处理、注意力机制、GPT 架构、预训练、微调七个阶段。从初学者视角看，这种渐进式结构降低了学习门槛；从工程师视角看，每个阶段的产出物（分词器、注意力矩阵、预训练模型）都是可验证的实体，兼顾了教学清晰度与工程实践性。 ^[raw/articles/build-llm-from-scratch-7-chapters-zion.md]
+### 三阶段脚手架的正确性验证链：从分词计数到官方权重交叉验证
 
-### 从"婴儿说话"到"通顺句子"的质变轨迹
-训练 loss 从 9.78（逗号复读机）→ 6.66（"and"复读机）→ 0.39（通顺句子）的演变过程，展示了预训练中小数据集过拟合的必然性。这个现象与 GPT-3 使用 3000 亿 token 训练形成对比，提示参数量与数据量的匹配关系：1.63 亿参数的模型在 5,145 tokens 上的过拟合几乎是确定事件，关键在于理解这是小数据集的局限而非模型错误。 ^[raw/articles/build-llm-from-scratch-7-chapters-zion.md]
+这篇教程最容易被低估的设计，是把庞大的工程问题切成三个可独立验收的阶段：Stage 1（第2-3章）交付分词器与注意力机制，Stage 2（第4-5章）交付可生成的 GPT 模型，Stage 3（第6-7章）交付两种微调范式。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:48-52] 每一环都有可断言的检查点：分词把《The Verdict》的 20,479 个字符切成 4,690 个 token；^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:58] 训练前随机权重输出乱语反而是正确信号——结构已搭好、只是尚未学习；^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:121] 训练后由 loss 曲线与生成文本双轨验收。关键的交叉验证是加载 OpenAI 官方 GPT-2 权重：输入 "Every effort moves you" 能续写出通顺英文，才证明自研架构与官方实现语义对齐。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:146] 这等价于把"实现对不对"与"训练好不好"解耦成两个独立问题——前者用权威权重做单元测试，后者用损失与样本做集成测试。
 
-### 因果注意力的工程简洁性
-教程强调"右上角上三角掩码 + softmax 前设 -inf"的实现方式，相比其他方法（如注意力矩阵后置 mask、随机 mask 策略），这种设计在工程上极为简洁——只需一次矩阵运算即可完成因果约束，且在推理时天然支持增量生成。 ^[raw/articles/build-llm-from-scratch-7-chapters-zion.md]
+### 规模不变蓝图：从 5 分钟笔记本到 355 个 V100 年的同一架构
 
-### 微调的两种范式对比
-| 维度 | 分类微调（专才） | 指令微调（通才） |
-|------|-----------------|-----------------|
-| 目标 | 单任务高准确率 | 多任务泛化能力 |
-| 数据规模 | 1,494 条 | 1,100 条 |
-| 模型规模 | GPT-2 Small（1.63亿） | GPT-2 Medium（3.55亿） |
-| 训练代价 | 5.65 分钟（M3 MacBook） | 52 秒（A100 GPU） |
-| 评估方式 | 测试集准确率 95.67% | Llama 3 8B 打分 50.32 |
-两者的本质区别在于：分类微调只需要"最后一个 token"，因为因果注意力已经保证了该 token 看到了全部上下文；指令微调则需要处理完整的 prompt-completion 对，使用 -100 padding 技巧避免无效计算。
+教程的深层主张是 GPT 结构尺度不变：1.24 亿参数的 GPT-2 Small 与 96 层、1750 亿参数的 GPT-3 形状同构，差异只在超参数与数据量——GPT-3 在单张 V100 上要训 355 年。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:95-104] GPT-3 端消耗 3,000 亿 token、460 万美元算力；^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:29-43] 教程端 1.63 亿参数小模型约 5 分钟跑完 10 个 epoch，但验证 loss 停滞在 6.45、训练 loss 降到 0.39 的剪刀差说明：小数据下过拟合是必然事件，**参数量与数据量的配伍才是第一设计变量**，失败是规模信号而非实现错误。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:119-134] 三件结构性装备——残差 shortcut、Pre-LayerNorm、GELU 前馈——让同一蓝图跨数量级稳定堆叠；^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:107-116] 涌现能力则只在另一端出现：GPT-3 没专门学过翻译却能翻译。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:45-46]
+
+### 因果掩码的双重身份：训练约束与自回归生成的同源机制
+
+自注意力是对 RNN"传话走样"缺陷的回应：让每个位置直接回看全部位置，经 Q、K、V 投影、√d_k 缩放、softmax 归一化与加权求和算出上下文向量。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:71-87] 复用率最高的机制是上三角掩码：softmax 前把未来位置设为 -inf，训练时看不到"未来的词"。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:89] 推理时同一掩码让"预测一词、拼回输入、再预测下一词"的自回归循环天然无需防泄漏逻辑。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:45] 它还反向决定微调设计：分类只取最后一个 token 的输出，因为掩码保证它已聚合全部上下文。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:158-159] 注意力权重上的 Dropout（0.1-0.2）把正则化直接作用在相关性分布上。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:90-92] 训练后，top-k 先收缩候选池、温度再调整分布形状，两个旋钮把"学到了什么"与"生成多保守"解耦。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:136-138]
+
+### 微调分工与评估外包：专才、通才与度量权的不对称
+
+Stage 3 是一组刻意安排的对照实验。分类微调把 50,257 维输出头换成 2 类、冻结绝大部分参数只训输出层与最后一个 block，在 M3 MacBook Air 上 5.65 分钟拿到 95.67% 测试准确率且无过拟合。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:152-167] 指令微调用 1,100 条 Alpaca 指令对，^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:170-176] 以 -100 padding 让交叉熵自动忽略填充位，在 A100 上 52 秒把 loss 从 2.637 压到 0.300。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:178-180] 两条路线最深的分野在度量权：分类任务自带真值，测试集即裁判；指令任务没有唯一标准答案——第 1 个 epoch 的改写已语法语义皆通、只是用词与标准答案不同——于是教程把打分权外包给 Llama 3 8B（110 条均分 50.32），这实质是 LLM-as-judge 的前身演练，分数只宜作相对基线。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:181-184] 而"不微调的预训练模型只是复读机"的诊断则划清边界：先用小数据验证架构，再按任务有无唯一真值选择微调范式与评估方式。^[raw/articles/build-llm-from-scratch-7-chapters-zion.md:154]
 
 ## 实践启示
 1. **小数据集验证流程**：在本地用小数据集验证整个流程（数据处理→模型训练→推理），确认 pipeline 正确后再迁移到大数据集。The Verdict 实验完美承担了这个角色。

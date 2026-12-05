@@ -1,7 +1,7 @@
 ---
 title: "How to build Agents Where Data Already Lives"
 created: 2026-06-10
-updated: 2026-11-30
+updated: 2026-12-03
 tags: [agent, data-infrastructure, architecture, deployment, data-locality]
 review_value: 7
 review_confidence: 7

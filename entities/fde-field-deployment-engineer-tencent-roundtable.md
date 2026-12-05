@@ -1,7 +1,7 @@
 ---
 title: "FDE（Field Deployment Engineer）非共识与落地指南 — 硅谷一线实践者圆桌"
 created: 2026-07-08
-updated: 2026-10-24
+updated: 2026-12-04
 type: entity
 tags: [fde, field-deployment-engineer, ai-deployment, enterprise-ai, ai-engineering, tencent-research, harness-engineering, distillation, forward-deployed-engineer, fdx, forward-deployed-executive, determinism-uncertainty, product-boundary]
 sources: [raw/articles/fde-field-deployment-engineer-tencent-roundtable-2026-07-08, raw/articles/fde-forward-deployed-executive-fdx-infoq-2026-08-04, raw/articles/fde-industry-report-tencent-research-2026-08-05, raw/articles/fde-product-boundary-uncertainty-ye-xiaochai-2026-09-04]
@@ -246,3 +246,7 @@ FDE 的成本结构可以粗略写成：第 n 个同类客户的成本 ≈ 固�
 B 端 AI 产品采用"边交付边生长"模式：先基于理解最深的业务做出第一个成立的数字员工，放进真实客户发现产品边界，FDE 处理边界外问题，再把反复出现的共性认知吃回产品，一轮轮慢慢长。^[raw/articles/fde-product-boundary-uncertainty-ye-xiaochai-2026-09-04.md] 底层 Agent 底座不用预先设计成万能平台，而是等越来越多数字员工和 FDE 项目出现相同工程问题后，再把权限/安全/企业集成/运行环境/状态管理/监控等公共能力沉到底座。整篇文章收敛为两句话：**确定性下沉、不确定性上浮**（Agent 应用内部设计），**业务长产品、产品长底座**（AI 公司产品体系生长路径）。这与上方"蒸馏"机制的思路同构——都是围绕"经验回流产品"的飞轮，但本文提供了更明确的可交付框架与"不确定性处理层"这一定位。
 
 → [[raw/articles/fde-product-boundary-uncertainty-ye-xiaochai-2026-09-04|原文存档（叶小钗，Supplementary）]]
+
+## SUPP 追加（2026-12-04 文同日入库）：一文搞懂企业 AI 架构：Ontology + LLM Wiki + Markd
+
+[[raw/articles/jiazhuan-ontology-llmwiki-markdown-harness-fde-stack-2026-12-04|一文搞懂企业 AI 架构：Ontology + LLM Wiki + Markdown-first + AI Agent + Harness + FDE]]（架构师带你玩转AI，c=6）：FDE 域（FDE 职责五件+产品化检验'第二客户复用率'与六件套定位——FDE 是交付方式非软件组件）。v×c=48。

@@ -2,7 +2,7 @@
 title: "On Working with Wizards: AI 从协作到召唤的范式转变"
 description: "Ethan Mollick 提出 AI 使用范式从「co-intelligence」向「wizard」转变：AI 输出惊艳但过程不透明，人类角色从共同塑造者变为接收者，需要新的「巫师素养」。"
 created: 2026-06-07
-updated: 2026-09-10
+updated: 2026-12-04
 type: entity
 tags: [ai-literacy, oneusefulthing, ethan-mollick, human-ai-collaboration, agentic-ai, wizard-model]
 source: [[raw/articles/on-working-with-wizards]]
@@ -57,15 +57,21 @@ Mollick 提出了三个应对策略。首先，发展新的 literacy：学习何
 
 ## 深度分析
 
-1. **范式转变的本质**：从"共同工作者"到"巫师"标志着人类与 AI 关系结构的根本性变化——不再是引导、纠正的协作关系，而是召唤与验证的神秘关系 。共同工作者模式强调人类引导 AI 的方向，而巫师模式则将控制权完全移交给 AI 系统，人类只能事后验证输出。 ^[raw/articles/on-working-with-wizards.md]
+### 验证不对称：巫师模式的核心经济学
 
-2. **能力与不透明的悖论**：AI 越强大，验证越困难——最强的 AI 恰恰在最难验证的领域表现出色（如学术论文批判、Monte Carlo 分析），形成"能力-不透明同步上升"的悖论 。这意味着 AI 的进步实际上增加了而非减少了使用风险。 ^[raw/articles/on-working-with-wizards.md]
+三个演示共享同一个经济结构：生产成本崩塌，验证成本没有。GPT-5 Pro 用九分四十秒对 Mollick 写了一年多的 job market paper 给出详细批判，自行运行 Monte Carlo 验证结果，还发现了此前从未被人注意的表格数字关联错误 ^[raw/articles/on-working-with-wizards.md:26-28]。但生产端的提速没有传导到验证端，这正是「能力与不透明同步上升」的真实含义：巫师越是能干，越难知道它何时出错，而我们恰恰在最无法验证的任务上最需要这些工具。GPS 与 Netflix 的对比揭示了这种不对称的深层结构：旧的技术魔法失效是可见的（走进死路、看到烂片），巫师的失效是隐形的。当完美验证不可行，唯一理性的落点是 provisional trust——把「这完全正确吗」改写为「这对这个目的足够有用吗」，不是降低标准，而是把验证从全称判断降级为用途判断。 ^[raw/articles/on-working-with-wizards.md:68-70]
 
-3. **专业知识流失风险**：每次委托 wizard 工作，人类就失去一次发展专业判断力的机会。Mollick 指出这一核心问题：我们正在从魔术师变为观众，甚至不是魔术师的助手 。这种依赖关系可能形成恶性循环——越依赖 wizard，自身专业能力越萎缩，验证能力也随之下降。 ^[raw/articles/on-working-with-wizards.md]
+### 召唤与协作：两种交互契约
 
-4. **强化学习驱动的自生方法论**：新型 AI agent 通过强化学习自主发展解决问题的方法，而非执行预设步骤。这意味着即使是 AI 报告的"步骤"也只是对真实计算过程的摘要压缩，而非真实的执行记录 。GPT-5 Pro 提供的信息比 Claude 4.1 Opus 更少，NotebookLM 则几乎不提供任何过程洞察——越强大的系统越不透明。 ^[raw/articles/on-working-with-wizards.md]
+co-intelligence 与 wizard 的分野不在界面层，而在契约结构。协作契约是回合制的：人把 AI 当 intern 或 co-worker，纠正其错误、检查其工作、共同开发想法并引导方向，判断力在每一轮纠错中被持续训练；召唤契约是一次性的：模糊请求进入，精密输出出来，人从塑造过程的共同工作者变为接收输出的 supplicant——从 partners 到 audience、从 collaboration 到 conjuring ^[raw/articles/on-working-with-wizards.md:12-22]。改变的表面是工具强度，实质是判断力介入的时点：协作模式下判断内嵌于过程，巫师模式下判断只能事后作用于结果。因此两种契约培养出不同的能力——前者训练过程直觉，后者只剩输出品味；而品味替代不了过程判断，因为验证的具体依据（公式的口径、引用的取舍）恰恰藏在过程里。把需要迭代引导的任务留给协作、把一次性综合任务交给召唤，「巫师素养」的本质就是为每个任务选对契约。这一主题在其后续写作中继续演化，见 [[entities/co-existence-and-the-end-of-co-intelligence]]。
 
-5. **验证困境的深层结构**：在 AI 最擅长的领域（复杂多步推理、跨领域综合分析），恰恰是人类最缺乏验证能力的领域 。这要求重新定义"足够好"的标准——问题不再是"这完全正确吗？"而是"这对這個目的足够有用吗？" ^[raw/articles/on-working-with-wizards.md]
+### RL 原生方法论与专长养成管道的断裂
+
+新一代 agent 由强化学习驱动：「没人选择步骤，模型学习自己解决问题的方法」。过程不透明因此不是缺失的功能，而是结构性不存在之物——Claude 报告的步骤只是对其工作的摘要，巫师以连自己也解释不了的秘密方式工作 ^[raw/articles/on-working-with-wizards.md:52-66]。这动摇了传统专长的学徒制根基：专长靠动手做、被纠错来积累，而每次把工作交给巫师，就失去一次发展专长的机会——失去的恰恰是评估巫师工作所需的那种判断力。由此形成双重锁死：验证能力依附于旧管道养成的手感，下一代却没有管道可用；AI 阻止人发展精通、却要求人验证精通领域的工作，这一教育难题正是管道断裂在制度层面的显影。
+
+### 锯齿边界下的现实校准
+
+同一批实验里也藏着对巫师叙事的克制：cheese shop 电子表格改造出来「看起来非常好」，紧随其后的 pitch deck 却「还不是能直接用的东西」——能力沿锯齿状前沿分布，没有经验就难以预测哪里好哪里差 ^[raw/articles/on-working-with-wizards.md:42-48]。因此「何时召唤」不是查表可得的决定，而是一种需要实践经验的元专长。Mollick 最终回到无法回避的事实：结果确实好——相当于研究生数小时的工作量，几分钟内到手 ^[raw/articles/on-working-with-wizards.md:58-62]。在这样的交换面前，收益的即时性会系统性地压倒风险的远期性，这解释了专长流失风险为何被普遍低估。锯齿前沿的展开分析见 [[entities/jagged-ai-frontier-mollick]]；人机分工的后续讨论见 [[entities/mass-intelligence]]。
 
 ## 实践启示
 
@@ -92,4 +98,4 @@ Mollick 提出了三个应对策略。首先，发展新的 literacy：学习何
 
 ## 相关引用
 
-→ [[raw/articles/on-working-with-wizards|原文存档]] ^[raw/articles/on-working-with-wizards.md]
+^[raw/articles/on-working-with-wizards.md]

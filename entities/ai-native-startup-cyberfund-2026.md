@@ -1,7 +1,7 @@
 ---
 title: "How to Build an AI-Native Startup"
 created: 2026-06-10
-updated: 2026-09-07
+updated: 2026-12-05
 tags: [agent, ai-native, startup, harness, context-engineering, eval, cyber-fund, workflow, memory]
 review_value: 7
 review_confidence: 7
@@ -92,26 +92,17 @@ AI 原生创业公司每周改进一次操作系统，分内环和外环：^[raw
 
 ## 深度分析
 
-### Context 即护城河
+### 复利的物理学：学习速率压倒规模
 
-Gershuni 的核心洞察是：模型是锅，context 是你和你业务之间的默契库。每家公司都有相同的模型，但 context 不同——那些从真实交互中提炼出的隐性知识（「客户说再考虑考虑其实意思是价格太高」）才是真正的护城河。这与 [[concepts/context-engineering|Context Engineering]] 的理念高度一致：context 的质量决定了 AI 系统的输出质量。^[raw/articles/ai-native-startup-cyberfund-2026.md]
+文章的起点是一个时间函数而非资源函数：真正的差距不是谁雇了更多人，而是谁的公司学得更快——每天快一点，几个月后只有一家活下来。^[raw/articles/ai-native-startup-cyberfund-2026.md:19] 支撑学习速率的第一条纪律很朴素：频率胜过重要性——低频工作攒不够样本来判断做得好不好。^[raw/articles/ai-native-startup-cyberfund-2026.md:32] 这是评估思想在组织层面的投影：没有样本就没有可校准的反馈，「做得好不好」退化为创始人的自我感觉。C.H. Robinson 是反面验证：每天 10,000 封邮件的入站分类推到全自主又退回 AI 起草人审批——并非自动化能力不足，而是错误路由的代价藏在总量里无法发现，反馈回路已断裂。^[raw/articles/ai-native-startup-cyberfund-2026.md:34] 三个片段拼出文章的真实骨架：先画地图是在筛选「高频且可评估」的自动化标的，每周进化的内外环则把学习速率制度化为组织节奏。^[raw/articles/ai-native-startup-cyberfund-2026.md:87-91] 学习速率由此成为贯穿全文的隐变量：Context 决定每次迭代吸收多少信息，Evals 决定迭代方向是否正确，频率决定迭代次数——三者相乘才是复利的真实速率，而多数创始人只看见了最不重要的模型能力一项。
 
+### Context、Harness、Evals：三层架构的相互锁定
 
-### Harness 的必要性
+把各节实践重排成架构图，AI 原生操作系统是一个三层栈。底层是 Context，即「AI 原生创业公司的操作记忆」：同一个模型，读了你三个月客户通话提炼的公司与刚接入 API 的公司，输出质量差得不是一个级别；模型会换代，但那类「再考虑考虑其实是价格太高」的提炼是跟着你走的。^[raw/articles/ai-native-startup-cyberfund-2026.md:38-40] 这一层有两条工程红线：原始数据与提炼数据必须分开，混在一起你会淹在录音里；每个智能体的总结必须能追溯到源头，否则公司会充满无法核实的「听起来很对」。^[raw/articles/ai-native-startup-cyberfund-2026.md:46-48] 中层是 Harness：每个智能体外必须套防护层，预检→计划→审批→执行→验证→记录六阶段缺一不可；2025 年 Replit 事件里智能体在会话途中清空生产数据库，证明提示词不是安全边界，只有代码层面的限制才是。^[raw/articles/ai-native-startup-cyberfund-2026.md:59-61] 顶层是 Evals：一旦有了可用的 eval，提示词调整就变成可选项——反思模型提出改动、eval 排名、最优者自动上线；接受率低于约 70% 就不该提升自主程度，而解药很少是改提示词，而是加载更多 context、收窄范围、补示例、写清升级规则。^[raw/articles/ai-native-startup-cyberfund-2026.md:71-73] 三层并非并列清单，而是相互锁定的闭环：context 为 eval 提供判定「什么是好输出」的业务事实，eval 为 harness 各阶段提供量化门槛，harness 的记录又产生新的提炼数据回流 context。文章点破了闭环枢纽：真正的天花板不是模型能力，而是能不能把「什么是好输出」编码成二元标签、评分标准或业务指标。^[raw/articles/ai-native-startup-cyberfund-2026.md:95] 这一架构与 [[concepts/context-engineering|Context Engineering]]、[[concepts/harness-engineering-framework|Harness Engineering]] 的理念同构，六阶段 harness 与 [[entities/两万字详解claude-code源码核心机制|Claude Code]] 的内部机制异曲同工，「评估即质量基础设施」的立场则与 [[entities/karpathy-最新访谈从-vibe-coding-到-agentic-engineering|Karpathy 的 Agentic Engineering 访谈]]一致。
 
-文章中提到的「每个智能体外面必须套一个防护层」直接呼应了 [[concepts/harness-engineering-framework|Harness Engineering]] 的核心原则。六个阶段的 harness 流程（预检→计划→审批→执行→验证→记录）与 [[entities/两万字详解claude-code源码核心机制|Claude Code]] 的内部机制异曲同工。Replit 事件则是一个典型的反面案例——提示词层面的安全约束在实际工程中是不可靠的。 ^[raw/articles/ai-native-startup-cyberfund-2026.md]
+### 护城河的悖论与评论者的追问
 
-### 评估驱动的复利增长
-
-文章对 Evals 的强调体现了 AI 原生系统与传统软件工程的根本区别：传统系统通过代码测试保证质量，AI 原生系统通过评估保证技能的持续改进。接受率作为核心指标，本质上是一个信号——它告诉你技能是否已经「理解」了任务的边界。这与 [[entities/karpathy-最新访谈从-vibe-coding-到-agentic-engineering|Karpathy 关于 Agentic Engineering]] 的观点相呼应：评估系统是 AI 原生公司的质量基础设施。^[raw/articles/ai-native-startup-cyberfund-2026.md]
-
-
-### 评论者的补充
-
-深思圈的评论者补充了两个重要观点：
-1. Gershuni 把问题框定成「执行纪律」，但漏掉了更根本的东西：**判断什么值得编码，本身就是一种稀缺能力**，这个能力没法被方法论覆盖
-2. 大多数创始人高估自己做的事的战略含量。瓶颈不是纪律，是自我认知的诚实度
-3. 如果操作系统真的是护城河，先跑起来的公司每天比你多学一点，学习速度还在加速——这不是线性差距，是指数差距
+文章对护城河的断言是：「每个人都有同样的模型；操作系统是秘密武器。」^[raw/articles/ai-native-startup-cyberfund-2026.md:99] 这个断言有个藏在招聘标准里的前提：招人测的不是知识而是判断力——给候选人人工做不完的任务，看他们怎么指挥智能体做完。^[raw/articles/ai-native-startup-cyberfund-2026.md:83] 深思圈评论者把这层前提挑明：Gershuni 把问题框定成「执行纪律」，但判断什么值得编码本身就是稀缺能力，无法被方法论覆盖；大多数创始人高估自己工作的战略含量，瓶颈不是纪律而是自我认知的诚实度。^[raw/articles/ai-native-startup-cyberfund-2026.md:102-104] 第三条评论补上时间维度：先跑起来的公司每天多学一点且学习速度还在加速——不是线性差距，是指数差距。综合来看，护城河是自反性的——系统既学业务，也学「怎么更好地学业务」：context 仓库的 lessons、eval 指标库、技能升级规则都随运行自我增厚，落后者的追赶成本随时间复利放大。这也解释了为何新成员第一次会话就要产出当天可用的输出：不产生真实工作的培训下周就被忘掉，组织记忆的增厚不允许旁观者存在。^[raw/articles/ai-native-startup-cyberfund-2026.md:81]
 
 ## 实践启示
 

@@ -1,7 +1,7 @@
 ---
 title: "领先于Transformer 新架构首个1200万上下文模型SubQ 成本仅Op 机器之心"
 created: 2026-08-01
-updated: 2026-08-29
+updated: 2026-12-05
 type: entity
 tags: ['raw', 'article']
 sources: [raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心]
@@ -26,6 +26,30 @@ SSA 的核心是"基于内容的选择"：对每个 query 先判断序列中哪�
 - SSA 全称有两处表述：亚二次稀疏注意力（Subquadratic Sparse Attention）与亚二次选择性注意力（Subquadratic Selective Attention），文章注明二者所指机制相同但命名不同。
 - 技术博客标题为 How SSA Makes Long Context Practical，地址 subq.ai/how-ssa-makes-long-context-practical。
 - 评估维度有二：部署可行性（计算量削减与 wall-clock 速度）与检索能力（RULER 与 MRCR v2），另提及 SWE-Bench Verified 用于评估真实 GitHub issue 的端到端工程能力。
+
+## 深度分析
+
+1. **从工程问题升格为架构命题："浪费性的二次"才是真正的机会窗口。** 文章最锐利的论断是：训练好的模型中绝大多数注意力权重接近于零，稠密注意力"不仅是二次复杂度，而且是浪费性的二次复杂度"^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:155-161]。FlashAttention 优化的是执行方式，RAG、上下文压缩、Agent 编排等系统层方案是在二次成本边界外绕行，两者都未触碰扩展定律本身^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:163-165]。因此"计算量降低近 1000 倍"（文章措辞为"有望"）^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:117]的上限来自跳过无关交互而非加速必要交互——这把长上下文竞争从 kernel 优化转移到注意力分配的架构设计上。对 [[concepts/attention-mechanism]] 与 [[concepts/transformer-architecture]] 而言，这是"删除假设"式的重构：稠密注意力"任意一对 token 都可能重要"的前提被显式移除。
+
+2. **吞吐反转改写长上下文经济学。** Wall-clock 加速随上下文长度递增：128K 时 7.2×、256K 13.2×、512K 23.0×、1M 52.2×（B200 上对比 FlashAttention-2）^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:193-205]，叠加成本不到 Opus 的 5%^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:111]，相对优势恰好在长上下文工作负载最有价值的区间扩大。这意味着"可交互工具 vs 离线批处理"的分界线被重画——过去因成本只能批处理的百万 token 任务开始具备交互性。基础设施层面的推演可衔接 [[concepts/context-window-economics]]。
+
+3. **名义上下文 ≠ 功能上下文，评估必须穿透窗口大小。** 文章给出的判据是功能上下文：模型能否在窗口内检索、关联并推理分布式证据^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:227]。MRCR v2 上 SubQ 得 65.9%，处于 Claude Opus 4.6 的 78 分区间内，显著高于 GPT-5.4（39 分）与 Gemini 3.1 Pro（23 分）^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:251-253]——能接收长输入不等于能在其上可靠推理。这一视角与 [[entities/context-window-management]] 的工程实践一致：窗口参数是容量声明，多跳检索得分才是能力证据。
+
+4. **用训练补偿架构，而非用脚手架补偿架构。** 行业惯例是在模型外搭脚手架：RAG 保留语义相似性但丢失位置、层级与引用关系；Agent 编排让错误在步骤间累积、把策略固化为人工编写的编排逻辑；文章明言 SSA 的目标是"尽可能减少这些脚手架存在的必要性"^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:139-149]。对应的补偿发生在训练侧：RL 阶段专门针对"看起来合理的失效"（基于邻近上下文作答、局部正确但违反他处接口定义的补丁、概括先前决策而丢弃精确约束）设计，并以高信息密度、跨引用结构的长文本迫使选择机制学会大跨度路由^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:219-223]。这对 [[concepts/rag-retrieval-augmented-generation]]、[[concepts/context-management-agent-systems]] 与 [[concepts/reinforcement-fine-tuning-rft]] 之间的分工是一次重新划界：检索与上下文管理的职责部分回到模型内部。
+
+5. **架构主张的最终裁决在端到端工程，而非窗口宣言。** 跨模块代码依赖是文章自选的旗舰多跳场景：函数在一处定义、几十处调用、受他处测试约束^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:127-137]，而 SWE-Bench Verified 检验的正是"理解代码库→定位 bug→生成可行补丁"的端到端链条^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:255-257]（文章提及该基准但未给出 SubQ 得分）。因此判断 SSA 路线是否成立，应跟踪 [[entities/swe-bench-agent-evaluation]] 类真实工程基准上的表现，而非"首个 1200 万 token 上下文窗口"^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:109]这类名义数字。
+
+## 实践启示
+
+1. **评估长上下文模型只信多跳基准，不信窗口参数。** 选型与验收用 MRCR v2、RULER 类检索-整合基准实测功能上下文；对宣称大窗口但缺多跳得分的模型，按"链条早期漏引会污染后续每步推理"的连锁放大失效模式预留风险预算^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:243-245]。
+
+2. **跨引用密集的任务先测原生长上下文，再决定要不要搭 RAG。** 合同跨页引用条款、代码库跨模块调用这类证据彼此间接引用的工作负载，本质是多跳推理而非查找问题^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:127-137]；分块检索会丢掉"为什么这段重要"，此类任务先用原生长上下文模型整体读入做基线，RAG 管线留给真正的海量语料场景。
+
+3. **用功能上下文替换一层编排。** 给 Agent 系统增加拆解/编排层之前，先检验长功能上下文模型能否减少跳数一次完成——每层编排都是人工策略，会让错误在步骤间累积并削弱泛化^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:145-147]。
+
+4. **按长度区间选架构、按反转曲线算预算。** 上下文翻倍时 SSA 成本仅翻倍而稠密增长四倍，1M token 下注意力 FLOPs 降低 62.5×；wall-clock 差距决定长上下文系统是交互工具还是批处理任务^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:237-239]。短上下文（≤128K）差距有限（7.2×），百万 token 级工作负载才值得为亚二次架构重排推理预算。
+
+5. **自建模型的长上下文能力靠 RL 与数据形态，不靠加窗口。** 稳定的长上下文检索、主动利用代码上下文而非退回局部推理这类行为难以仅靠监督样本诱导，需要 RL 阶段专门优化^[raw/articles/2026-05-06-领先于Transformer-新架构首个1200万上下文模型SubQ-成本仅Op-机器之心.md:217]；训练语料应选高信息密度、跨引用结构的长文本。
 
 ## 来源
 

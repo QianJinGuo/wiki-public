@@ -2,7 +2,7 @@
 
 title: "长期运行的 Agent 怎么管：Hermes 治理分层与 5 张卡"
 created: 2026-06-10
-updated: 2026-09-12
+updated: 2026-12-04
 tags: [agent, architecture, code, database, evaluation, llm, memory, mlops, open-source, prompt, search, security, tool-use, workflow]
 review_value: 7
 review_confidence: 7
@@ -74,3 +74,7 @@ GEPA（hermes-agent-self-evolution）的价值同理不在「Agent 自己变强�
 - [[concepts/harness-component-expiry-and-build-to-delete|过程资产退场与 Build-to-Delete]]
 
 → [[raw/articles/hermes-agent-long-running-governance-five-cards-ruofei|原文存档]]
+
+## SUPP 追加（2026-12-04 文同日入库）：厦大提出Self-Context，让Agent自己管理上下文，破解长程任务中的记
+
+[[raw/articles/mozhi-selfcontext-graph-context-self-management-2026-12-04|厦大提出Self-Context，让Agent自己管理上下文，破解长程任务中的记忆难题]]（模智空间，c=5）：上下文工程域（Fold/Unfold 可逆压缩 vs 固定阈值摘要的直接对照；Working Graph vs 五卡片的过程资产）。v×c=40。

@@ -1,7 +1,7 @@
 ---
 title: "Agent Memory 架构选择的关键决策点是什么？"
 created: "2026-05-21"
-updated: 2026-11-25
+updated: 2026-12-03
 type: moc
 tags: [query, agent, memory, architecture, decision-framework]
 ---
@@ -78,6 +78,10 @@ Agent Memory 架构决策树
 ## 相关 Concept
 
 - [[concepts/agent-memory-architecture]] — 同名概念页
+
+## 第七个决策点：记忆晋升治理（2026-12 增订）
+
+前六个决策点回答“记什么、存哪、怎么隔离”，第七个回答“什么有资格成为长期记忆”。[[entities/tencent-octop-memory-five-stage-2026-11-27|Octop Memory]] 给出了可配置的五环节流水线：写入（被动 `capture_turn` 留存原始事件 vs 主动 `memory_save` 直写）→ 提炼（RawEvent→Candidate，可溯源）→ **晋升**（价值评估/证据核验/消歧/合并/冲突检查，冲突不静默抹除而是标记替代并留 Journal）→ 召回（宿主预取 vs Agent 主动查证）→ 维护。关键边界是“库提供原子能力，宿主决定产品策略”——何时提炼、选哪种召回由宿主编排，而不是记忆库替产品做决定。对照 [[entities/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02|千问的 E1-E6 晋升门禁]] 与 [[entities/taobao-e2e-requirement-expert-agent-four-layer-2026-11-25|淘宝三仓库结项蒸馏]]：三者共享同一条原则——**过程材料先留在低一层的暂存区，经人工或规则确认后才进入长期知识**。选型时若省略这一层，记忆库会退化成只追加的日志。
 
 ## 记忆簇立场光谱（2026-09-10 反方立场轮同框）
 

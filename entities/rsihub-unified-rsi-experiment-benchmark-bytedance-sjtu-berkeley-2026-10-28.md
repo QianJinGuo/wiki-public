@@ -1,7 +1,7 @@
 ---
 title: "RSIHub：给递归自我改进修一座 Gym，让方法可比、可换、可查"
 created: 2026-11-04
-updated: 2026-11-04
+updated: 2026-12-04
 type: entity
 tags: [rsihub, rsi, self-improvement, benchmark-infrastructure, recipe, operators, meta-evolution, held-out-transfer, evaluation-integrity, bytedance, sjtu, berkeley]
 sources:
@@ -131,3 +131,7 @@ MiniSWE 从 56.2 涨到 69.7，Codex 只从 69.7 涨到 71.9——**自进化主
 - [[entities/rsi-to-continual-learning-compounding-intelligence-overseas-unicorn-2026-10-20|RSI 与持续学习]] 给的是"RSI vs CL"的框架与路线图；本篇给出**"RSI 目前只是补齐 harness 欠账"的实证约束**——两篇合读可校正对 RSI 速度的预期。
 
 → [[raw/articles/rsihub-unified-rsi-experiment-benchmark-bytedance-sjtu-berkeley-2026-10-28|原文存档]]
+
+## SUPP 追加（2026-12-04 文同日入库）：第 2 来源——能力保真/故障注入/成本三组框架实验（首发版 Hyman 10-27）
+
+[[raw/articles/hyman-rsihub-capability-fidelity-fault-injection-2026-10-27|RSIHub 实验细节深读]]（Hyman，10-27 07:30 发布——早于本实体首来源智猩猩AI 10-28，为本库最早版本）补三组首来源未覆盖的框架自身实验：①**能力保真**（Direct-A→框架第 0 代→Direct-B 三轮）：无单向偏移（三组 −2.6/一组 +3.4），但**两次直接执行间逐题一致率仅 81.1-88.0%**、超额分歧率最高 +6.0；同一种子换测法分差 3-8 分 vs 方法涨 2.2 分——单次 pass@1 只能当描述性点估计。②**故障注入 420 次**（恢复/边界/伪造三类七场景）全过、零污染放行，框架独占时间中位 0.02%。③**主结果读表规范**：三列是分段贡献分；89 题≈每题 1.1 分（13.5pp=12 题）；**封存段回退**（AHE −4.1）证明"准入判定保证不了泛化"；Codex 种子只剩 2.2pp 可拧、同一方法两种子名次对调。另补 Paper2Poster 演示（skill 整包进化 1/4→4/4）与"先问能不能碰评测，再问涨了几分"的检查顺序。^[raw/articles/hyman-rsihub-capability-fidelity-fault-injection-2026-10-27.md]

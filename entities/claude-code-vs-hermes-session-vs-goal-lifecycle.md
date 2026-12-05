@@ -4,7 +4,7 @@ title: "Claude Code vs Hermes — Session 工程师 vs Goal Runtime"
 type: entity
 tags: [claude-code, hermes, agent, lifecycle, runtime, harness, architecture, persistent-loop]
 created: 2026-06-10
-updated: 2026-09-07
+updated: 2026-12-06
 review_value: 8
 review_confidence: 9
 sources: [raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle]
@@ -18,8 +18,8 @@ review_category: tech
 > **核心**: Claude Code 生命周期单元 = **session** / Hermes 生命周期单元 = **goal**. 不是能力对比, 是**两套完全不同的工程取舍**:
 > - 前者把可靠性建立在**清晰边界**上
 > - 后者把价值建立在**边界之后仍能继续演化**上
-> ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
-> **架构判断**: 正确问题不是 "Claude Code or Hermes", 而是 "你的问题的**生命周期单元**是什么?" ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+> ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:202-207]
+> **架构判断**: 正确问题不是 "Claude Code or Hermes", 而是 "你的问题的**生命周期单元**是什么?" ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:202-204]
 
 ## 6 维对比表 (核心)
 
@@ -50,12 +50,12 @@ review_category: tech
 
 ### Routines: 触发方式扩展, 不改根本生命周期
 
-**2026-04-14 进入 research preview**: ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+**2026-04-14 进入 research preview**: ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:31-36]
 - scheduled cloud sessions / API triggers / GitHub event automation
 - Anthropic-managed infrastructure
 - **routines run even when your computer is off**
 
-**Routine 仍然 = finite session**: ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+**Routine 仍然 = finite session**: ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:40-43]
 - 每天审 PR → 触发 → 读 repo → 检查 → 建议 → 结束
 - 不会自然积累状态 / 不会自然记得 reviewer 偏好 / 不会自然记得 flaky test 历史
 - 需靠 **CLAUDE.md / repo 文档 / --resume / --continue** 显式传递
@@ -94,7 +94,7 @@ review_category: tech
 | `context_compressor.py` | 有损摘要 |
 | `memory_manager.py` | 记忆管理 |
 
-**SQLite + FTS5** 不是把聊天记录存起来当纪念册, 而是让 agent 能**跨会话检索/压缩/把过去重新带回当前行动**. ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+**SQLite + FTS5** 不是把聊天记录存起来当纪念册, 而是让 agent 能**跨会话检索/压缩/把过去重新带回当前行动**. ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:70-77]
 
 ### /goal 命令 (哲学差异最显著功能)
 
@@ -115,7 +115,7 @@ review_category: tech
 
 ### Honcho dialectic user modeling
 
-Persistent agent 如果只记住聊天历史**还不够**, 还要逐步理解**用户偏好/判断方式/风险边界**. 否则长期在线只会长期打扰你. ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+Persistent agent 如果只记住聊天历史**还不够**, 还要逐步理解**用户偏好/判断方式/风险边界**. 否则长期在线只会长期打扰你. ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:99-103]
 
 > 跨会话用户理解, 在短 session 里是**锦上添花**; **在 persistent runtime 里是生存条件**.
 
@@ -129,7 +129,7 @@ Persistent agent 如果只记住聊天历史**还不够**, 还要逐步理解**�
 
 > 一个长期运行的 agent 需要出现在**真实事件发生**的地方: 群里 @, 服务器告警, GitHub webhook, 用户在路上用手机补一句约束.
 
-IDE 是工程现场, 但不是人的全部工作现场. **Hermes 真正想解决的, 是"AI 如何持续待在环境里工作"**. ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+IDE 是工程现场, 但不是人的全部工作现场. **Hermes 真正想解决的, 是"AI 如何持续待在环境里工作"**. ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:111-115]
 
 ---
 
@@ -171,7 +171,7 @@ IDE 是工程现场, 但不是人的全部工作现场. **Hermes 真正想解决
 - **答案 = 否** → Claude Code 这类 session-driven 工具往往更干净
 - **答案 = 是** → 需要 Hermes 这种 persistent runtime, 或者至少要自己搭一层状态/调度/记忆/通知系统
 
-**流水线组合也合理**: Hermes 负责**发现事件 + 维护目标**, Claude Code 负责**某次具体工程执行里把代码改干净**. ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+**流水线组合也合理**: Hermes 负责**发现事件 + 维护目标**, Claude Code 负责**某次具体工程执行里把代码改干净**. ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:164-167]
 
 ---
 
@@ -179,11 +179,11 @@ IDE 是工程现场, 但不是人的全部工作现场. **Hermes 真正想解决
 
 ### Harness 系列 (单 repo / 单 session) — 5 子系统
 
-1. **Instructions** — prompt 怎么写 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
-2. **State** — 上下文怎么压缩 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
-3. **Verification** — 测试怎么跑 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
-4. **Scope** — 任务边界 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
-5. **Session Lifecycle** — 会话开始/结束/压缩 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+1. **Instructions** — prompt 怎么写 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:173-174]
+2. **State** — 上下文怎么压缩 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:175]
+3. **Verification** — 测试怎么跑 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:176]
+4. **Scope** — 任务边界 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:177]
+5. **Session Lifecycle** — 会话开始/结束/压缩 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:178]
 
 > 解决: "**一次执行如何不跑偏**"
 
@@ -196,7 +196,7 @@ IDE 是工程现场, 但不是人的全部工作现场. **Hermes 真正想解决
 
 > **不是替代关系**. Persistent Runtime 不是把 Harness 扔掉, 而是**把 Harness 放进每一次执行单元里**.
 
-**Harness = 执行层的工程纪律, Persistent Runtime = 系统层的生命周期设计**: ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+**Harness = 执行层的工程纪律, Persistent Runtime = 系统层的生命周期设计**: ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:190-192]
 - Claude Code 把 Harness 价值放大到**单次工程协作**
 - Hermes 把这些纪律嵌进**更长的运行循环**
 
@@ -217,7 +217,7 @@ IDE 是工程现场, 但不是人的全部工作现场. **Hermes 真正想解决
 
 > **把 Claude Code 当工程师**, 你会用得很舒服. **把 Hermes 当 Runtime**, 你才不会浪费它.
 
-**作者判断标准**: ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+**作者判断标准**: ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:211-214]
 - 强 review / 强确定性 / 强 repo 现场感 → **先交给 Claude Code**
 - 跨天 / 跨系统 / 跨通知渠道持续推进 → **才交给 Hermes**
 - 两个系统放同一条流水线**完全合理**
@@ -235,42 +235,42 @@ IDE 是工程现场, 但不是人的全部工作现场. **Hermes 真正想解决
 
 ## 深度分析
 
-### 核心观点：生命周期单元决定工具基因
+### 核心分叉：Session 与 Goal 是两种“世界假设”
 
-Session 和 Goal 是两套完全不同的**生命周期抽象**，不是同一抽象层上的两种实现： ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+两个系统的差异不在功能清单，而在对世界的基本假设上。Session 模型假设交互结束后世界静止——上下文是临时工作内存，长期责任被移交给 repo 和人类流程；Routine 即使跑在云端、电脑关机也能触发，仍不改变这个假设：每次触发依然是 finite session，不自然积累状态，也不自然记得 reviewer 偏好或 flaky test 历史 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:40-43]。Goal 模型假设世界在会话结束后继续——single-agent persistent loop 不因聊天窗口关闭而终止 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:64]；/goal 的含义不是记一条待办，而是把 agent 锁定到一个跨 turn 的目标上，“the agent doesn't forget what you asked it to do” ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:81-84]。这一假设差异向外辐射，解释了状态模型、触发方式、人机关系为什么全部走向不同分支。Goal-in-loop 的工程实现细节见 [[entities/hermes-agent-goal-runtime-architecture-state-persistence-judge-closed-loop|Hermes Goal Runtime 架构]]。
 
-- **Session 模型**：世界在会话结束时假设为"静止"——上下文是临时工作内存，长期责任转移给 repo 和人类流程
-- **Goal 模型**：世界在会话结束后继续——上下文是运行时状态，决定下一次何时醒来、查什么、通知谁
+### Human-in-loop 与 Goal-in-loop：两种都对，混用才错
 
-这一差异解释了为什么两个系统在人机关系、状态模型、触发方式上全部走向不同分支。 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+Claude Code 的 Human-in-loop 是刻意设计的可靠性边界：最后一公里责任留给工程师，review 权限不能彻底让出 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:27]。作者的核心比喻是“可以反复召唤的资深工程师”——你给上下文，它进入现场；你不给，它不会假装自己一直在公司工位上坐着。Hermes 的 Goal-in-loop 则是刻意设计的持续性，把长期目标挂载在 runtime 状态里。两种设计在各自语境里都自洽，错配思维才是事故来源：用 Session 思维用 Hermes，得到一个“更贵、更复杂、偶尔还会主动想太多的 Claude Code”；用 Runtime 思维用 Claude Code，则在新 session 重新读 repo 时误判“没记忆”——其实它从没承诺自己是长期运行的状态机 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:123-136]。Claude Code 内部的 harness 设计模式另见 [[entities/claude-code-agentic-harness-design-patterns|Claude Code Agentic Harness]]。
 
-### 技术要点：Human-in-loop vs Goal-in-loop 是设计选择，不是能力缺陷
+### 状态模型的分水岭：显式传递 vs 运行时演化
 
-Claude Code 的 Human-in-loop 把最后一公里责任留给工程师，是**刻意设计的可靠性边界**；Hermes 的 Goal-in-loop 把长期目标挂载在 runtime 状态里，是**刻意设计的持续性**。两者在各自的设计语境里都是正确的——混淆两者才是"错配思维"的根源。 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+Session 侧的状态延续全部是显式动作：CLAUDE.md 维护 repo 内工程约定，--resume / --continue 延续上下文，/compact 压缩会话 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:43]。Goal 侧的状态则由运行时自己演化：SQLite + FTS5 让 agent 跨会话检索、压缩、把过去重新带回当前行动，而不是把聊天记录存起来当纪念册 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:70-77]；学习 loop 把一次失败、一次修复、一次用户纠正沉淀为后续执行的真实约束；Honcho dialectic 用户建模进一步把用户偏好、判断方式、风险边界变成可维护状态——跨会话用户理解在短 session 里是锦上添花，在 persistent runtime 里是生存条件，否则长期在线只会长期打扰你 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:101-109]。这套状态层的源码级拆解见 [[entities/hermes-9-module-architecture|Hermes 9 Module 架构]]。
 
-[[concepts/harness-engineering-framework|Harness Engineering]] 关心的是"这一刀能不能切准"；Persistent Runtime 关心的是"这台机器能不能连续切一周，而且知道什么时候该停"。前者偏工程方法，后者偏系统架构。 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+### 入口即系统观：repo-centric 与 IM-native 不是 UI 差异
 
-### 实践价值：流水线组合是最优解
+部署形态本身就在表达一种系统观：agent 应该活在你工作的地方，而不是只活在一次 IDE 会话里 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:62]。长期运行的 agent 必须出现在真实事件发生的地方——群里有人 @、服务器告警弹出、GitHub webhook 触发、用户在路上用手机补一句约束 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:113-115]。IDE 是工程现场，但不是人的全部工作现场：repo-centric 工具解决的是“进入工程现场”，IM-native runtime 解决的是“AI 如何持续待在环境里工作”，两者回答的是不同问题。
 
-**真正的最优解往往不是二选一，而是流水线组合**： ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+### 抽象层定位：Harness 纪律被嵌入 Runtime 循环
 
-- Hermes 负责**发现事件 + 维护目标**（IM-native + cron + Goal 挂载）
-- Claude Code 负责**某次具体工程执行里把代码改干净**（repo-centric + Human-in-loop review）
+两个系统不是同一抽象层上的竞争者。Persistent Runtime 不是把 Harness 扔掉，而是把 Harness 放进每一次执行单元里：Claude Code 把 Harness 价值放大到单次工程协作，Hermes 把这些纪律嵌进更长的运行循环 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:188-192]。Harness 关心“这一刀能不能切准”，Persistent Runtime 关心“这台机器能不能连续切一周，而且知道什么时候该停”——前者偏工程方法，后者偏系统架构；混在一起讲，会让人以为只要 prompt 写好就能长期自治，分开讲才能看到长期自治还需要状态、调度、权限、记忆、通知与自我维护。Harness 方法论根基见 [[concepts/harness-engineering-framework|Harness Engineering]]。
 
-这条组合的合理性来自两个系统根本不在同一个抽象层——它们是**上下层关系**，不是竞争关系。 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+### 选型判据：一个“土问题”加一条组合路径
+
+“如果我三天不打开这个工具，它应该继续工作吗？”——答案为否，Claude Code 这类 session-driven 工具往往更干净；答案为是，才需要 Hermes 这种 persistent runtime，或至少自建一层状态/调度/记忆/通知系统 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:161-165]。作者的判断标准同样可操作：强 review、强确定性、强 repo 现场感，先交给 Claude Code；跨天、跨系统、跨通知渠道持续推进，才交给 Hermes；两个系统放同一条流水线完全合理 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:211-214]。
 
 ---
 
 ## 实践启示
 
-1. **选型前先问"三天不打开，它应该继续工作吗"**——这个问题比模型榜单更快暴露真实需求。答案是"否"→ Session 工具；"是"→ Persistent Runtime ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+1. **选型前先问"三天不打开，它应该继续工作吗"**——这个问题比模型榜单更快暴露真实需求。答案是"否"→ Session 工具；"是"→ Persistent Runtime ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:161-165]
 
-2. **不要把 Claude Code 当成常驻运营同事**——用它提供 CLAUDE.md 维护工程约定，用 /resume / --continue 延续上下文，定时触发用 Routines；把它定位成"在明确工作包里极强的工程师" ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+2. **不要把 Claude Code 当成常驻运营同事**——用它提供 CLAUDE.md 维护工程约定，用 /resume / --continue 延续上下文，定时触发用 Routines；把它定位成"在明确工作包里极强的工程师" ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:131-136]
 
-3. **Hermes 的正确打开方式是分配长期责任**——告诉它目标/边界/通知条件/检查频率/失败处理；最适合的场景是"接下来两周持续帮我维护这条自动化链路，发现异常先定位，不能修再叫我" ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+3. **Hermes 的正确打开方式是分配长期责任**——告诉它目标/边界/通知条件/检查频率/失败处理；最适合的场景是"接下来两周持续帮我维护这条自动化链路，发现异常先定位，不能修再叫我" ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:121-127]
 
-4. **Operating Contract 要按生命周期单元分开写**——Claude Code 管每类任务的输入/允许执行的命令/交付物/review 方式；Hermes 管长期目标/触发条件/升级路径/记忆边界/什么时候必须停下来问人 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+4. **Operating Contract 要按生命周期单元分开写**——Claude Code 管每类任务的输入/允许执行的命令/交付物/review 方式；Hermes 管长期目标/触发条件/升级路径/记忆边界/什么时候必须停下来问人 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:138-155]
 
-5. **Harness 和 Persistent Runtime 是上下层关系**——不要把 Harness 扔掉，而是把它放进每一次执行单元里；Claude Code 把 Harness 价值放大到单次工程协作，Hermes 把这些纪律嵌进更长的运行循环 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]
+5. **Harness 和 Persistent Runtime 是上下层关系**——不要把 Harness 扔掉，而是把它放进每一次执行单元里；Claude Code 把 Harness 价值放大到单次工程协作，Hermes 把这些纪律嵌进更长的运行循环 ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md:188]
 
 → [[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle|原文存档]] ^[raw/articles/claude-code-vs-hermes-engineer-vs-runtime-lifecycle.md]

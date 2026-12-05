@@ -1,7 +1,7 @@
 ---
 title: "Natera 语音 Agent 架构：双 WebSocket 桥接 + 延迟掩蔽 + 渐进信任"
 created: 2026-08-27
-updated: 2026-09-10
+updated: 2026-12-04
 type: entity
 tags: [voice-agent, websocket, architecture, latency, trust, telephony, aws, agentcore]
 sources: [raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro]
@@ -42,6 +42,26 @@ review_category: practice
 ### 可观测性才是优化的前提
 
 AgentCore 内建 trace 能记录每次 Agent 循环迭代的工具调用、推理时长与 memory 检索耗时。团队正是在此基础上才定位到单一供应商 API 才是延迟主因。原文明确总结：端到端指标对 agentic 系统不够用，每个工具调用都需要独立埋点才能暴露真正的约束。同样，多样化输入测试（罕见族裔姓名）暴露了语音识别盲点，催生了低置信度时逐字母拼写校验的 helper 工具。
+
+### 上线后生产数据：把指标读作"参与度"而非"正确率"
+
+上线后的四周窗口数据印证了验证期结论：4744 通来电（环比 +5.5%），短通话率（<30 秒即挂断）从 22% 降至 12%——放弃转人工的患者变少；NPS 回复率从 1.09% 升至 1.60%（+47%），更大的样本反而打开了观察患者情绪的窗口。两个容易被误读的指标：核验完成率仅 64%→66%，说明渐进信任再流畅也无法让所有来电者走完鉴权，仍需人工兜底；resolved 通话时长 79s→101s 的上升不应读作"变慢"，而是与设计目标一致的"患者在流程内停留更久"。验证期的准确率指标（500 次模拟 100% 工具调用准确率）只证明系统能做对，生产指标才证明患者愿意陪它做。^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:163-165] 原文还给出了 filler 的行为学原型：人类客服完成同样任务其实比 AI 更慢，但边等边说进度的自然应答让等待不被感知——患者并不将其视为延迟。^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:151-153] 系统的投产状态与路线图也写在同一组数字之后：验证完成后已投产处理入站预约，正向入站+出站并行的全渠道扩展，并计划以 AgentCore 为跨团队多 Agent 协作的底座。^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:163-167]
+
+### ECS 迁移到 AgentCore runtime：两种生命周期模型的硬碰撞
+
+迁移的两个硬问题都源于生命周期模型不同：ECS 任务无限期运行，而 AgentCore microVM 以调用（invocation）为作用域。长连 WebSocket 因此无处安放——团队的解法是在 runtime 上下文内做连接池，让 WebSocket 会话在一个通话的持续期内存活，由 AgentCore 管理底层计算生命周期。会话状态是第二个问题：ECS 时代状态存在容器本地内存、重启即失；外化到 AgentCore memory 后改用 actor ID 作键，可靠性提升的代价是重写所有状态读写路径。迁移的前提是先把语音编排逻辑与容器基建代码（健康检查端点、伸缩策略、部署清单）解耦，再把入口点重构为 AgentCore handler 模式——先分离再迁移，而不是直接搬。^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:57-61] 迁移完成的同时，容器伸缩、健康检查与部署管线的运维负担也随之消失——这是用重构换来的运维红利。^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:63-63]
+
+### 合规纵深：Guardrails 三层 + 工具门控的"技术上不可行"
+
+整个系统跑在 HIPAA-eligible 服务上并以 BAA 覆盖，Guardrails 配置分三层：数据隐私层在输出端阻断读回 SSN、信用卡号、保险 ID 等敏感标识符——基础设施层的安全处理并不消除口头泄露的风险，所以要在语音输出这最后一步拦截；对话安全层在检测到脏话、痛苦信号、紧急用语或标记关键词时升级到人工，且不提供工具返回之外的医疗建议，SMS 发送前还需核验沟通偏好并取得口头同意；RAG 完整性层在响应到达患者前跑幻觉检测与缓解、相似度与相关性评估，配合确定性裁决防止重复与出上下文回复。与渐进信任配合的工具门控是纵深最深处：即使已通过验证，工具访问也严格限定在已验证患者会话内，Agent 在技术上没有任何手段查询其他患者数据——合规靠的是权限模型让它做不到，而非靠提示词约束它不许做。^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:127-135] 语音处理链路则受独立的数据处理协议与加密要求约束，团队正探索用全托管 AWS 服务把全部音频处理收进 BAA 边界——数据驻留要求更严的组织今天即可采用这条路径。^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:131-131]
+
+### RAG 层级分块：S3 + Knowledge Bases 换掉向量库运维
+
+患者通话中常问抽血流程、注意事项、保险覆盖等预设提示词之外的问题，系统用 Bedrock Knowledge Bases 实时扩展知识：文档存 S3，免去了维护专用向量数据库基建；Titan Text Embeddings V2 把文档与查询向量化做语义检索；自定义层级分块策略按 section、paragraph、sentence 三级粒度切分文档，让检索精度匹配患者提问的具体程度。开发期用 200 条代表性患者问题测试，通用问询响应准确率超 90%，足以让对话不转人工继续流动。这层的启示是分块粒度本身就是检索质量的设计变量——医疗文档天然有"章节—段落—句子"的层级结构，顺着它切比一刀切更贴合真实提问的颗粒度。^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:115-117]
+
+### 验证期指标的口径：数字是怎么被测出来的
+
+验证期数字的口径决定了它们能比什么：感知延迟 6.8 秒中位数是从患者输入到首个有意义响应（含语音处理）的端到端口径，其中 Bedrock 部分占 6.2 秒——差值约 0.6 秒是语音处理链路自身的开销；单通成本低于 0.01 美元按"一次完整端到端患者交互"计（含模型推理、工具执行与 memory 操作），而非按对话轮次计——口径不同则结论不可比。测量方式本身也可复核：100% 工具调用准确率来自 AgentCore 内建 trace 逐迭代对照"实际调用的工具与参数 vs 预期输出"；90%+ 响应准确率则由人工审核的调度结果 ground truth 数据集评分，覆盖预约细节、资格核验与患者上下文检索三项。原文同时留下一条前瞻警告：把渐进信任事后补装进假设单一身份模型的 Agent 要难得多——actor ID 策略与 memory 交接流必须在写 Agent 逻辑之前规划，而不是之后打补丁。^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:141-147] ^[raw/articles/nateras-intelligent-appointment-scheduling-with-amazon-bedro.md:159-159]
 
 ## 实践启示
 

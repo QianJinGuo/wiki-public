@@ -1,7 +1,7 @@
 ---
 title: "第一篇 AI4AI 综述 — Composition Gap 与递归自我改进的证据阶梯"
 created: 2026-09-11
-updated: 2026-11-20
+updated: 2026-12-04
 type: entity
 tags: [ai4ai, recursive-self-improvement, survey, composition-gap, harness, evaluation, rsi, automated-research, long-horizon, agent]
 sources: [raw/articles/ai4ai-survey-composition-gap-recursive-self-improvement-2026, raw/articles/rsi-automated-evaluation-five-papers-mlgym-posttrainbench-rsigym-2026-11-07, raw/articles/agent-self-improvement-rsi-harness2-terminal-rsi-super-agent-review-2026-11-10, raw/articles/rsiflow-adaptive-self-improvement-workflow-meta-agent-2026-11-10]
@@ -172,3 +172,7 @@ review_verdict: keep
 对智能体开发团队，综述给出一套定位问题的思路：先判断「是模型不会做、信息传递出错、评价机制不可信，还是有效改进没有被保留下来」——不同原因需要不同解决办法。对研究团队，一个有价值的方向是让 AI 接手目标清楚、结果可检验的研发环节，同时保留可追溯的实验记录，便于判断哪些工作可靠、哪些仍需人类参与。更远的前景是让系统把经过验证的经验和收益交给下一代，但按综述梳理的证据，可靠的研究判断、持久且可迁移的收益、跨代累积的改进仍有待更充分的验证。^[raw/articles/ai4ai-survey-composition-gap-recursive-self-improvement-2026.md]
 
 → [[raw/articles/ai4ai-survey-composition-gap-recursive-self-improvement-2026|原文存档]]
+
+## SUPP 追加（2026-12-04 文同日入库）：When/Where/How 三问框架与七阶段生命周期（本实体"经验如何变成结构"主线的系统化）
+
+[[raw/articles/mozhi-rsi-when-where-how-experience-becomes-structure-2026-11-20|RSI 四条进化路线与七阶段生命周期]]（中科院自动化所+美团等，40 研究/20 环路）把本实体的 Composition Gap 主线做了机制化展开，四处与本实体判断同向/互补：①**留存模式三档**（答案修订/持久经验/改进器更新）= 本实体证据阶梯的组件侧投影——"改进器更新"档（SePO/MemSkill）正是"Composition Gap：会做事 vs 会改进做事方法"的桥；②**Evaluate vs Verify 之辨**（评估已发生的执行 ≠ 检验候选改动成立）+ **候选筛选污染测试独立性**（留出任务得分参与候选接受后即非独立证据）——与本实体"验证阶梯"的独立验证要求同源；③**Harness 进化的对照反例**：Terminal-Bench 设置下 Harness 进化未稳定超过并行采样/顺序修正——为本实体"harness 改造是否值得"提供成本侧约束（"收益来自可复用结构还是多做的搜索？"）；④**递归归因实验设计**（同初始同预算继承组 vs 从头组）是本实体递归证据判定的可操作化。另补四路线代表工作坐标：Prompt（OPRO/ProTeGi/GEPA 反馈诊断信息量递增）、Memory（Mem0/Zep 有效期/MemRL 效用/MemSkill 操作自进化）、Skill（Trace2Skill 成败双轨/SkillForge 工单回放；失败三归因=流程缺陷/路由选错/执行遗漏）、Harness（HarnessFix/AutoHarness/AHE）。^[raw/articles/mozhi-rsi-when-where-how-experience-becomes-structure-2026-11-20.md]

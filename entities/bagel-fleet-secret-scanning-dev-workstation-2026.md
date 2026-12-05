@@ -3,7 +3,7 @@ title: "bagel — Fleet 级 Secret Scanning 守护开发工作站"
 source: recyclebin-zip
 type: entity
 created: 2026-06-16
-updated: 2026-09-07
+updated: 2026-12-05
 tags: [security, secret-scanning, fleet-management, dev-workstation, bagel, devsecops, agent-coding, ide-plugin, rust]
 provenance_state: inferred
 confidence: 0.85
@@ -91,15 +91,17 @@ review_category: practice
 
 ## 深度分析
 
-1. **从边界防御到持续守护的范式转移**：传统 secret scanning 工具（Gitleaks、TruffleHog）把防线设在 git commit/push 边界，本质上是"犯错后再拦截"。bagel 的 file system daemon 模式把防线延伸到 runtime——只要文件出现在磁盘上，无论来自 curl 粘贴、IDE 插件写入还是 AI 助手读取，都在监听范围内。这不是简单的"多层防御"，而是防御重心的转移：从依赖人的自觉性转向依赖系统的持续感知。
+### 防御重心的转移：边界拦截为何失守
 
-2. **Dev workstation 才是 secrets 的真正泄漏面**：70%+ 的 secrets 公开泄漏事件起源于开发者本地，而非外部攻击者直接入侵。根源在于：开发过程天然产生大量临时 token 和调试凭证，且开发者 workstation 的访问控制远弱于生产环境。bagel 的 daemon 部署在每台开发机上，正是针对这个被传统方案忽视的泄漏源头发力。
+传统 secret scanning 工具（gitleaks、trufflehog、detect-secrets）共享同一个架构假设：secrets 在成为 git 对象的那一刻才值得检查。RecycleBin.zip 用泄漏溯源数据推翻了这个假设——公开泄漏案例 70%+ 起源于开发者本地，且典型路径恰好绕过边界：`~/.aws/credentials` 被 IDE 插件读取、`git add .` 误提交、`.env` 备份到云盘，三者中只有第二步触及 git；而「本地调试把 token 贴进 `curl`」「编辑器 plugin 写入 telemetry 文件夹」这类 runtime 行为根本不产生 commit ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:23-25]。边界检查本质上是「犯错后再拦截」：它假设错误会以 commit 的形式出现，而 2026 年的开发现实是错误更多以文件系统操作的形式出现。bagel 的回应是把检测下沉到 file system layer：daemon 模式 `bagel watch ~/code` 监听整个文件树，新文件/修改/重命名触发 re-scan；pre-commit 模式 `bagel scan --staged` 保留边界拦截 ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:31-32]。两层叠加构成 pre-commit + file-system 守护 + 后台 daemon 的三层防御 ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:19]。这不是在原防线上再加一道闸门，而是把「什么算泄漏事件」的定义从 git 对象扩展到磁盘文件本身——防御重心从依赖开发者自觉转向系统级持续感知。
 
-3. **AI 编程助手重新定义了"访问"的含义**：传统安全模型假设未经授权的读取是可检测的，但 AI 编程助手在后台静默读取工作目录文件并上传到 LLM 提供商——开发者完全不知情。bagel 的 daemon 实时监听文件访问行为，第一次在 OS 层面覆盖了"AI 助手静默读取 → secret 外泄"这条路径，填补了传统方案的全盲区。
+### Fleet 化运营经济学：工具免费，运营收费
 
-4. **Fleet 级部署的核心价值在于组织拓扑映射**：`fleet.yaml` 将 team → repo → developer-machine-tag 的层级关系纳入扫描策略，使得安全策略可以按组织结构差异化部署，而不是一刀切的全局配置。配合 MDM 实现开机自启和集中 dashboard，形成一套可运营的闭环系统，这是传统单点 secret scanning 工具无法提供的组织级价值。
+bagel 本身 MIT 开源、Rust 实现、daemon 内存占用 < 50MB、CPU 闲时 < 1% ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:55,68]，部署门槛看起来极低，但实战数据揭示了真实成本结构：400 人 engineering org 部署 6 个月捕获 17 起真实泄漏事件（10 起 commit 前、6 起 editor plugin、1 起 AI 编程助手）^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:66]，误报率从首月 38% 降至第三月 11% ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:67]。38%→11% 这条曲线意味着前三个月的规则调优是持续的人力投入，而每 100 台开发机约 2-3 名 SRE 兼职的维护配比说明：fleet 级 secret scanning 的成本主体是运营而非许可费用。Fleet 化同时把单点工具升级为组织系统——`fleet.yaml` 描述组织拓扑并由 `bagel fleet apply` 统一推送，MDM 保证开发机开机自动安装与自启，集中 dashboard 让组织看到「哪些 team 泄漏最多、哪类 secret 出现频率上升」的聚合信号，误报反馈闭环（developer 标记 → rule 调优 → 自动 re-scan）则是那条误报率下降曲线的机制基础 ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:38-41]。评估这类工具时，反馈闭环是否存在比内置检测规则数量更能预测长期效果。
 
-5. **工具开源不等于低成本运营**：bagel 本身 MIT 许可、Rust 实现、内存占用 <50MB，部署门槛看似很低。但 RecycleBin.zip 数据显示误报率从首月 38% 降至第三月 11%——这条曲线背后的 rule 调优工作才是真实成本。Fleet 级 secret scanning 的持续运营，本质上是一个以规则维护为核心的安全运营问题，而非单纯的工具部署问题。
+### AI 编程助手重构「读取」的威胁模型
+
+2026 年出现的新攻击路径泄露的不是文件，而是读取行为本身：Cursor / Continue / Claude Code 等 IDE plugin 读取工作区文件后上传到 LLM provider，`~/.aws/credentials` 只要落在工作区路径下就会被 LLM 看到——即使开发者没有主动询问；AI plugin 一旦尝试读取 secret 文件，bagel daemon 即时 block + alert ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:59-61]。这条路径对传统工具完全不可见：没有 commit，上传又发生在 IDE 进程内部，唯一可观测的信号是文件系统层的读取动作——实战捕获的那起 cursor 读取 `.env` 事件证明这不是假设性风险 ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:66]。工具对比表印证了市场空位：gitleaks、trufflehog、detect-secrets 的 AI 编程风险覆盖均为 ❌，bagel 是唯一 ✅ ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:74-77]。「CI gate 防 commit、daemon 防 runtime access」的互补分工 ^[raw/articles/recyclebin-zip-secret-scanning-fleet-bagel-2026.md:62] 由此成为 2026 年 DevSecOps 工具链的新基线；与 [[entities/trail-of-bits-skill-scanner-bypass-distribution]] 所代表的 AI 编程安全维度（skill scanner 防供应链投毒）合看，AI 助手的文件访问与能力加载正在同时成为新的攻击面与新的防线。
 
 ## 实践启示
 

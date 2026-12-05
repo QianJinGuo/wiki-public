@@ -9,7 +9,7 @@ review_recommendation: strong
 review_stars: 4
 date: 2026-05-27
 created: 2026-05-28
-updated: 2026-09-07
+updated: 2026-12-05
 tags: [autoresearch, ai-for-science, research-agent, autonomy-level, l0-l4, the-ai-scientist, alphafold, multi-agent, benchmark]
 type: entity
 provenance_state: synthesized
@@ -77,6 +77,18 @@ L3的核心要求是**AI主导、人辅助**——这意味着机器不仅执行
 ### 当代Landscape的分工架构说明什么
 
 当前Landscape不是被某个统一架构统治，而是分为**知识支持层**（文献 grounding、QA、planning）、**执行底座层**（code agent、tool use）、**Pipeline协同层**（The AI Scientist等）、**开源基础设施层**（NanoResearch、ResearchClaw等）。这种分工提示：端到端系统还处于非常早期，基础设施正在成为竞争焦点。 ^[raw/articles/autoresearch-ai-scientific-discovery-l0-l4-challengehub.md]
+
+### 评估重心迁移：从任务完成度到科学可信度
+
+综述最有操作价值的部分是评估体系：把衡量科研AI的标尺从「任务完成度」切换到「科学可信度」，用 Novelty、Validity、Impact、Reliability、Provenance 五个维度打分。 ^[raw/articles/autoresearch-ai-scientific-discovery-l0-l4-challengehub.md:57-63] 这直接改变了对「进步」的定义——系统产出的论文数量翻倍，若 validity 与 provenance 无法度量，在 L 框架下不算进步；综述还建议用 benchmark 度量「离 L3 有多远」，而非 pipeline 跑通率。 ^[raw/articles/autoresearch-ai-scientific-discovery-l0-l4-challengehub.md:36] 这与 [[concepts/agent-evaluation-benchmark-frameworks]] 所覆盖的通用 agent 评测形成互补：科研场景需要的是科学可信度维度，而不是任务成功率。
+
+### 领域不均衡的结构性根源：artifact 形态决定自动化上限
+
+综述把「为什么有的领域快」归结为 artifact 的形态而非模型能力：计算/形式科学最快，因为 artifact 本身 digital、executable、replayable，验证可以机械化（重跑即验证）；化学/材料次之，依赖 robotic lab 把物理实验接口化；生物/医学/社科最慢，embodiment、ethical constraint、causal reasoning 构成非规模化障碍。 ^[raw/articles/autoresearch-ai-scientific-discovery-l0-l4-challengehub.md:65-71] 由此可以推出一个更强的判断：L2-P 系统在计算科学里的「端到端」表现，本质是 artifact 可重放性的红利，不可外推——这正是「不要拿 coding agent 的进展去推断全科学端到端研究」的机制解释。 ^[raw/articles/autoresearch-ai-scientific-discovery-l0-l4-challengehub.md:71]
+
+### 2026年的赛道切换：从端到端 demo 到可复用基础设施
+
+综述记录的 2026 年动向，是系统形态从「一次性的端到端 demo」转向把可复用 workspace、tool orchestration、persistent project state 做成 infrastructure（NanoResearch、ResearchClaw、ScienceClaw、ARIS、EvoScientist 等）。 ^[raw/articles/autoresearch-ai-scientific-discovery-l0-l4-challengehub.md:53] 结合四层 landscape（知识支持层的 STORM/OpenScholar、执行底座层的 OpenHands/SWE-agent、pipeline 协同层、基础设施层）可以看出： ^[raw/articles/autoresearch-ai-scientific-discovery-l0-l4-challengehub.md:75-80] 当 validation、rejection 这些 L3 卡点无法靠单次 pipeline 跑通解决时，persistent state 与可复现环境就成了前置条件——基础设施竞争本质是在为 L3 铺路，而不是绕开 L3，其方法论与 [[concepts/scientific-method-ai-research]] 一脉相承。
 
 ## 实践启示
 

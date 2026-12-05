@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sourceRevision": "33acfafbf77afebd494929fa9c8a2e16bcfb286e",
+  "sourceRevision": "68abf97047e24a498d503003b3a4baac14028ec7",
   "files": [
     {
       "path": "raw/articles/0.25秒识破未见攻击-lod-lvlm-jailbreak-detection-emnlp2026.md",
@@ -3131,6 +3131,11 @@
       "path": "raw/articles/ali-open-code-review-cli-tool.md",
       "title": "Open Code Review：阿里开源的 AI 代码评审 CLI 工具",
       "sourceUrl": "https://mp.weixin.qq.com/s/WSicyyMEIXnNVDoWuz0jrw"
+    },
+    {
+      "path": "raw/articles/ali-rca-agent-eval-set-real-faults-2026-12-03.md",
+      "title": "如何为 RCA Agent 构建高质量评测集？——来自真实故障的实践与取舍",
+      "sourceUrl": "https://mp.weixin.qq.com/s/lLujl9wRFC2FDjtsOXKDzA"
     },
     {
       "path": "raw/articles/alibaba-agent-observability-audit-loongsuite-pilot-coding-agent-blackbox-transparent.md",
@@ -7438,9 +7443,19 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/p05pT3vXiUv2BROiNljYlw"
     },
     {
+      "path": "raw/articles/datapai-multimodal-agent-memory-survey-t1t2t3-2026-12-03.md",
+      "title": "80位学者梳理多模态智能体记忆：297种架构，仅17种自进化",
+      "sourceUrl": "https://mp.weixin.qq.com/s/3R_3hvAiUEjOzg9_8Ckxjg"
+    },
+    {
       "path": "raw/articles/datapai-thu-anthropic-agent-memory-dreaming-2026-11-30.md",
       "title": "AI 想拥有长久记忆，光会记笔记远远不够",
       "sourceUrl": "https://mp.weixin.qq.com/s/C2OHvKl_45p4ytJHsjWctQ"
+    },
+    {
+      "path": "raw/articles/datapai-tokenization-survey-bpe-costs-2026-12-04.md",
+      "title": "这是一篇把\"Token\"讲明白的科普级综述！",
+      "sourceUrl": "https://mp.weixin.qq.com/s/y3rpqQi3ZyxauQ2_1oeVTw"
     },
     {
       "path": "raw/articles/datastudio-pi-agent-harness-guide-2026-10-12.md",
@@ -7946,6 +7961,11 @@
       "path": "raw/articles/devin-fusion.md",
       "title": "devin fusion",
       "sourceUrl": "http://cognition.com/blog/devin-fusion"
+    },
+    {
+      "path": "raw/articles/dewu-spec-coding-claude-code-10day-bounds-2026-03-11.md",
+      "title": "AI编程能力边界探索：基于 Claude Code 的 Spec Coding 项目实战｜得物技术",
+      "sourceUrl": "https://mp.weixin.qq.com/s/1Oi7YhMgcPp9gQAWPndXWA"
     },
     {
       "path": "raw/articles/dhsa-inference-time-preference-alignment-2026-10-12.md",
@@ -9683,6 +9703,11 @@
       "sourceUrl": "https://about.gitlab.com/blog/gitlab-orbit-and-google-antigravity"
     },
     {
+      "path": "raw/articles/google-antigravity-swarm-five-layer-multiagent-2026-12-02.md",
+      "title": "Google悄悄大改了多智能体架构！",
+      "sourceUrl": "https://mp.weixin.qq.com/s/KWO0LidKz5r283rUoxJJNw"
+    },
+    {
       "path": "raw/articles/google-bigquery-threat-model.md",
       "title": "BigQuery Threat Model Report",
       "sourceUrl": "https://docs.cloud.google.com/docs/security/threat-model/bigquery-threat-model"
@@ -11183,6 +11208,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/x4B6dK9GnLNNajdjc6QPrQ"
     },
     {
+      "path": "raw/articles/hyman-rsihub-capability-fidelity-fault-injection-2026-10-27.md",
+      "title": "伯克利&字节开源 RSIHub：自进化统一评测框架，四种 Agent 自进化方法同台PK",
+      "sourceUrl": "https://mp.weixin.qq.com/s/bNgS-Uzk8tyr710kUwU_hw"
+    },
+    {
       "path": "raw/articles/hyperharness-personalized-agent-harness-mozhi-2026-12-01.md",
       "title": "Harness Engineering的新突破！从通用框架走向个性化定制",
       "sourceUrl": "https://mp.weixin.qq.com/s/0zZ6zV4hPiETjKwxJHrwtQ"
@@ -11856,6 +11886,21 @@
       "path": "raw/articles/jevagentharness-decision-model-shared-control-uiuc-2026-10-18.md",
       "title": "UIUC 提出 JevAgentHarness：决策模型与 LLM 共享控制权，智能体成本降 81% 到 89%",
       "sourceUrl": "https://mp.weixin.qq.com/s/r9DgNwwjF5CYPZ_bX0eqXw"
+    },
+    {
+      "path": "raw/articles/jiazhuan-addy-osmani-agent-rd-pipeline-orchestration-tax-2026-12-04.md",
+      "title": "Agent 越智能，团队越忙？Addy Osmani 谈 Agent 时代的研发流程",
+      "sourceUrl": "https://mp.weixin.qq.com/s/hV9wAuWbtVjUWohuiWUp3w"
+    },
+    {
+      "path": "raw/articles/jiazhuan-ontology-four-layer-rdf-owl-llmwiki-graphrag-2026-12-01.md",
+      "title": "一文搞懂 Ontology 技术架构：RDF、OWL、LLM Wiki 知识库、GraphRAG 知识图谱",
+      "sourceUrl": "https://mp.weixin.qq.com/s/4YqVCKJjyRRz1RX5k_QUzw"
+    },
+    {
+      "path": "raw/articles/jiazhuan-ontology-llmwiki-markdown-harness-fde-stack-2026-12-04.md",
+      "title": "一文搞懂企业 AI 架构：Ontology + LLM Wiki + Markdown-first + AI Agent + Harness + FDE",
+      "sourceUrl": "https://mp.weixin.qq.com/s/pqzlVn__F8UPJC6HKPQQPw"
     },
     {
       "path": "raw/articles/jingshuo-tech-embodied-ai-data-infrastructure-2026-07-15.md",
@@ -13423,6 +13468,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/hBSIPQnsBeWwX9UZLjWYFA"
     },
     {
+      "path": "raw/articles/meituan-aide-data-dev-agent-trusted-delivery-2026-12-03.md",
+      "title": "从代码生成到可信交付：美团 AIDE 数据研发 Agent 实践",
+      "sourceUrl": "https://mp.weixin.qq.com/s/pQq71Huwv9-aP-sNnRTyrQ"
+    },
+    {
       "path": "raw/articles/meituan-aigc-poster-generation-2026.md",
       "title": "美团海报生成 AIGC 技术创新与实践",
       "sourceUrl": "https://github.com/MeiGen-AI%3E"
@@ -14133,9 +14183,24 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/Hsd0jnMAVPKJzc2mImpnxg"
     },
     {
+      "path": "raw/articles/mozhi-freehand-minimal-harness-bitter-lesson-2026-12-03.md",
+      "title": "微软开源极简 Harness：一个 Bash，为什么能跑赢主流Agent框架",
+      "sourceUrl": "https://mp.weixin.qq.com/s/cSYW9zLcG3aMxp8a87GjiA"
+    },
+    {
       "path": "raw/articles/mozhi-rsi-illusion-cost-hidden-2026-11-18.md",
       "title": "智能体自进化的假象，一篇论文揭开 RSI 高分背后的代价",
       "sourceUrl": "https://mp.weixin.qq.com/s/uX4398Py8Mx9gujjol8GEw"
+    },
+    {
+      "path": "raw/articles/mozhi-rsi-when-where-how-experience-becomes-structure-2026-11-20.md",
+      "title": "42页综述！RSI的四条进化路线与七阶段生命周期",
+      "sourceUrl": "https://mp.weixin.qq.com/s/re2L_2WP0sgzOzmhlKsX7Q"
+    },
+    {
+      "path": "raw/articles/mozhi-selfcontext-graph-context-self-management-2026-12-04.md",
+      "title": "厦大提出Self-Context，让Agent自己管理上下文，破解长程任务中的记忆难题",
+      "sourceUrl": "https://mp.weixin.qq.com/s/XvDMTe9lZIvc9l7h7WzZzg"
     },
     {
       "path": "raw/articles/mozhi-shellbench-model-vs-harness-53100-runs-2026-11-30.md",
@@ -15681,6 +15746,11 @@
       "path": "raw/articles/palantir-ontology-sql-functions-ga-2026.md",
       "title": "Palantir 又放大招！本体 SQL 转正，企业 Agent 查数变天",
       "sourceUrl": "https://mp.weixin.qq.com/s/pChYCWjTGHu6L-qh3vXH_g"
+    },
+    {
+      "path": "raw/articles/paperagent-fable-5-2-thousand-agent-scaling-fermat-2026-12-05.md",
+      "title": "Anthropic分享内部1000个Agent攻破复杂长任务的最佳实践",
+      "sourceUrl": "https://mp.weixin.qq.com/s/1JhA2uWhSZFMzbLZMZ3R9g"
     },
     {
       "path": "raw/articles/paperagent-hyperharness-personal-agent-harness-2026-12-01.md",
@@ -18826,6 +18896,11 @@
       "path": "raw/articles/tencent-hunyuan-hy3-preview-open-source.md",
       "title": "腾讯混元新里程碑：Hy3 preview 发布开源，Agent 表现全面提升",
       "sourceUrl": "https://mp.weixin.qq.com/s/Bz1XiZrXeYlGGuE6UBdq5A"
+    },
+    {
+      "path": "raw/articles/tencent-hur-memory-governed-agent-memory-invariants-2026-12-03.md",
+      "title": "从0到1，打造Agent记忆系统",
+      "sourceUrl": "https://mp.weixin.qq.com/s/lkeTHZR_XWIQLoIaJfYi7g"
     },
     {
       "path": "raw/articles/tencent-knowledge-harness-practice.md",

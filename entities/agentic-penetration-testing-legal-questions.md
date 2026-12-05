@@ -1,7 +1,7 @@
 ---
 title: "New legal questions: agentic pen testing"
 created: 2026-06-19
-updated: 2026-09-07
+updated: 2026-12-03
 type: entity
 tags: [security, ai-agents, pen-testing, legal, cybersecurity, agent-identity, liability]
 source: [[raw/articles/agentic-penetration-testing-legal-questions]]
@@ -90,21 +90,22 @@ Palo Alto Unit 42 (2025-11) 披露的 **agent session smuggling** 攻击利用�
 
 ### 1990 年法律框架 vs 2026 年技术现实
 
-Computer Misuse Act 1990 的 "authorised person" 概念预设了一个**人类决策者**在**事先确定的授权范围**内行动。Agentic pen testing 打破了这两个假设：^[raw/articles/agentic-penetration-testing-legal-questions.md]
+Computer Misuse Act 1990 的 "authorised person" 概念预设了一个**人类决策者**在**事先确定的授权范围**内行动。Agentic pen testing 打破了这两个假设：^[raw/articles/agentic-penetration-testing-legal-questions.md:25]
 
 - Agent 在运行时自主决定行动范围
 - 授权的边界是模糊的——客户授权"测试我们的系统"，但 Agent 决定具体探测什么
 
-这种 "authorisation gap" 不仅存在于渗透测试，而是所有 agentic AI 部署面临的根本性法律挑战。对于 [[concepts/agent-security-threat-models|Agent 安全威胁模型]] 和 [[concepts/agent-memory-architecture|Agent 内存架构]] 领域，这是一个必须正视的问题。^[raw/articles/agentic-penetration-testing-legal-questions.md]
+CMA Section 1 的犯罪构成围绕"causing a computer to perform a function"是否被授权展开，Section 17(5) 提供授权辩护理由——架构以人为决定主体。^[raw/articles/agentic-penetration-testing-legal-questions.md:25] 当授权主体变成实时决策的 Agent，三个问题同时悬空：客户授权是否延伸到 Agent 自选的行为、能否委托给 agentic testing platform、链条断裂时责任归谁。英国没有判例处理过这些问题；商业合同用 express warranties 声称授权覆盖 Agent 的自主行动，但未经法院检验。^[raw/articles/agentic-penetration-testing-legal-questions.md:25]
 
+合同的能力边界同样清晰：它能点名 prompt injection 风险、在 firm 与 customer 间重新分配民事责任，但不能消除底层可靠性问题，也不能约束 Agent 触及的第三方系统。^[raw/articles/agentic-penetration-testing-legal-questions.md:23] 这种 "authorisation gap" 是所有 agentic AI 部署面临的根本性法律挑战，[[concepts/agent-security-threat-models|Agent 安全威胁模型]] 与 [[concepts/agent-memory-architecture|Agent 内存架构]] 领域必须正视。^[raw/articles/agentic-penetration-testing-legal-questions.md]
 
 ### Agent 身份的"非人类身份爆炸"
 
-文章指出"non-human identities now vastly outnumber human ones"——这在企业环境中已经是现实。每个 agent instance 有 ephemeral identity，measured in seconds。传统的 identity management（LDAP、Active Directory）完全不适用于这种规模和粒度。^[raw/articles/agentic-penetration-testing-legal-questions.md]
+文章指出"non-human identities now vastly outnumber human ones"——这在企业环境中已经是现实。每个 agent instance 有 ephemeral identity，measured in seconds。LDAP、Active Directory 式的传统 identity management 完全不适用这种规模和粒度。^[raw/articles/agentic-penetration-testing-legal-questions.md:33]
 
+具体场景：客户授权一家公司，公司并发 spawn 二十个 sub-agents，谁做了什么、代表谁、有什么权限，事后能否证明？^[raw/articles/agentic-penetration-testing-legal-questions.md:33] 答案分两侧：内部归属要求 audit trail 事后重建哪个 agent 采取了哪个行动；外部冒充更棘手——认证停留在 one-way tokens、shared secrets 或 static credentials 时，敌对行为者可冒充合法 agent，在客户以为已授权的掩护下侦察甚至利用。^[raw/articles/agentic-penetration-testing-legal-questions.md:35]
 
-这对 [[concepts/agent-memory-architecture|Agent 内存架构]] 提出了全新要求：需要可审计的、不可伪造的、可追溯到 human principal 的 agent identity 体系。^[raw/articles/agentic-penetration-testing-legal-questions.md]
-
+冒充向量被放大是因为社会层被剥离：人类冒充者会被 voice、invoicing、LinkedIn 等社会语境拦下，agent 只通过 dashboards 和 API calls 被交互——informal verification 本可生效的地方，验证手段消失了。^[raw/articles/agentic-penetration-testing-legal-questions.md:42] 攻击面已在真实研究中显形：Palo Alto Unit 42（2025-11）披露的 agent session smuggling 把两个合法 agent 间的 cross-agent trust 当作恶意指令的隐蔽通道——协议本身无缺陷，暴露来自"合法 agent 默认互信"。^[raw/articles/agentic-penetration-testing-legal-questions.md:44] OWASP Top 10 for Agentic Applications（2025-12）把 identity 和 delegation 放在中心，前四大风险中三个涉及 tool misuse、privilege abuse 和 supply-chain integrity；它提出的问题——agent 采取有害行动时，能否证明它代表谁、基于什么授权——值得 [[entities/deepmind-securing-future-ai-agents|DeepMind AI Agent 安全]] 实践者当作审计清单。^[raw/articles/agentic-penetration-testing-legal-questions.md:46]
 
 ### 渗透测试作为 Agent 法律问题的"试验场"
 
@@ -115,7 +116,15 @@ Computer Misuse Act 1990 的 "authorised person" 概念预设了一个**人类�
 3. 需要可审计性和可重现性
 4. 已有成熟的合同和监管框架
 
-在这里暴露的问题（authorisation、identity、liability、non-determinism）将适用于所有高风险 agentic AI 部署。^[raw/articles/agentic-penetration-testing-legal-questions.md]
+"旧风险、新交付"强化了试验场定位：大多数风险是 pen-testing 合同处理三十年的旧风险，变的是缓解措施的交付方式——人类凭训练判断停止深挖，Agent 需要 coded rule 在漏洞验证后停止；人类会在目标负载不稳时本能减速，Agent 需要合同化 rate limits 与 automated stop conditions；人类完工时知道自己创建了什么，Agent 完工后要靠别人从 agent 自己的日志重建工作。^[raw/articles/agentic-penetration-testing-legal-questions.md:15]
+
+四个新问题中两个直接落在可审计性轴上。Non-determinism 不是严格 liability 问题——它本身不造成损失——而是 deliverable 问题：复现步骤无法被可靠跟随的报告，在 remediation、保险索赔与监管报告中都是更弱的证据。^[raw/articles/agentic-penetration-testing-legal-questions.md:29] Cross-engagement contamination 则测试合同的诚实度：针对某一客户的 findings 含有该客户特定安全态势的信息，用它们训练随后去测试竞争对手的 agent，是 pen-test 合同从未需要回答的问题；漏洞数据能否被有意义地 anonymised 是技术问题，合同必须建立在诚实回答之上。^[raw/articles/agentic-penetration-testing-legal-questions.md:27]
+
+### 从合同起草到立法模板：改革路径与时间窗
+
+现在起草的合同要么在法院站得住，要么站不住，市场与监管者大约只有一两年宽限期，第一起严重纠纷就会把条文摆上法官面前。^[raw/articles/agentic-penetration-testing-legal-questions.md:50] 行业同时在 engagement letters 与 terms of service 里书写"第一版判例法"；先做对架构的 firms 与 jurisdictions 将获得最持久的优势。^[raw/articles/agentic-penetration-testing-legal-questions.md:52]
+
+立法侧已有相邻领域的可工作模板：Automated Vehicles Act 2024 Sections 47-49 规定，自动驾驶功能启用时人类 user-in-charge 免于 manner-of-driving 类犯罪，liability 转向把车辆放上路的 authorised entity——为 autonomous security services 想象可比架构并不困难。^[raw/articles/agentic-penetration-testing-legal-questions.md:50] 2025-12 英国政府进一步承诺在 CMA 中为 cybersecurity research 建立 statutory defence。^[raw/articles/agentic-penetration-testing-legal-questions.md:50] 最可能的检验场所不是政策而是诉讼：不确定性正被"烤进"工具本身，答案将在判例中浮现——这正是把四个新问题在合同与控制层面提前固化的理由。^[raw/articles/agentic-penetration-testing-legal-questions.md:52]
 
 
 ## 实践启示

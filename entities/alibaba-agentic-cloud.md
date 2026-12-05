@@ -3,7 +3,7 @@
 type: entity
 id: 17356434
 title: 阿里云 Agentic Cloud
-updated: 2026-10-13
+updated: 2026-12-03
 slug: alibaba-agentic-cloud
 tags: [cloud, agent, alibaba, qwen, maas, bailian, skill]
 source: 极客公园
@@ -92,21 +92,31 @@ review_category: practice
 
 阿里云发布 Agentic Cloud 战略，核心判断是**"云的用户不再只是人"**。这一判断意味着人机交互范式正在发生根本性转变——AI Agent 将替代人类成为云服务的主要消费者。对于云厂商而言，这意味着： ^[raw/articles/alibaba-agentic-cloud.md]
 
-- **客户层级上移**：从 IT 负责人到 CEO/董事长，采购决策链路缩短但客单价提升
-- **产品定义重构**：从资源型产品（VM、存储、网络）到能力型产品（任务执行、工作流编排）
-- **竞争维度升维**：从价格竞争（GPU 实例价格战）到生态竞争（谁能承接最多 Agent 流量）
+四层架构（芯片→基础设施→模型→平台）的排布并非产品清单，而是一条自上而下的因果链：真武芯片累计出货 56 万片、覆盖 20+ 行业 400+ 客户，解决算力"从哪来"；Agent Infra 的任务级运行环境隔离、任务级身份鉴权与多模态记忆存储，解决"怎么跑"；Qwen 模型层解决"谁来思考"；百炼的冷启动降低 90%+ 与每分钟拉起 10000 Pod，回答"如何规模化" ^[raw/articles/alibaba-agentic-cloud.md:26-53]。全栈咬合的完整度才是战略意图的真正分量——单一环节领先会被快速追平，芯片到计费的闭环则构成时间维度的护城河。
+
+客户对象的迁移同样说明问题：销售指标从 GPU 销量、客户迁移量，换成了"付费 Token 企业客户数"与"Agent 自主完成闭环比例"，客户直指董事长/CEO/业务负责人，竞争随之从实例价格战升维到"谁能承接最多 Agent 流量"的生态之争 ^[raw/articles/alibaba-agentic-cloud.md:63-69]。这与 [[entities/aliyun-agent-native-cloud|阿里云 Agent Native Cloud]]（让智能体成为企业原生能力）互为印证：阿里系在两条叙事线上同时推进，Agentic Cloud 是其对外基础设施叙事的旗舰表达。
 
 ### Skill 化战略的关键意义
 
 56 款产品 Skill 化是本次发布中最具技术深意的一环。传统云产品的使用门槛在于：人类需要理解 API 文档、掌握调用方式、处理错误异常。Skill 化后，Agent 可以用自然语言描述任务，系统自动解析意图、调用合适的产品组合、处理边界情况。这意味着云厂商从"提供工具"变成"提供完成任务的代理"。^[raw/articles/alibaba-agentic-cloud.md]
 
+工程视角下，这可能是整个战略中工作量最大的部分——原文的关键洞察直言"Skill 化是最大工作量"，56 款产品接口重做「比发新品难得多」 ^[raw/articles/alibaba-agentic-cloud.md:80]；已落地的 OSS Agent、StarOps、Dataworks Agent 只是头部产品，长尾产品的 Skill 化进度才是战略兑现的真实刻度 ^[raw/articles/alibaba-agentic-cloud.md:38-40]。方法论上，这正是 [[concepts/skill-engineering-principles|Skill 工程原则]] 所述"Skill 是 Agent 的可复用能力单元"在云产品维度的实践：把每个云产品的调用知识封装成 Agent 可直接执行的单元，相当于在云上重演一次 SDK/CLI 的抽象升级，只是使用者从人换成了模型。
+
+配套信号是千问云新官网把 200+ 主流模型 API（含 GLM、Kimi、DeepSeek 等竞方模型）打包成 Skills 与 CLI 供 Agent 直接调用——连竞品模型都纳入自己的分发层，说明卡位目标不是模型本身，而是「Agent 调用云」的入口位置 ^[raw/articles/alibaba-agentic-cloud.md:55-59]。
+
 ### 千问开源生态的护城河
 
 53% 的全球开源模型采用率意味着 Qwen 已经成为了 AI Agent 时代的"基础设施"之一。当主流编程 Agent（Cursor、Claude Code、Qwen Code 等）全部支持 Qwen 时，任何基于这些 Agent 的开发都会形成对阿里云推理平台的隐性依赖。这种锁定比任何商业合同都更牢固。 ^[raw/articles/alibaba-agentic-cloud.md]
 
+数字底座：Hugging Face 衍生模型破 20 万个、下载量过 10 亿次，Arena 盲测总榜第一梯队（超越 Kimi-K2.6、DeepSeek-v4-pro、GLM-5.1） ^[raw/articles/alibaba-agentic-cloud.md:43-46]。其经济逻辑是开源模型不直接产生收入，但每一份第三方部署都是推理请求的漏斗——第三方 Agent 默认接入 Qwen 后，推理流量与微调需求自然回流阿里云计费体系，与 [[concepts/open-source-ai-ecosystem|开源 AI 生态]] 描述的「单点工具→完整平台」演进同构。需保持的审慎是：53% 的统计口径原文未说明，护城河的实际深度应以后续季度的推理收入占比验证，而非停留在采用率数字本身。
+
 ### 财务数据的战略密码
 
 FY26 Q4 数据显示 AI 收入占比首破 30%、年化 AI 收入 358 亿，这些数字背后是阿里云对 AI 商业化的押注正在兑现。连续 11 季度三位数同比增长说明 AI 产品已经进入正循环——客户用得越多、留存越好、续费越高。云厂商从"增长放缓的传统业务"转向"高速增长的 AI 业务"，这是资本市场最希望看到的叙事。 ^[raw/articles/alibaba-agentic-cloud.md]
+
+三个数字的内部关系值得拆开：云外部收入增速 40% 是底盘，AI 收入占比 30% 说明增量结构已经切换，而四种计费形态（按 Token / PTU / MU / Batch API）是让这些增量可计量、可对比的前提——按 Token 计费把不可比的任务执行折算成可加总单位，是「从卖资源到卖能力」在财务报表上的映射 ^[raw/articles/alibaba-agentic-cloud.md:48-75]。「按结果付费」仍被官方标注为「演进中」 ^[raw/articles/alibaba-agentic-cloud.md:68]，意味着终极计价单位（一个任务值多少钱）尚无公允度量，效果衡量与责任界定是先于定价的技术问题。观察「Agent 自主完成闭环比例」何时被数值化披露，比收入增速更能预示结果付费的落地时点。「从卖 Token 到卖结果」的战略从来不只是产品叙事：当计价单位从资源变成任务，交付定义权随之上移，云厂商与客户的界面被重新绘制，行业分层的游戏规则面临重新洗牌——这正是 [[entities/agent-从能用到管好中间差了什么]]（从能用到管好）所刻画的行业断层。
+
+**与既有 wiki 知识的关系**：本实体与 [[entities/oz-multi-harness-cloud-agent-orchestration]]（多 Harness 云端编排）、[[entities/看-agentrun-如何玩转记忆存储最佳实践来了]]（AgentRun 记忆存储实践）分别覆盖编排与记忆两个单点，本篇提供的是阿里云全栈战略的顶层框架；基础设施层的任务级隔离与身份鉴权设计，又与 [[entities/cong-anthropic-dao-googleagent-skills-zhengzai-jinru-sheji-moshi-jieduan]]（Skills 设计模式）形成互证。
 
 ## 实践启示
 

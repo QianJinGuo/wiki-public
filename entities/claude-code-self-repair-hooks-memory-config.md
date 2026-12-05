@@ -8,7 +8,7 @@ review_recommendation: strong
 review_stars: 4
 date: 2026-05-27
 created: 2026-05-28
-updated: 2026-11-30
+updated: 2026-12-03
 tags: [claude, claude-code, hooks, memory, claude-md, self-improvement, workflow]
 type: entity
 provenance_state: synthesized

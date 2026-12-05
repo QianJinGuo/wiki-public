@@ -2,7 +2,7 @@
 
 title: "AP2 协议实测：Mandate 机制、Task 状态机与多 Agent 支付"
 created: 2026-06-26
-updated: 2026-09-07
+updated: 2026-12-03
 type: entity
 tags: [ap2, agent-payments, agentic-commerce, mandate, sd-jwt, a2a-protocol, task-state-machine, google, ecdsa, multi-agent]
 sources: [raw/articles/ap2-agent-payments-protocol-hands-on-analysis]

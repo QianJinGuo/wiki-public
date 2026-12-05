@@ -2,7 +2,7 @@
 
 title: "Anthropic Claude Fable 5.1 / Mythos 5.1 发布"
 created: 2026-09-03
-updated: 2026-11-07
+updated: 2026-12-06
 type: entity
 tags: [anthropic, claude, fable, mythos, model-release, benchmark, safety, protein-design, cybersecurity]
 sources: [raw/articles/anthropic-claude-fable-5-1-mythos-5-1-2026]
@@ -80,6 +80,18 @@ Terminal-Bench-Science 0.1 从 24.7% 跃升至 52.6%（接近翻倍），是全�
 ### EFS 把数据主权落到基础设施层
 
 Enterprise Frontier Safeguards 不是"承诺不保留数据"的合同条款，而是把存储位置移到客户完全控制的云基础设施——等效零数据保留，但信任对象从 Anthropic 的承诺换成了客户自己的基础设施。合作伙伴名单（Jane Street、Millennium、IMC 等金融机构）暗示这正是受监管行业采用前沿模型的合规解法；EFS 分阶段推出前的过渡期用零数据保留选项衔接。 ^[raw/articles/anthropic-claude-fable-5-1-mythos-5-1-2026.md:19]
+
+### 降价的第二层：effort 分级作为成本调度器
+
+Fable 5.1 的默认 effort 并不统一：Claude Code 默认 High，Claude Cowork 与 Claude.ai 默认 Medium，且 Low/Medium effort 下成绩"接近或超过 Fable 5"。这实际上把"同一模型、多种有效价格"做成了运行时旋钮——交互式产品用低 effort 吃满降价（与 cache read 降价叠加构成约 25% 的典型降幅），高难度任务才升到 High effort（Terminal-Bench 4.0 上 Mythos 60.9% 高于 Fable 的 55.8%，说明高 effort 档位有真实增量）。effort 分级与缓存降价共同构成完整的成本调度栈：缓存回答"上下文重读多少钱"，effort 回答"想多深多少钱"，两者都把算力预算的决策权移交给调用方。 ^[raw/articles/anthropic-claude-fable-5-1-mythos-5-1-2026.md:25] 对照线上的 Opus 5 为 52.3%，即 5.1 代在可调档位下已越过上代旗舰。 ^[raw/articles/anthropic-claude-fable-5-1-mythos-5-1-2026.md:32]
+
+### 基准口径：生产级防护开启下的跑分
+
+Benchmark Results 表脚注写明 Fable 5.1 的全部成绩在开启生产级安全防护的条件下评估——这不是中性脚注。安全误报减少 60% 与防护开启同时成立，意味着这一代的能力分数与安全包络不再此消彼长：防护更严的同时分数仍在涨。对采购方，推论是表中对手（Opus 5、GPT-5.6 Sol）未必在同等防护强度下评测，跨模型对比隐含口径差；对行业，推论是"safeguards 默认开启且仍是 SOTA"正在成为前沿发布的隐性门槛——安全能力从合规成本转变为可以写进基准表脚注的产品特性。 ^[raw/articles/anthropic-claude-fable-5-1-mythos-5-1-2026.md:41]
+
+### 证言的证据分层：全部指向长时程自主任务
+
+合作伙伴证言内部有清晰的证据分层：Cognition（发布日把 Devin 的 Opus 5 流量迁往 Fable 5.1）是替代性切换的强信号；Millennium（发现工程师数年未解的罕见崩溃根因）与 MongoDB（约三天构建复杂原型并无人值守运行数小时）是长时程自主任务的直接证词；Red Hat（被测的每个坏构建都正确定位根因）与 IMC（研究套件新最佳成绩）偏向可复现的批量验证；Every 的"Fable 级智能、Opus 级价格、Sonnet 级速度"把性价比压缩成一句采购口径。证言簇整体指向无人值守、数小时级任务，与 AutomationBench 从 17.1% 到 31.4%（接近翻倍）的基准跳变互相印证。 ^[raw/articles/anthropic-claude-fable-5-1-mythos-5-1-2026.md:66-71] 其中"数年未解"与"无人值守数小时"两个时间量级，正是官方对 coding、knowledge work 与 long-running problem-solving 新标准主张的具体注脚。 ^[raw/articles/anthropic-claude-fable-5-1-mythos-5-1-2026.md:25]
 
 ## 实践启示
 

@@ -2,7 +2,7 @@
 title: "Claude、GLM、GPT谁才是真正的AI软件工程师？首个持续更新Visual Spec-to-App Benchmark发布"
 type: entity
 created: 2026-07-06
-updated: 2026-08-01
+updated: 2026-12-03
 tags: [wechat, ai, coding-agent, benchmark, software-engineering, web-development, llm-evaluation]
 rating: v6c4
 sources:
@@ -97,19 +97,25 @@ Coding Agent 的竞争已经从模型竞争演变为"模型 + Harness"的系统�
 
 ## 深度分析
 
-### 从"谁更会写代码"到"谁更会开发产品"
+### 从"谁更会写代码"到"谁更会开发产品"：评测前提的更换
 
-VISTA 的提出标志着 AI 软件工程评估的一个关键转折点。传统代码评测（Code-Centric Evaluation）关注的是代码是否正确、语法是否规范；而产品评测（Product-Centric Evaluation）关注的是最终产品能否真正交付使用。这要求 Agent 具备更全面的能力：视觉理解 → 组件分解 → 框架选择 → 交互实现 → 调试修复。VISTA 的 DOM-Grounded Evaluation 确保了一个组件只有**位置正确且功能正确**才能获得高分。^[raw/articles/claudeglmgpt谁才是真正的ai软件工程师首个持续更新visual-spec-to-app-benchmark发布.md]
+VISTA 最深层的变化不在题库规模，而在前提本身：它把"评测什么"整个换掉了。SWE-bench 一类评测回答的是"给定一个带缺陷的仓库，Agent 能否修好"；而真实软件开发的起点是一份 PRD 和一张设计稿，开发者面对的是空白项目而非待修复代码。VISTA 顺势把任务重构为一条完整开发链路——理解需求、分析布局与组件层次、选择开发框架、实现页面与交互、启动应用、失败时调试修复——并刻意与传统 Design-to-Code 拉开距离：目标不是一张静态页面，而是一个可运行、可交互的多页面应用。^[raw/articles/claudeglmgpt谁才是真正的ai软件工程师首个持续更新visual-spec-to-app-benchmark发布.md:103-118]
 
-### "模型 + Harness"系统竞争的含义
+评测机制上，DOM-Grounded Evaluation 的"定位分 × 行为分"相乘结构本质是一个反作弊设计：视觉上合理却不可交互的"画出来的按钮"、缺失的控件、错位的组件、塌陷的页面结构，在这一步都会被扣分——而这些恰是纯图像相似度指标系统性漏掉的失败模式。它把"长得像"与"真正能用"拆成两个独立计分的维度，最终回答的问题从"生成质量高不高"变成"这个应用能不能真正交付给用户使用"。^[raw/articles/claudeglmgpt谁才是真正的ai软件工程师首个持续更新visual-spec-to-app-benchmark发布.md:204-242]
 
-同一模型在不同 Harness 下的表现差异表明，**工作流设计和工具调用策略正在成为比模型本身更具区分度的因素**。这与 Harness Engineering 范式的基本观点高度一致——Agent 系统的工程化质量决定了模型能力的实际落地效果。参见 [[entities/harness-engineering-2026-why-it-matters|Harness Engineering 的核心地位]] 和 [[entities/agent-harness-综述同一个模型为什么做出来的-agent-差这么远|Agent Harness 综述]]。^[raw/articles/claudeglmgpt谁才是真正的ai软件工程师首个持续更新visual-spec-to-app-benchmark发布.md]
+### "模型 + Harness"系统竞争的深层含义
 
+VISTA 排行榜上的评测对象不是孤立的模型，而是"模型 + 开发 Harness"组成的完整系统：同一模型在不同 Harness 下表现不同，意味着工作流设计、工具调用与执行策略已升级为与模型能力同阶的变量，竞争单位从"模型能力"迁移到"工程能力"。这对实践者是双向信号：选型时不应问"哪家的旗舰模型最强"，而应问"哪个模型 + Harness 组合在我的任务形态上最优"；自建 Agent 时，Harness 层的工程优化（上下文管理、验证回路、重试与恢复策略）往往是比更换模型性价比更高的提升路径。参见 [[entities/harness-engineering-2026-why-it-matters|Harness Engineering 的核心地位]] 与 [[entities/agent-harness-综述同一个模型为什么做出来的-agent-差这么远|Agent Harness 综述]]。^[raw/articles/claudeglmgpt谁才是真正的ai软件工程师首个持续更新visual-spec-to-app-benchmark发布.md:54-69]
 
-### 与现有评估体系的互补性
+### 工程"风格"的分化：质量、速度、成本与流程行为
 
-VISTA 填补了现有 Benchmark 的空白：SWE-bench 评测代码修复能力，RoadmapBench 评测长周期开发，VISTA 评测视觉驱动的从零开发能力。三者共同构成了 Coding Agent 评估的完整拼图，分别覆盖不同能力维度——这与 [[entities/roadmapbench-long-horizon-agentic-software-development-benchmark|RoadmapBench 长周期开发评估]] 中讨论的"评估体系需要多维度覆盖"的观点一致。^[raw/articles/claudeglmgpt谁才是真正的ai软件工程师首个持续更新visual-spec-to-app-benchmark发布.md]
+成本维度揭示了单一排行榜掩盖不了的事实：最好的不是最快的，也不是最省的。fable-5 以约 75 万 Tokens/任务换取最高综合得分，GLM-5.2 约 30 万，GPT-5.5 以约 28 万 Tokens 拿到接近领先的质量——三者构成的不是名次序列，而是一条清晰的质量-成本前沿。对应到真实工程决策：质量关键场景选"贵而准"，大批量、成本敏感的任务选"省而稳"，不存在普适冠军。^[raw/articles/claudeglmgpt谁才是真正的ai软件工程师首个持续更新visual-spec-to-app-benchmark发布.md:64]
 
+更有信息量的是流程级行为分析。VISTA 把每次开发拆解为上下文检查（Inspect）、代码编写（Write）、结果验证（Verify）、错误恢复（Failure Recovery）四类阶段，观察到稳定的行为差异：Claude 系列倾向反复检查上下文、失败后重新诊断再继续开发；GPT 系列修复路径更多样，在验证与错误恢复之间切换更频繁。这把"模型工作风格"从轶事变成可测量的行为分布，也为 Harness 调优给出直接抓手——对反复检查型组合减少冗余的上下文回读，对跳变型组合加强验证闸门。^[raw/articles/claudeglmgpt谁才是真正的ai软件工程师首个持续更新visual-spec-to-app-benchmark发布.md:297-312]
+
+### 评估方法论的双重贡献：反污染设计与 Living Benchmark
+
+VISTA 对评测方法论的两个贡献超出了"又一张排行榜"的范畴。其一是反污染的数据构造：不从互联网网页出发（HTML/CSS/JS 早已大量进入训练数据，直接抓取真实网页会系统性高估模型表现），而以 Figma 设计稿为起点，用渲染截图加裁剪后的结构化 JSON 作为 Ground Truth；五种 Prompt Conditions（从纯文本逐步叠加截图与 Figma 结构信息，再交叉固定/自由技术栈两种模式）进一步构成一组系统消融，可定量回答"截图带来多少增益、Figma 结构信息是否真有价值、技术栈约束伤害多大"。其二是 Living Benchmark 形态：承认 Coding Agent 的迭代速度远快于论文周期，用持续刷新的在线排行榜记录能力演进，替代一次性静态实验。前者保证数据侧的严谨性，后者保证结论侧的时效性。^[raw/articles/claudeglmgpt谁才是真正的ai软件工程师首个持续更新visual-spec-to-app-benchmark发布.md:143-189,322-332] 在评估版图上，SWE-bench 覆盖仓库修复（参见 [[entities/swe-bench-agent-evaluation|SWE-bench Agent 评估]]），RoadmapBench 覆盖长周期开发（参见 [[entities/roadmapbench-long-horizon-agentic-software-development-benchmark|RoadmapBench 长周期开发评估]]），VISTA 补上"视觉驱动的从零构建"一格，三者共同构成多维度覆盖。
 
 ## 实践启示
 

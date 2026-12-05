@@ -3,7 +3,7 @@
 
 title: "基于 AWS 示例项目，展示如何将 OpenClaw 迁移为基于 Amazon Bedrock AgentCore 的多租户 Serverless 架构"
 created: 2026-05-16
-updated: 2026-09-10
+updated: 2026-12-03
 type: entity
 tags: [agent, openclaw, aws, architecture, ai]
 sources:
@@ -175,12 +175,30 @@ PowerShell ^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md]
 *   [第六篇：清理资源与总结展望](https://aws.amazon.com/cn/blogs/china/using-amazon-bedrock-agentcore-openclaw-multi-6/?p=bl_ar_l=5)
 
 ## 深度分析
-本文是 OpenClaw → Bedrock AgentCore 迁移系列的第五篇，聚焦于**消息渠道接入与端到端验证**，是整个迁移路径的"最后一公里"。从架构视角看，这一阶段完成了两个关键转变： ^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md]
-**从端口监听到 Webhook 回调**：传统 OpenClaw 的 Gateway 直接在服务器端口上监听 IM 平台的推送，这种模式在 Serverless 环境下无法复用。迁移后，Telegram 和飞书都通过各自平台的 Webhook 机制将消息推送到 Amazon API Gateway，再由 Router Lambda 分发。这一设计将"消息接收"从应用层解耦到网关层，实现了真正的无状态接入。 ^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md]
-**安全模型的升级**：原有的 `auth-profiles.json` 本地存储模式存在明显的密钥泄露风险。迁移后，所有渠道凭证统一管理于 AWS Secrets Manager，Router Lambda 和容器运行时通过 IAM 权限按需读取，无需在代码或配置文件中明文存放凭证。白名单机制（`registration_open=false` + DynamoDB ALLOW 记录）进一步将访问控制细化到用户粒度。 ^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md]
-**microVM 内三进程协作模型**揭示了容器内部的精细分工：Contract Server 作为入口代理（承担健康检查、凭证轮换、工作区同步），OpenClaw 作为真正的业务进程，Bedrock Proxy 作为协议翻译层。这种职责分离使得每个组件可以独立演进（例如 Proxy 的替换不需要改动 OpenClaw 本身），也便于独立扩缩容。 ^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md]
-端到端验证表格的设计逻辑值得借鉴——每条测试用例都映射到具体的架构组件和改造维度，这种"验证即文档"的方法让非作者也能快速理解迁移的完整覆盖范围。 ^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md]
 
+本篇是 OpenClaw → Bedrock AgentCore 迁移系列的第五篇，处理迁移的"最后一公里"：基础设施与运行时已就绪，剩下的问题是——IM 消息如何流进来、AI 回复如何流出去、运维如何确认整条链路真的在工作。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:20-23]
+
+### 一、渠道接入：同一个 webhook 模式下的两种信任模型
+
+Telegram 与飞书表面上都是"平台把事件推到 API Gateway 的 webhook 端点"，配置流程却暴露了两种截然不同的信任模型。Telegram 极简：BotFather 拿 Token、存入 Secrets Manager、脚本调 setWebhook 注册回调并传 secret_token 做签名验证，三步完成。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:24-58] 飞书则把企业级约束全部显性化：5 个细粒度权限逐个开启、事件以 AES-256-CBC 加密、Verification Token 验证来源、应用发布还要企业管理员审批。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:65-85] 这说明 webhook 接入从来不是统一模式——每个 IM 平台都在回调之上叠加自己的认证/加密/审批层。示例项目的对策是把异构性全部吸收进 Router Lambda（其已内置飞书解密与验证逻辑），核心 Agent 进程完全不感知平台差异：异构性收敛在边界层，内核保持纯粹。
+
+另一条主线是身份门控：默认 `registration_open=false`，只有 DynamoDB 白名单里有 `ALLOW#telegram:xxx` 的用户能用 Bot，Telegram 用纯数字 user ID、飞书用 `ou_` 前缀 open_id 各自入册。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:53-58] 有趣的是飞书 open_id 的获取路径本身就依赖可观测性——被拒消息会在 Router 日志里留下 open_id，从日志反查身份。这套"白名单 + 凭证托管"组合是传统 `auth-profiles.json` 本地文件模式的安全升级，与 [[concepts/agent-security-architecture]] 的集中托管思路及 [[entities/enterprise-openclaw-security-deploy-architecture-guide]] 的生产安全面相呼应。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:43]
+
+### 二、microVM 三进程协作：协议垫片是迁移的省力杠杆
+
+八节开头的进程表是全系列信息量最大的片段之一，三个进程的分工暗含迁移的核心策略。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:104-112] **Contract Server（管家）**负责健康检查、请求路由、S3 工作区同步，以及 STS 限制版凭证的每 45 分钟轮换；OpenClaw 启动完成前，还由内置 Lightweight Agent 临时应答，把冷启动窗口变成"等待但有响应"。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:110] **OpenClaw（主力）**启动后接管请求，17 个内置工具与 5 个社区技能原样运行。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:111] **Bedrock Proxy（翻译官）**把 OpenClaw 原生的 OpenAI 格式调用翻译为 Bedrock ConverseStream，并顺路注入 Guardrails。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:112]
+
+三进程模型真正揭示的是这次迁移的省力杠杆：OpenClaw 二进制几乎未被改动，云化代价由两个外围进程承担——Contract Server 管生命周期与凭证，Proxy 管协议与策略。这正是 Replatform（而非重写）的实现方式：协议垫片让"换模型后端"成为独立可替换的组件问题；Guardrails 在 Proxy 层注入而非改 Agent 代码，安全策略便可独立于 Agent 版本演进。microVM 的隔离语义与 [[concepts/agent-sandbox]] 的"每会话独立执行环境"同构，而 45 分钟一轮的限时 STS 凭证则结构性消除了长驻服务器上"凭证长期有效"的隐忧。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:110]
+
+### 三、验证即文档：测试矩阵绑定架构改造点
+
+八节的"测试常用功能"表容易被当作操作手册略读，实际是一份架构映射文档：每行用户动作同时标注"测试什么能力"与"涉及的迁移改造点"——web_search 对应 VPC+NAT、图片问答对应 S3+多模态、write_user_file 对应持久化 Refactor、list_user_files 对应 Per-User 前缀隔离、create_schedule 对应 EventBridge 定时任务。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:120-128] 五条消息覆盖网络、存储、持久化、隔离、调度五个维度，任何一条失败都能直接定位到具体组件。可复用的方法论是：迁移验收用例不应只测"功能可用"，而应逐条绑定架构改造点，让测试矩阵成为迁移范围的活文档。冷启动的处理同属此列——首条消息触发 microVM 创建，约 10-15 秒后 Lightweight Agent 先响应，后续消息不再重建。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:113-119] 用临时应答把不可控的平台延迟转化为可预期体验，而不是让用户面对静默，这类平台级延迟应作为 Serverless Agent 产品 UX 的一等公民来设计。
+
+### 四、可观测性三视角：排错、运行时与成本各归其位
+
+九节把监控拆成三个视角，恰好对应三个故障域。Router Lambda 日志覆盖消息完整旅程（webhook 验证→调用 AgentCore→响应返回），是路由排错第一站；AgentCore 容器日志暴露 microVM 内部行为，是运行时排错入口；Token Analytics 大盘把 Bedrock 调用日志经 Token Metrics Lambda 汇入 DynamoDB 与 CloudWatch，回答"这次对话花了多少钱"。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:129-139] 分层暗示的运维原则是：先定位故障域（路由/运行时/成本），再进对应视角，而非在单一日志流里大海捞针。这与 [[concepts/llm-observability-4-layer-model]] 的多视角框架相合。
+
+DynamoDB `openclaw-identity` 表的五种记录同样值得注意：`CHANNEL#`（渠道映射）、`USER#`（用户信息）、`SESSION`（会话）、`ALLOW#`（白名单）、`CRON#`（定时任务）。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md:140-142] 一张表同时承担身份、授权、会话与调度四类状态，是 Serverless 下"用受管存储替代进程内存"的必然结果——传统 OpenClaw 的状态散落在单机文件里，如今状态从进程私有变成控制台可见，整机状态模型一次浏览即可审计。成本侧同理：没有 per-message 的 Token 归集，Serverless Agent 的成本只是月末账单上的黑盒数字，这与 [[concepts/ai-cost-optimization-framework]] 的度量先行原则一致。
 ## 实践启示
 1. **优先配置 Telegram 再飞书**：如果时间有限，优先验证 Telegram 渠道（步骤最少），确认端到端链路畅通后再投入飞书配置。飞书的加密策略（Encrypt Key + Verification Token）和发布审批流程会使调试周期显著拉长。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md]
 2. **凭证写入先于脚本运行**：Telegram 的 `setup-telegram.sh` 和飞书的 `setup-feishu.sh` 依赖 Secrets Manager 中已就绪的凭证。错误顺序（先跑脚本再填凭证）会导致脚本执行失败，需要重新运行。^[raw/articles/using-amazon-bedrock-agentcore-openclaw-multi-5.md]

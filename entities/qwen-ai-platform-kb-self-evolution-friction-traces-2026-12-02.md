@@ -1,7 +1,7 @@
 ---
 title: "摩擦轨迹驱动的知识库自进化：千问AI平台 adkit 体系实践（轨迹→识别→晋升→评估→自改进）"
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-05
 type: entity
 tags: [qwen, alibaba, knowledge-base, self-evolution, friction-traces, e1-e6-promotion, evaluator-optimizer, brain-hand-separation, watchdog, multica, rsi, adkit]
 sources: [raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02]
@@ -43,6 +43,33 @@ span（一次 LLM/工具调用）是存储粒度不是人机交互单位；按**
 ## 七、成效与经验
 
 截止 11 月：自动提交 PR 38 个、人工评审合入 15 个、**纠正+补充摩擦日均 20+ → ≤5 次/日**。四经验：①摩擦数据是最好的需求来源（1518 条中 43% 上下文管理全部来自真实纠正——"用户不会主动说知识库缺什么，但会在对话中用纠正行为暴露缺口"，比问卷可靠）；②宁缺毋滥优于多多益善；③按对话轮还原而非 span；④资产进化是螺旋上升（1518 条分批处理，每处理一批下一轮同类摩擦减少）。展望：完整 6 层体系围绕 **RSI**（递归式自我改进）持续建设，人的核心注意力与领域经验仍是自改进核心参与者。^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md]
+
+## 深度分析
+
+### 摩擦数据的双重身份：需求来源与效果指标同源
+
+同一数据流用了两次：上游当需求来源——1518 条摩擦点中 43% 上下文管理全部来自真实纠正，用户用纠正行为暴露知识缺口^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:226-227]；下游当效果指标——纠正+补充摩擦日均 20+ 降到 ≤5 次/日^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:216-217]。输入与 KPI 同源，螺旋上升^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:232-233]因此逐批可自证。代价是信号饱和：摩擦降至 ≤5 后原料同步变稀，须靠更深摩擦或跨模块复制续速。
+
+### 知识库既是解药也是病灶：错误条目主动制造摩擦
+
+轨迹样本里藏着反转：某轮纠正的根因是「知识库自己的术语表也写错了」（底纹词/氛围词关系写成「搜索框下方」），AI 是被 KB 已有的错误条目带偏的^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:56]。可见上下文管理摩擦不止「缺失」还有「错误」——错误条目以权威姿态参与检索、主动制造新摩擦，KB 既是解药也是病灶。入库侧 E5 非重复门槛与四档分检「疑似重复转人工」^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:99-126]正是防御。
+
+### 语义判断与机械校验的分工边界贯穿全链路
+
+四个环节共享一条纪律：能确定性的不交给模型。摩擦识别拒绝关键词命中，逐轮对照用户意图/AI 行为/工具调用三源做语义判断^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:65-68]；晋升第二道闸门（去重/权威序/编号防撞）明确「脚本执行，不依赖模型」^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:124-126]；事件过滤 Fast Path 规则先滤绝大部分噪音，Slow Path 才交给 LLM^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:177-178]；质量对靠评审者与分析者分开 context 兜底。
+
+### 状态外置的选型复利：一次平台选择服务三个子系统
+
+脑手分离的关键决策不在「上不上云」，而在状态放哪：直接搬云端沙箱会引入容器离线、会话丢失；解法是云端只跑无状态 Agent Loop，重状态执行环境+状态外置到 Multica、daemon 关联^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:195-199]（思路源头 [[entities/anthropic-claude-managed-agents-platform-2026|managed-agents]]）。选 Multica 的复利：一个平台同时服务主子 issue 追踪、7×24 状态底座、autopilots 哨兵巡检，而阶梯式异常恢复^[raw/articles/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02.md:181-205]本身也是 Fast-Path 优先设计。
+
+## 实践启示
+
+1. 效果指标复用摩擦来源：输入与 KPI 同源，闭环逐批自证。
+2. 知识库纠错与补缺同级：错误条目以权威姿态制造摩擦，闸门须含冲突检测。
+3. 确定性判定不依赖模型：脚本管去重/编号/过滤，模型只做语义分类，人只裁决模糊案例。
+4. 语义拿不准即不入库：无明确「层/子类+摩擦类型」对应则放弃，宁缺毋滥。
+5. 7×24 先状态外置再谈沙箱：无状态 Loop+外置状态+daemon，比整体搬云更稳。
+6. 评审者与分析者分开 context：共用上下文就是自己给自己盖章。
 
 ## 与相关实体的关系
 

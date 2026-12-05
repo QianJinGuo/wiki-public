@@ -1,7 +1,7 @@
 ---
 title: "从 Spec 到损失函数 真正会用 AI Agent 的人 已经在设计循环 高可用架构"
 created: 2026-08-01
-updated: 2026-11-30
+updated: 2026-12-03
 type: entity
 tags: ['raw', 'article']
 sources: [raw/articles/2026-06-12-从-Spec-到损失函数-真正会用-AI-Agent-的人-已经在设计循环-高可用架构]

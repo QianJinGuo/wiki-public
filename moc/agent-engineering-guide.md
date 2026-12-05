@@ -2,7 +2,7 @@
 title: Agent 工程全景指南
 type: moc
 created: 2026-06-18
-updated: 2026-11-25
+updated: 2026-12-03
 tags: [agent, harness, loop-engineering, memory, sub-agents, architecture]
 description: Agent 工程从入门到精通：harness 设计、循环工程、记忆系统、子 Agent 编排、自改进闭环。
 ---
@@ -67,6 +67,14 @@ description: Agent 工程从入门到精通：harness 设计、循环工程、�
 - [[entities/agent-architecture-harness-new-backend|Harness 正在成为新的后端]]。
 - [[entities/harness-pilot-claude-code-plugin-yangtong-2026-06-17|Harness Pilot：Claude Code Plugin]]。
 - [[entities/ssd-spec-driven-development-harness-asd-shuge-2026-06-17|SSD：Spec-Driven Development Harness]]。
+
+## 2026-12 新入库：知识自进化与业务闭环
+
+- 先读 [[entities/qwen-ai-platform-kb-self-evolution-friction-traces-2026-12-02|摩擦轨迹驱动的知识库自进化]] — 把用户的纠正行为变成一等数据源：4190 轮对话 → 1518 条摩擦点 → E1-E6 晋升门禁 → 独立 Agent 对抗审查 → PR 合入，摩擦日均 20+ 降到 ≤5。harness 铺完之后的“运营层”答案。
+- 再读 [[entities/taobao-e2e-requirement-expert-agent-four-layer-2026-11-25|端到端需求专家 Agent]] — 同一原则的研发流程实现：四层闭环 + 三仓库制，过程事实留项目记忆、结项审视后才蒸馏进长期 wiki（“不直接升级”）。
+- 治理视角补 [[entities/tencent-octop-memory-five-stage-2026-11-27|Octop Memory 五环节]] — 写入→提炼→晋升→召回→维护；“库提供原子能力，宿主决定产品策略”。
+- 业务闭环看 [[entities/taobao-semantic-layer-dsl2sql-agent-superdata-2026-11-27|淘宝语义层 + Agent 阵列]] — 语义层/DSL2SQL/Agent-SuperData 三基座与“已确认/待确认/受阻”三态回传。
+- 营销场景看 [[entities/aliexpress-huobu-subsidy-multi-agent-lifecycle-2026-11-23|AE 货补 Multi-Agent]] — 主 Agent 按国家托管选品/策略/预算/活动，数值计算交算法、配置生效由现有系统校验。
 
 ## 相邻 MOC
 

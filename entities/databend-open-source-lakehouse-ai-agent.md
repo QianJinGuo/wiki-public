@@ -1,7 +1,7 @@
 ---
 title: "Databend — 开源云原生湖仓（Snowflake-like），面向 AI 的多模态一体化数仓"
 created: 2026-06-30
-updated: 2026-09-14
+updated: 2026-12-04
 type: entity
 tags:
   - databend
@@ -87,21 +87,21 @@ Databend Cloud on AWS 架构 ^[raw/articles/databend-on-aws-ai-multimodal-lakeho
 
 ## 深度分析
 
-### Agent 负载为何不同于 BI 负载
+### Agent 负载为何不是另一种 BI：性能契约被重写
 
-BI 是少量大查询、可排队的分析负载，可为吞吐牺牲尾延迟；Agent 负载相反——一次推理触发数十条轨迹写入与多轮记忆召回，以高频小点查为主，随对话量瞬时起落。延迟预算是秒级而非分钟级，写进去的数据必须立刻参与召回；而"先建模、再导入、再定时刷新"的传统链路，在这里会表现为"对话早已结束，记忆还没落库"。 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md]
+BI 数仓的默认契约是“少量大查询、可为吞吐牺牲尾延迟”，Agent 负载把这个契约倒了过来：一次会话内密集产生轨迹写入与记忆召回，读写都是小而快的点操作，且随会话量瞬时起落。原始素材给出的量级是：头部大模型公司的轨迹底座日均数百 TB 写入 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:41-48]，记忆条目到百亿级时跨系统召回成为瓶颈 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:52-59]。p99 从 9.3 秒压到 0.85 秒不是“更快”，而是越过可用性阈值——对话式交互等不起 9 秒；写入侧同样苛刻，落库的轨迹要立刻参与 Eval 与归因，“先建模、再导入、再定时刷新”的传统链路在这里表现为“对话已结束、记忆还没落库”。这解释了 Task + Stream 实时增量入库为何被列进核心能力矩阵而非附属功能 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:27-35]：在 Agent 场景，入库延迟就是功能延迟；数百 TB/天的写入吞吐本身成了一等指标，小时级批处理窗口在这个量级下直接不可用。
 
-### 多模态数据与 schema-on-read
+### 一份数据的多模态收敛：收益、代价与验证边界
 
-Agent 数据天然不规整：轨迹是深度嵌套 JSON，工具参数随版本漂移，图像视频只以"对象存储路径 + 元数据"出现。若先定 schema 再入库，每次提示词变更都变成一次建模排期。Databend 把半结构化类型当一等公民，原生存取任意 JSON、库内清洗抽取，再把高频路径固化为虚拟加速列与倒排索引——灵活性保留，检索性能靠物化拿回；图像视频本体不进引擎，只有元数据与向量进表。
+核心主张是结构化数据、JSON、向量、全文索引共存于对象存储之上，由同一 SQL 引擎处理 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:27-35]；反面是“湖仓 + 独立向量库”的分裂形态——数据存两份、检索跨系统两跳、过滤条件与相似度难以在同一执行计划内对齐 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:52-54]。峰会 Demo 把收敛收益定量化：Memory Recall 单表方案 p99 9.3 秒 → 0.85 秒、年成本 31.5 万 → 3.7 万美元 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:56-59]；Trace 侧同一份数据复用于 Eval、Replay、归因与训练反馈，VARIANT 原生存取加库内 json_transform 省掉外置清洗管道 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:41-48]。成本差异的机制不在存储单价，而在省掉的跨系统副本与两跳协调开销。代价同样真实：倒排与向量两类索引都要自研做扎实，负载隔离与容量规划在素材中只字未提。Agent 数据天然不规整——轨迹是深度嵌套 JSON，工具参数随版本漂移——先定 schema 再入库会把每次提示词变更变成一次建模排期；schema-on-read 先入库、再把高频路径固化为加速列与倒排索引，灵活性保留、性能靠物化拿回。验证边界必须诚实标注：以上数字全部是厂商峰会上的单场景对照，不是公开基准——素材里没有 TCO 明细表、没有第三方 benchmark、没有百亿条目下的表规模与硬件配置，复现条件未知；1/8 成本宜作量级参考，不宜作采购承诺。
 
-### 架构取舍：一体化引擎 vs 湖仓 + 独立向量库
+### 成本定位与开源叙事：把数字可信度和架构自由度分开评估
 
-"数据湖 + 独立向量库"要写两份原文、检索跨系统两跳，过滤条件与向量相似度难在同一执行计划里对齐。Databend 把倒排与向量索引放进同一个 Rust 引擎、同一张表，让过滤、召回、匹配收敛为一条 SQL；p99 9.3 秒 → 0.85 秒、年成本 31.5 万 → 3.7 万美元，本质是省掉跨系统副本与协调开销。代价是两类索引都得做扎实，且社区规模远小于 Trino/Snowflake、企业级治理与生态成熟度待验证——宜定位为"内核可控、退出路径明确"的底座，而非默认答案。
+素材给出两个成本数字：Memory Recall 年成本约降至 1/8 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:56-59]，沉浸式翻译日志平台预计计算与存储成本降低 80% ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:63-69]。共同属性是厂商口径加“预计/对照”，而非审计后的 TCO：没有单价、没有负载假设、没有与 Snowflake/Trino 的同负载比价；“预计降 80%”只给了方向没给基线，案例未披露原成本结构，省掉的 Kafka/Airflow 运维人力也没有折算。本 wiki 竞品定位节中“Snowflake-like 但更开放、成本模型更透明”的叙事，在原始素材中只是定位陈述而非数据论证。开源真正买到的是架构自由度：数据落在 S3 开放格式上，引擎只是可替换的计算层，退出路径明确 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:19-23] ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:73-75]；没买到的是企业级治理、审计与生态成熟度。反过来，一旦管线、任务编排和下游消费都建在这套引擎的方言上，“可替换”就只剩数据层——SQL 方言与 Task/Stream 语义会成为新的引力中心，退出成本要按“重建管线”而非“换存储”来估。评估顺序应当是：先用自有真实负载复测延迟与成本，再决定“替代 Snowflake”的定位是否成立。
 
-### AWS 集成的实际形态
+### Agent 时代的数据基础设施：MCP 与 AI UDF 只解决了入口
 
-S3 是开放数据基石（开放列式格式留出迁移出口），Graviton 提供性价比算力，Bedrock 与 Lambda 让 AI 处理以库内自定义函数完成，MCP 让 Agent 以协议查询。真正减少的是组件数量：从"日志/向量 → 消息队列 → 调度器 → 数仓"收敛为"写入 → S3 → Task + COPY INTO"，特征迭代从"天级"到"分钟级"。MCP 打通的只是查询入口，不等于权限、审计与多租户的完备。 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md]
+峰会主题 “Agentic Now, Go Build” 把智能体数据平台推上台面 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:11-17]，Databend 的回应是一套 Agent-Ready 组合：S3 数据基石、Graviton 性价比算力、Lambda/Bedrock 集成的库内 AI UDF、MCP 协议查询 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:19-23]。这组合真正收敛的是组件数量：传统“日志/向量 → 消息队列 → 调度器 → 数仓”的多系统特征工程链路变成“写入 → S3 → Task + COPY INTO”，特征迭代从天级到分钟级 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:17-23]；沉浸式翻译平台是同一收敛的生产实例 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:63-69]。但它只解决了入口：MCP 打通查询通道，不等于权限、审计、多租户隔离与成本归因；查询主体从分析师换成机器后，权限模型要回答“这个 Agent 能看哪些轨迹字段”，QPS 形态从人肉触发变成机器触发——素材中的百亿条目召回只是这个趋势的早期信号，而治理部分在素材中是空白。原文结语承认企业需要支撑 Agent“安全、稳定、低成本”运行的基础设施 ^[raw/articles/databend-on-aws-ai-multimodal-lakehouse-2026.md:71-75]，“安全”一词在全文仅此一处、没有任何展开。对采用者的含义：Agent-ready 不等于生产-ready，数据层治理要自己补齐，这是开源湖仓押注 Agent 场景时最被低估的缺口。
 
 ## 实践启示
 

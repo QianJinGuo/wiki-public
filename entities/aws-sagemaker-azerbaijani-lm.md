@@ -2,7 +2,7 @@
 title: "AWS SageMaker 阿塞拜疆语 LLM 训练：BBPE 分词 + FSDP + Liger 三阶段方案"
 description: "Azercell 与 AWS GAIC 合作，在 6 周内通过自定义 BBPE 分词器（2× 编码效率）、FSDP 分布式训练和 Liger Kernel 优化，在 ml.p5.48xlarge 上实现 23% 吞吐量提升和 58% 内存降低"
 created: 2026-06-07
-updated: 2026-09-07
+updated: 2026-12-04
 type: entity
 tags: [aws, sagemaker, llm, low-resource-language, distributed-training, tokenizer]
 source: [[raw/articles/aws-sagemaker-azerbaijani-lm]]
@@ -47,19 +47,19 @@ CPT 后模型可流畅预测阿塞拜疆语 token，但缺乏对话结构概念�
 ## 深度分析
 
 ### 1. 低资源语言 LLM 的分词器困境
-阿塞拜疆语（约 3000 万母语者）属于低资源语言，传统 BPE 分词器在训练语料不足时产生大量碎片 token，导致序列长度膨胀和训练效率下降^[raw/articles/aws-sagemaker-azerbaijani-lm.md]。BBPE（Byte-Level BPE）通过在字节层面操作避免了子词碎片问题，但代价是词表更大、推理速度稍慢。这一权衡在所有低资源语言 LLM 训练中都存在。
+阿塞拜疆语（约 3000 万母语者）形态高度复杂，"kitablardan"（从那些书）一个词携带英语需多词表达的语法信息，英语优化分词器将其切成多个子词碎片，等比压缩固定上下文窗口的实际内容容量^[raw/articles/aws-sagemaker-azerbaijani-lm.md:34-42]。真正的困境在于词表规模是三元权衡：太小则碎片化复活，太大则稀有 token 训练信号不足——原教程在 50k–100k 区间扫描后选定 100k。评估口径同样关键：perplexity 无法跨词表比较，BPB 在字节级归一化才使"效率提升未牺牲质量"成为可验证命题（0.5795 vs 0.6830）。分词器因此不是预处理细节，而是同时锁定训练成本、上下文容量与注意力覆盖上限的一级决策。
 
-### 2. FSDP + Liger Kernel 的分布式训练优化
-FSDP（Fully Sharded Data Parallel）将模型参数、梯度和优化器状态均匀分片到所有 GPU，使大模型训练突破单 GPU 内存限制^[raw/articles/aws-sagemaker-azerbaijani-lm.md]。Liger Kernel 提供了融合的 RMSNorm 和 RoPE 实现，减少了 GPU 间的通信量和内存碎片。两者组合是 SageMaker 上中小团队训练 LLM 的最佳实践。
+### 2. FSDP + Liger Kernel 的分布式训练优化：一条可测的内存阶梯
+显存是 CPT 阶段的第一瓶颈：模型状态不止权重，还有梯度、优化器状态与激活，8B 级模型混合精度下可超 100GB，显存利用率直接决定硬件投入能转化为多少吞吐^[raw/articles/aws-sagemaker-azerbaijani-lm.md:46-65]。实测阶梯（ml.p4d.24xlarge，每 GPU 最大 batch）：DDP 2 → FSDP 4 → FSDP+Liger 14（7×）；每 GPU 模型状态 9.23GB → 1.17GB。ml.p5.48xlarge 上叠加 Liger 后峰值显存 64→27GB（-58%）、吞吐 63,771→78,319 tokens/s（+23%）。两者正交是组合成立的前提：FSDP 分片参数/梯度/优化器状态、按需 gather，攻击状态内存；Liger 用 Triton 将多个算子融合为单次 kernel 发射且数值等价，攻击中间激活内存——单函数补丁即可接入、不改分布式设置。而"1B 上验证、放大只改配置"的策略把分布式风险前置消化，是计划扩规模团队可直接复用的工程路径。
 
 ### 3. 低资源语言模型的经济价值
-阿塞拜疆语 LLM 的直接商业价值有限（市场规模小），但 AWS 发布此教程的战略价值在于：(a) 展示 SageMaker 对非英语场景的支持、(b) 为其他低资源语言（中亚、非洲）提供可复制的方法论、(c) 建立生态锁定^[raw/articles/aws-sagemaker-azerbaijani-lm.md]。
+Azercell 的动机是电信客服聊天机器人这类明确商业场景，六周与 AWS GenAIIC 合作交付可运行框架；训练以 SageMaker job 形式运行，实例用完即释放、只为实际计算付费，无闲置集群成本——这把"小语种值不值得训"从情怀问题变成可核算的 ROI 问题。对 AWS 的战略回报则是方法论复用（中亚、非洲等低资源语言市场）与生态锁定^[raw/articles/aws-sagemaker-azerbaijani-lm.md:14-26]。
 
-### 4. 数据收集是低资源语言的最大瓶颈
-模型架构和训练技巧可以移植，但高质量训练数据无法合成。阿塞拜疆语的网络文本规模远小于英语/中文，数据清洗和去重后可用量更少。这限制了模型能力上限，无论架构多先进^[raw/articles/aws-sagemaker-azerbaijani-lm.md]。
+### 4. Fertility 是计算经济学变量：BBPE 如何改写成本账本
+fertility 3.22→1.59 tokens/word 在三个层面传导为成本变化。推理侧：同样内容输出 token 减半，按 token 计费场景下单次请求成本直接减半。训练侧：同一语料按自定义分词器计约 2.5B tokens，按 fertility 比例推算基线分词器约需两倍 token 量；有效 batch 224 × 2048 上下文每步约处理 45 万 tokens，单 epoch 约 4.3 小时——fertility 减半意味着每个内容单元的训练算力同步减半。能力侧：128k 窗口从约 4 万词扩到约 8 万词，助手一次可见的对话史与文档翻倍。两个约束需记住：词表扩到 100k 使 embedding 参数变大、Phase 1 适配成本上升；fertility 收益是语言特定的，方法可迁移而数字不可迁移^[raw/articles/aws-sagemaker-azerbaijani-lm.md:69-83]。
 
-### 5. 从教程到生产的鸿沟
-AWS 教程展示了"可以做到"，但未讨论"如何做好"——生产级低资源语言 LLM 还需要：持续的 RLHF/DPO 对齐、领域特定微调（法律/医疗）、多语言混合训练策略，以及最重要的：本地社区的长期参与和反馈^[raw/articles/aws-sagemaker-azerbaijani-lm.md]。
+### 5. 两阶段 CPT + LoRA 是一套课程设计：表征对齐 → 知识注入 → 行为塑形
+把三阶段读成课程序列更能看清意图。Phase 1 冻结主干、只训 embedding（lr=0.0032，5k steps）：10 万个新 token 以随机初始化向量进入，先让它们在不扰动已有知识的前提下找到座位——先识字、不动语法。Phase 2 全参解冻但 lr 降至 0.0024（15k steps）：刻意降学习率以保住适配阶段获得的知识，再深度注入阿塞拜疆语模式——这与常见"先小后大"的 warmup 直觉相反，理由是知识保持而非收敛速度。LoRA 是最后一层行为课：rank=64、alpha=28 注入注意力与 FFN 投影，lr=1e-4 比 CPT 高一个量级——适配器矩阵随机初始化、需要更强梯度；配合 chat template 与 assistant-only loss masking，把学习容量全部花在生成恰当回复而非记忆用户输入上。三阶段各自锁定不同的参数子集、目标与学习率量级，这种分幕设计才是六周时间表可行的真正原因^[raw/articles/aws-sagemaker-azerbaijani-lm.md:73-83]^[raw/articles/aws-sagemaker-azerbaijani-lm.md:87-95]。
 
 ## 实践启示
 
@@ -86,4 +86,4 @@ AWS 教程提供了可运行的基础流水线，但生产化需要自行补齐�
 - [[entities/aws-grpo-rlvr-sagemaker-math-reasoning]]
 
 ## 相关引用
-→ [[raw/articles/aws-sagemaker-azerbaijani-lm|原文存档]]
+^[raw/articles/aws-sagemaker-azerbaijani-lm.md]

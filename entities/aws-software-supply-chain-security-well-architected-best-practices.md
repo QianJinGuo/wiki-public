@@ -2,7 +2,7 @@
 
 title: "AWS 软件供应链安全 Well-Architected 最佳实践"
 created: 2026-06-03
-updated: 2026-09-07
+updated: 2026-12-05
 type: entity
 tags: [aws, security]
 source: "[[raw/articles/aws-software-supply-chain-security-well-architected]]"
@@ -91,15 +91,33 @@ review_category: practice
 - [[moc/security-privacy-landscape|MOC]]
 ## 深度分析
 
-1. **临时凭证是供应链安全的基石**：Shai-Hulud 成功的核心原因是 long-term npm token 和 GitHub token 被窃取后可直接传播恶意代码。OIDC federation 让 CI/CD job 每次获取短期凭证，token 泄漏的窗口期从"永久"缩小到"本次构建"，从根本上限制了攻击者的横向移动能力。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md]
+### 临时凭证与最小权限：把泄漏窗口从「永久」压缩到「单次构建」
 
-2. **artifact 签名将信任边界从"人"转移到"流水线"**：即使开发者凭证被钓鱼，只要流水线角色没有 `signer:StartSigningJob` 权限，攻击者就无法引入经过签名验证的 artifact 进入部署链。AWS Signer 使用 FIPS 140-3 Level 3 HSM 存储签名密钥，使签名本身成为独立于 CI 凭证的信任根。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md]
+1. **Shai-Hulud 的第一跳是凭证窃取**：蠕虫在开发者环境与 CI/CD 中扫描 npm token、GitHub token 与 IAM access key，长期凭证泄漏后即可继续横向传播。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:31]
+2. **OIDC federation 让凭证生命周期与 job 对齐**：每个 CI/CD job 动态获取短期凭证，无需存储长期 token；本地开发以 `aws login` 与 IAM Identity Center 取代配置文件长期密钥。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:33]
+3. **无法临时化的凭证要收敛而非消灭**：确需长期凭证的第三方集成集中存入 Secrets Manager 并自动轮转、审计；事件发生时立即轮转全部长期凭证，用 GuardDuty + CloudTrail 定位被滥用凭证。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:35,43]
 
-3. **npm Provenance 打通源码到发布物的端到端链路**：npm 9.5+ 支持 Sigstore 基础设施的 provenance  attestation，发布时 `--provenance` flag 将包与具体 Git commit 和 GitHub Actions workflow 绑定。消费者侧的 npm CLI 可在安装时验证 provenance，让"来源不明"的包无处遁形。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md]
+### artifact 签名：独立于 CI 凭证之外的第二信任根
 
-4. **行为分析能捕获 CVE 数据库无法覆盖的零日供应链威胁**：传统漏洞扫描依赖已披露的 CVE，Shai-Hulud 这类恶意包在正式分配 CVE 前就已大规模传播。Amazon Inspector 的 behavioral analysis 在运行时检测 credential-harvesting 等可疑行为，结合 MadPot 威胁情报，可在 30 分钟内完成从社区上报到客户告警的闭环。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md]
+1. **签名授权模型的职责分离是信任根成立的前提**：开发者凭证不应持有签名权限，只有 pipeline 角色能调用 `signer:StartSigningJob`，密钥存于 FIPS 140-3 Level 3 HSM——签名因此独立于构建凭证。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:59]
+2. **ECR managed signing 把签名嵌入推送动作本身**：镜像 push 自动触发 Signer 签名，签名以 OCI artifact 与镜像同存，EKS 的 Kyverno 与 ECS lifecycle hook 在部署前验证。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:63-68]
+3. **托管签名相对自建的增量价值在治理面**：无需管理证书生命周期、单一 signing profile 跨账户复用、Notation/Kyverno 原生集成且满足合规。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:74-80]
+4. **签名行为本身也要进监控视野**：签名审计日志可发现新 IP、异常时段、短时高频等模式；配合 MFA 与 pipeline 内多党审批，对被盗凭证形成第二道人工闸门。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:49-53,82]
 
-5. **集中式依赖管理是防御 typo-squatting 的工程级手段**：CodeArtifact 的 package group 可以在仓库层面直接屏蔽未批准的 npm 上游来源，而非依赖开发者在安装时人工识别钓鱼包名。集中管理还意味着可以快速全量移除受影响依赖，将 incident response 时间从"逐应用排查"压缩到"一键阻断"。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md]
+### 集中依赖管理与 npm provenance：在注册表层强制边界
+
+1. **CodeArtifact package group 是对 typo-squatting 的工程级强制**：approved upstream 白名单在仓库层屏蔽其余 npm 来源，把防线从「开发者的警惕」移到「仓库的边界」。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:88]
+2. **同一集中点同时承担 pinning 与应急拆除**：锁定版本阻止自动更新拉入恶意代码，事件时可跨软件组合快速移除受影响依赖，响应从逐应用排查压缩为一次仓库级操作。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:88]
+3. **消费侧的低摩擦信号是 provenance**：npm 9.5+ 的 provenance attestation 以 Sigstore 为底座，把发布包绑定到具体源码仓库与 CI workflow，npm CLI 可在安装时验证；引入新依赖前先检查 provenance。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:96]
+
+### 全生命周期扫描与行为分析：捕获 CVE 编号之前的零日恶意包
+
+1. **扫描要覆盖全链路而非只扫镜像**：开发期软件组成分析（Kiro）、仓库与 pipeline 中的 Inspector 依赖/IaC 扫描、ECR 镜像持续扫描并前置到 push 之前。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:104-106]
+2. **CVE 库驱动的扫描存在结构性盲区**：Shai-Hulud 类恶意包是有意制造的零日，CVE 分配前已被大规模利用，静态特征匹配从编目到生效需数天到数周。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:108]
+3. **破局靠跨账户行为分析与社区情报闭环**：跨环境行为信号能在数小时内识别新包的凭证窃取行为，汇入 OpenSSF malicious-packages 获得 MAL-ID；tea.xyz 从提交到正式识别平均约 30 分钟。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:110]
+4. **sleeper package 是静态分析的天然盲区**：发布时行为良性、延迟激活的载荷在安装时不可见，须由运行时行为分析兜底。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:112]
+5. **SBOM 是事件响应时确定 blast radius 的唯一可信数据源**：Shai-Hulud 的 MAL-2025-46974 / CVE-2025-59144 能被快速定位受影响应用即依赖于此；「告警疲劳错过关键告警」是同等重要的运营教训。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:114]
+6. **CloudTrail 取证要变成规则化清单**：异常 IP 的 `sts:AssumeRole`、陌生来源的 `secretsmanager:GetSecretValue`、绕过 CI 的 `ecr:PutImage`、非常规窗口的 `lambda:UpdateFunctionCode`、`iam:CreateAccessKey` 后紧跟 API 调用——接入 EventBridge 规则即可自动响应。 ^[raw/articles/aws-software-supply-chain-security-well-architected.md:131]
 
 ## 实践启示
 

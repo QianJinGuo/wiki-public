@@ -1,7 +1,7 @@
 ---
 title: "SunFinance: Textract+Claude准确率90.8%的ID提取方案"
 created: 2026-05-08
-updated: 2026-09-07
+updated: 2026-12-05
 type: entity
 tags: [aws, vision, claude, fraud-detection, computer-vision, production]
 summary: "Textract+Claude混合方案：79.7%→90.8%准确率 / 91%成本降低 / 每月330万次评估"
@@ -30,17 +30,17 @@ Textract负责基础OCR（文本提取），Claude负责语义理解（判断提
 - → [[raw/articles/aws-reinforcement-fine-tuning-llm-as-judge.md|LLM-as-Judge]]：Claude做ID判断本质上是做judge
 
 ## 深度分析
-### OCR+LLM混合架构的内在逻辑
-SunFinance案例验证了一个核心原则：专业化工具做擅长的事，LLM做理解判断。Amazon Textract负责可靠的字符级OCR提取，Claude负责语义层面的结构化理解。两者组合的关键在于——OCR做好结构化提取，LLM做最终判断——这比让LLM直接处理图像更有效，因为LLM的PII保护机制会阻碍直接从身份证件提取敏感信息 。 ^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md]^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md]
+### 三次架构迭代的失败驱动设计：61.8%→85%→90.8%
+最终架构经三次失败迭代而来。方案1让Claude直接从证件图像提取JSON，整体准确率仅61.8%、ID号码字段仅43%，低于79.7%的既有基线——根因是模型的PII安全协议在真实证件上触发拒答^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:52-55]。方案2将字符提取与结构化解耦：Textract做原始OCR，Claude整理成7个标准字段（证件类型、日期、姓名、证件号、有效期等），单项改动带来+11.6个百分点的跳升至85%^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:56-58]。方案3再加Rekognition低置信兜底与格式校验，达到90.8%^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:59-63]。团队直到第4周引入Textract才首次超过基线，每次迭代的失败模式直接决定下一次改进方向^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:61-62]。字段级数据揭示了收益分布规律：提升集中在最弱字段——ID号码74.32%→89.40%（+15.08pp）、证件类型78.43%→96.40%（+17.97pp）、出生日期+9.55pp，本就最好的姓名仅+2.79pp（585张测试图像实测，平均4.42秒/张）^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:77-85]。混合架构的收益集中在"字符密集+格式严格"的弱字段——正是专用OCR与规则校验发挥作用的位置。
 
-### Claude的PII保护机制是直接用LLM做ID提取的核心障碍
-测试显示单独使用Claude Sonnet 4进行ID提取只有61.8%准确率，甚至低于79.7%的基线。根本原因不是模型能力不足，而是Claude内置的隐私保护机制——它会主动拒绝从身份证件等敏感文档提取PII信息 。这解释了为什么混合架构中LLM必须位于OCR之后而非之前。 ^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md]^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md]
+### PII安全机制：OCR在前、LLM在后是合规约束而非性能取舍
+现有条目把混合架构归因于"专业化分工"，原始案例给出更硬的理由：Claude内置的PII保护是直接用LLM做证件提取的架构级否决项——模型被训练为限制处理身份证件上的敏感个人信息，面对真实证件会拒答部分文件，即便提取成功，ID号码等敏感字段也因"安全优先于精确识别"而失准^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:54-55]。Textract没有对等拒答机制^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:57]，能可靠提取每张图像文本；Claude拿到纯文本后专注其长项——带变音符号的当地语言、从上下文推断缺失信息、证件特定提取规则——这些是传统OCR单独做不到的^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:57-58]。可迁移的判断：当LLM安全策略与业务数据性质冲突时，出路不是提示词绕过，而是重构数据流，让模型只接触已结构化的中间表示。
 
-### 多层OCR降级策略的工程意义
-采用Textract（主）+ Rekognition（备）的双层OCR设计，用额外的一次API调用换取系统韧性。当Textract返回低置信度结果时自动降级到Rekognition，这种设计避免了单点失败，尤其在处理低质量扫描、异常角度或损坏证件时效果显著 。 ^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md]^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md]
+### 双通道欺诈检测：视觉模式与背景相似度互补及召回缺口
+欺诈流水线以Step Functions并行运行两条独立通道，风险函数按各50%权重合成单一分数：75+判高置信欺诈、38-74为中等、38以下放行，并行化把单图延迟从串行6-8秒压到3-5秒^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:65-67,70]。视觉模式检测由Claude识别屏幕翻拍痕迹（边框、扫描线、摩尔纹）、反光与数字篡改，置信度≥85%即标记，并忽略模糊、压缩伪影等正常特征以压低误报，对已知翻拍模式置信度95%以上^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:66]。背景相似度针对欺诈团伙共用同一地点自拍：Rekognition遮罩人脸聚焦背景，Titan多模态嵌入生成1024维向量，S3 Vectors与已知欺诈背景库比对^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:67]。关键选型对比：先让Claude文字描述背景再做匹配，准确率91%但精确率仅27.8%、召回率21.7%；视觉嵌入直接达到96%准确率、80%精确率、52%召回率^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:68]——多模态相似度检索应在原生嵌入空间进行，"先翻译成文本再检索"会丢失视觉信号。端到端81%准确率、59%召回、83%特异度看似平庸，实为刻意保守：误报制造客户摩擦，漏报可由其他风控补位，随案例入库召回还会上升^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:87-89]。真正的缺口在全新模式：背景相似度对已见模式召回55%、对未见模式仅16.7%^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:110]，路线图因此把EXIF元数据、设备指纹、地理定位作为非视觉信号，以新增并行Lambda挂入现有编排^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:105,117]。
 
-### 向量相似度搜索的选型教训
-欺诈检测中背景相似度分析揭示了文本嵌入与视觉嵌入的本质差异：文本嵌入（Claude描述背景后比对）达到91%准确率但精确率仅27.8%、召回率21.7%；视觉嵌入达到96%准确率、80%精确率、52%召回率 。直接用多模态Embedding做向量化的路线显著优于先做文本描述再做匹配的路线。 ^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md]^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md]
+### Serverless与成本结构：91%降本背后的可变成本逻辑
+方案的经济学意义不亚于精度。旧方案背着GPU服务器、自建CV维护团队与本地区域约3个FTE的人工审核，单证成本使低额小额贷款的单位经济模型不成立^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:24]；新方案按调用计费后单证成本降91%，低价值贷款市场首次具备可服务性^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:94-96]，预计人工审核占比从60%降到30%、该行业人力从约3个FTE降到约1个^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:99-100]。成本纪律延伸到推理侧：只在特定字段缺失时才调用更贵的AnalyzeID，并对欺诈检测的嵌入向量做缓存^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:111]。Serverless同时是迭代速度的载体：6周PoC中方案每周演进，Lambda+Step Functions允许不停机部署单个函数^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:72,112]，扩展走配置路线而非训练路线——新增证件类型或语言只需更新提示词与校验规则、对验证集回归、经Terraform重新部署，无需重训专用模型^[raw/articles/aws-sun-finance-ai-id-extraction-fraud-detection.md:102,104]。
 
 ## 实践启示
 ### 1. 文档处理场景优先考虑混合架构

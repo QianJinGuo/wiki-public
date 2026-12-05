@@ -68,3 +68,7 @@ Anthropic 与评论者（Kevin Buzzard）认为这证明"自动形式化当代�
 - [[entities/claude-code-multi-agent-harness-source-analysis|Claude Code Multi-Agent Harness]]
 
 → [[raw/articles/formalizing-fermats-last-theorem-claude-lean-anthropic-2026|原文存档]]
+
+## SUPP 追加（2026-12-05 文同日入库）：多 Agent 续作——1000 Agent 28.7h 的组织工程（Fable 5.2）
+
+[[raw/articles/paperagent-fable-5-2-thousand-agent-scaling-fermat-2026-12-05|1000 个 Agent 攻破复杂长任务的最佳实践]]（PaperAgent 编译 claude.dev 博客 12-05，本实体 9-04 单流实验的**同研究多 Agent 续作**）：同一 FLT 形式化目标，从"单流 11 天高度自主"变为"1 Lead+999 Helper、28.7 小时"——输出 Token 约 1/3、证明长度约 1/7（对比 Prove2Me+人员引导）。**组织工程四支点**（与 9 月版的单 Agent 自主性形成对照）：①执行环境隔离+项目状态共享（1000 独立 VM，全部通信过网关；单机约 100 Agent 即耗尽资源）；②**五张表协议**（Announce/Assign/Notes/Subtasks/Landed——指令、分工、讨论、待办、完成分开存 SQL，不挤上下文；取代 Prove2Me 专用脚手架）；③**调度演化**（27 分钟判 47 命题不可行→收缩 10 个 70 分钟全完成→第 3 小时免指派自主认领→5.6h 时 756 任务中仅 16 名 Captain 参与创建——执行层局部决策权）；④**递归任务树**（Langlands–Tunnell 概率<1% 仍调 750 Helper；2418 任务最深 10 层；"并行不是复制同一问题，而是把依赖拆到可独立验证"）。安全三层防护（沙盒/实时分类器/离线审计）超百万次调用零阻断，但作者自限受控运行不可外推。与 9 月版共享的克制：仍用既有定义与 47 已证引理。^[raw/articles/paperagent-fable-5-2-thousand-agent-scaling-fermat-2026-12-05.md]

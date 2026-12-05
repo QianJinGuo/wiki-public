@@ -1,7 +1,7 @@
 ---
 title: "UI2App：只给静态截图，模型能否推断并实现隐含的交互行为"
 created: 2026-10-24
-updated: 2026-11-06
+updated: 2026-12-05
 type: entity
 tags: [benchmark, evaluation, coding-agent, frontend, interaction-inference, arxiv]
 sources: [raw/articles/ui2app-interaction-inference-screenshot-to-app-benchmark-hkust-gz-2026]
@@ -71,6 +71,14 @@ Gemini 3.1 Pro VFS 第一（73.2）但 IIS 第四（8.1），Claude Sonnet 4.6 �
 ### "状态一致的多页面组"是更难造假的设计
 
 UI2App 用 95 组状态一致的应用而非孤立截图构成评测，使每个交互项都隐含前后文：购物车页里的商品必须与商品页加入的一致。模型无法靠复述截图内容得分，必须实现真实数据流才能通过"操作→状态断言"。这种以状态一致性为纽带的评测构造，对任何行为型 benchmark 都有参考价值——孤立样本易被模式匹配攻破，一致约束才能逼出真实能力。
+
+### 三段式认知管线：感知→归纳→工程化
+
+模型需先理解 UI 结构与语义，再推断截图暗含的交互，最后把这些判断落实为共享组件、路由和跨页面协调的状态管理，生成可运行的 React 应用。三个阶段对应三种异质能力——感知（读图）、归纳（从状态差异反推行为规则）、工程化（把规则落成状态架构）。IIS 的系统性低分说明断点不在感知而在后两步；这也为把"交互推断"显式化为独立前置步骤（参见 [[concepts/context-engineering|Context 工程]]）提供了依据——分解让各环节可单独验证。 ^[raw/articles/ui2app-interaction-inference-screenshot-to-app-benchmark-hkust-gz-2026.md:44-50]
+
+### Figure 1 的对照设计把"排序倒挂"从相关升级为因果
+
+Figure 1 在同一组截图、同一操作序列下对照：视觉还原更高的输出并不保证购物车状态逻辑被正确实现。这剔除了任务难度与题目分布的干扰，使倒挂不能归因于"不同模型各有所长"，只能归因于两种能力维度近似正交。方法论结论：证明能力解耦必须在同一样本上同时度量两个维度，而非两个数据集分别测分再比排名。 ^[raw/articles/ui2app-interaction-inference-screenshot-to-app-benchmark-hkust-gz-2026.md:28]
 
 ## 实践启示
 
