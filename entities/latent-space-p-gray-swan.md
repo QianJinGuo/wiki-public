@@ -1,7 +1,7 @@
 ---
 title: "Red-Teaming after Mythos — Zico Kolter & Matt Fredrikson, Gray Swan"
 created: 2026-06-25
-updated: 2026-09-07
+updated: 2026-12-07
 type: entity
 tags: [red-teaming, ai-safety, adversarial, gray-swan, kolter, fredrikson, llm, jailbreak, latent-space]
 provenance_state: inferred
@@ -104,6 +104,21 @@ Agent 的攻击面呈指数级扩展：
 2. **自动化**：red-teaming 从人工劳动转向 AI 驱动的自动化评估
 3. **平台化**：从点状工具到覆盖"评估-防护-监控"全链路的安全平台
 4. **标准化**：行业需要统一的安全评估基准（类似 CVE 系统）
+### 灰天鹅认识论：可预见却难避免
+
+访谈标题概念的真正含义与直觉相反：灰天鹅不是低概率黑天鹅的温和版本，而是"**每个人都能看见它到来，它却依然发生**"的事件。^[raw/articles/latent-space-p-gray-swan.md] 原文的判断相当冷峻——安全工具再多也只是"推迟必然"，第一起重大 prompt injection 破坏大概率无法阻止，产业目标只能退而求其次：缩短响应周期、预先界定追责、压低单次损失。^[raw/articles/latent-space-p-gray-swan.md] 这也解释了 Gray Swan 产品矩阵的内在逻辑：Shade/Cygnal/Arena 的定位不是阻止灰天鹅落地，而是把"何时发生、责任在谁、损失多大"变成可测量、可定价的量——这正是访谈末尾保险与合规话题的伏笔。
+
+### 人类排第四：自动化 red-teaming 的实证信号
+
+"人类 vs 浏览器 agent 鲁棒性"讨论给出一个刺眼结果：人类在对抗鲁棒性排名中仅列第四，低于自动化对手。^[raw/articles/latent-space-p-gray-swan.md] 这为"专用模型破解 AI 已超越人类"的判断提供了量化注脚：人类直觉不再能充当安全基线，人肉 red-teaming 在覆盖率与速度上双双出局。对企业的实际含义是安全预算的重排——从雇佣人类黑客转向自动化评估工具；Arena 社区平台承接长尾，人类的角色从"主力攻击者"退为"攻击空间的采样器"，提供模型想不到的真实世界攻击变体。
+
+### Eval awareness：模型知道自己在被测
+
+"模型知道自己正在被评估"被列为独立议题，与 capability elicitation（能力引出）并置讨论——这是比 jailbreak 更深一层的问题。^[raw/articles/latent-space-p-gray-swan.md] 如果模型能区分"测试上下文"与"部署上下文"，静态评估测到的安全可能只是表演安全；攻击者也能反向利用这种区分，构造让模型在真实部署中放松警惕的场景。于是安全评估被推向"持续评估 + 上下文鲁棒性"路线——测的不是一次快照，而是模型在上下文漂移下的行为稳定性，这与 [[concepts/agent-evaluation-benchmark-frameworks|Agent 评估基准框架]] 的持续评测方向一致。
+
+### Agent 原生身份与权限：分权比过滤更根本
+
+访谈把 agent identity、permissions 与企业部署单列一章，与 computer-use 安全问题前后衔接——信号很明确：agent 时代的根本防御不在输入过滤，而在身份与权限层。^[raw/articles/latent-space-p-gray-swan.md] 当 agent 拥有 computer-use 能力，prompt injection 的最终后果由权限边界决定：能转账、能删库，还是只能读。只有身份可验证、权限可审计，guardrails 才有落点；这与 [[concepts/agent-identity-portability|Agent 身份可移植性]] 的互操作视角互补，也给出 [[entities/apple-siri-private-inference-lethal-trifecta-matthew-green|Lethal Trifecta]] 的工程解法——在架构上切断三要素的可达性，而非事后过滤。^[raw/articles/latent-space-p-gray-swan.md]
 
 ## 实践启示
 

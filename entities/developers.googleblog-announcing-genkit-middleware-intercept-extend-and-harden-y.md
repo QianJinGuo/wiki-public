@@ -5,7 +5,7 @@ title: "Announcing Genkit Middleware"
 type: entity
 tags: [genkit, middleware, agent-framework, reliability, go, typescript, dart, python]
 created: 2026-05-16
-updated: 2026-09-07
+updated: 2026-12-11
 review_value: 9
 review_confidence: 8
 review_recommendation: worth-reading
@@ -14,7 +14,7 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
-
+# Announcing Genkit Middleware
 ## 核心架构：三层拦截体系
 Genkit 的 tool loop 每次迭代经历：模型生成输出 → 工具执行 → 结果反馈新模型调用 → 循环直到模型结束。Middleware 在此循环的三层注入钩子： ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
 | 层级 | 触发频率 | 设计意图 |
@@ -46,32 +46,50 @@ Genkit 的 tool loop 每次迭代经历：模型生成输出 → 工具执行 �
 **典型场景**：代码生成 Agent 的工作区隔离、文档处理应用。 ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
 
 ## 深度分析
-### 1. Middleware 组合顺序语义
-Genkit 明确采用**从左到右的包装顺序**：第一个列出的 Middleware 是最外层包装，依次向内。示例代码中 `Retry` 包裹 `ContentFilter`，意味着重试逻辑会包含内容过滤的结果——如果内容过滤失败（forbidden term 被检测），重试会再次执行整个 `ContentFilter` 逻辑。 ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
-这种顺序语义在设计组合时需要仔细考虑： ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
+### 1. Middleware 组合顺序语义：显式化的洋葱模型
+Genkit 明确采用**从左到右的包装顺序**：第一个列出的 Middleware 是最外层包装，依次向内。官方示例中 `Retry{MaxRetries: 3}` 包裹 `ContentFilter`，意味着重试逻辑会包含内容过滤的结果——如果内容过滤失败（forbidden term 被检测到而返回错误），重试会再次执行整个 `ContentFilter` 逻辑——原文一句 "Order matters, and Genkit makes it explicit" 表明顺序语义是 `WithUse(...)` API 的显式部分，而非隐式约定。 ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
+这种洋葱模型顺序在组合时需要仔细考虑：
 
 - **幂等性**：如果中间件的操作是幂等的，顺序通常不重要
-- **副作用**：如果中间件有非幂等副作用（如日志、审批），顺序会影响行为
-- **错误传播**：内层中间件的错误会向外传播，外层可以决定是否重试 ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
+- **副作用**：如果中间件有非幂等副作用（如日志、审批），顺序会改变可观测行为
+- **错误传播**：内层中间件的错误向外传播，外层可决定是否重试。推论：上例中 ContentFilter 的策略性拒绝会**消耗一次 Retry 配额**——"违规内容"与"瞬时故障"在错误通道上不可区分，重试一个必然失败的过滤纯属浪费；严肃实现应区分错误类型，让 Retry 只对可重试错误生效
 
-### 2. 与传统 Web Middleware 的范式对比
-传统 Web 中间件（如 Express middleware）通常处理请求-响应周期，模式是线性的。Genkit middleware 运行在**迭代式的工具循环**中，复杂性在于： ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
+另一个契约细节：**工厂函数在每次 `generate()` 调用时都会执行一次**，且只需实现自己需要的 hooks（原文："you implement only the hooks you need"）。两个推论：中间件实例不跨调用共享，天然规避状态泄露；但工厂内的昂贵初始化（加载词表、建立连接）会在每次调用中重复付出，热路径上需另做缓存。 ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
 
-- 同一 hook 可能在单个 `generate()` 调用中执行多次
+### 2. 从 prompt 软约束到 middleware 硬约束
+原文的 customer-support 场景点明了动机：要确保模型"永不提及竞品或内部定价"，与其在 prompt 中反复编码规则，不如用 middleware **确定性地强制执行**——约 20 行的 ContentFilter 通过 `WrapModel` 拦截模型响应，对小写化文本做 forbidden term 匹配，命中即返回错误。 ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
+这体现了一个架构分野：**prompt 是概率性软约束，middleware 是确定性硬约束**。内容安全、合规红线这类"绝对不可违反"的规则，写进系统 prompt 只能降低违规概率，放进 middleware 则成为系统不变量——把策略执行从模型侧移到应用侧，行为不再依赖模型的"自觉"。
+
+### 3. 与传统 Web Middleware 的范式对比
+传统 Web 中间件（如 Express middleware）处理线性请求-响应周期，每个请求穿过链一次。Genkit middleware 运行在**迭代式的工具循环**中，复杂性来源不同：
+
+- 同一 hook 可能在单个 `generate()` 调用中执行多次（tool loop 每轮迭代都触发 Generate hook）
 - Generate hook 在每次迭代都执行，累积效果需要考虑状态管理
-- Tool hook 的副作用可能导致状态变化，影响后续迭代
+- Tool hook 的副作用会改变状态，影响后续迭代的模型输入
+- 迭代结构使"部分重放"成为可能且必要：Retry 只重放模型 API 调用而不重放整个 tool loop——线性 Web 请求模型中没有这个维度的决策
 
-### 3. 中间件的跨语言一致性
-Genkit middleware 在 TypeScript、Go、Dart 三种语言中的接口一致（Python 即将支持）。核心契约极简：提供一个 `name()` 和 `New()` 工厂函数，返回需要实现的 hooks。这降低了多语言项目的维护复杂度。 ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
+### 4. Tool Approval 的中断-恢复状态机
+原文 ToolApproval 示例揭示了一个完整的中断-恢复协议，比 allow-list 本身更值得研究：
 
-### 4. 与主流 Agent 框架的对比
+1. 空 `AllowedTools` 列表意味着**每个工具调用都产生 interrupt**——适用于审计级严格场景
+2. `generate()` 返回后应用检查 `resp.Interrupts()`，tool loop 在此处**暂停而非失败**
+3. 应用把 interrupt 呈现给用户，批准后用 `RestartWith()` 附加审批 metadata（如 `toolApproved: true`）恢复该工具
+4. 用 `resp.History()` 的完整对话历史加上 `WithToolRestarts(approved)` 重新发起 `generate()`——tool loop 从断点续跑，而非从头重放 ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
+
+这是一个**可持久化的暂停点**设计：暂停状态完全由 History 与 Interrupts 表示，恢复逻辑完全在应用侧。人工审批因此可跨越任意长的时间窗口（小时甚至天级），也天然适配审批人与发起人分离的多租户流程——同步回调式 human-in-the-loop 做不到这一点。
+
+### 5. 跨语言一致性与生态位
+Middleware 在 TypeScript、Go、Dart 三种语言中可用（Python 支持即将到来），核心契约极简且跨语言同构：提供一个 `name()` 和一个工厂函数（Go 中即返回 `*ai.Hooks` 的 `New(ctx)`），返回需要实现的 hooks。 ^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]
+"最小接口 + 选择性实现"使同一中间件概念能低成本移植到多语言栈，降低多语言项目的维护复杂度。原文还鼓励把通用中间件**发布为独立包**共享——预置的 Retry/Fallback/ToolApproval/Skills/Filesystem 五件套正是这个生态位的第一批填充者，第三方中间件与它们的组合方式没有任何特殊通道，全靠同一套顺序堆栈语义。
+
+### 6. 与主流 Agent 框架的对比
 | 特性 | Genkit Middleware | LangChain Agents | OpenAI Agent SDK |
 |------|-------------------|------------------|------------------|
 | 拦截层级 | Generate/Model/Tool 三层 | 主要是 Tool 层 | 类似 LangChain |
 | 组合方式 | 显式顺序堆栈 | 链式调用 | 链式调用 |
 | 预置中间件 | Retry/Fallback/Approval/Skills/Filesystem | 有限 | 极少 |
 | 多语言支持 | TS/Go/Dart/Python | JS/Python | JS |
-
+表格之外的深层差异：LangChain/OpenAI SDK 的扩展点多为回调或继承式定制，而 Genkit 用**统一的中间件抽象**覆盖可靠性（Retry/Fallback）、安全（ToolApproval/Filesystem）与上下文（Skills）三类性质不同的关注点——任何新关注点都能以同一种方式插入现有堆栈、被同一套 Dev UI 追踪，框架无需为每类关注点各开扩展通道。
 ## 实践启示
 ### 1. 生产级应用的 Middleware 堆栈建议
 典型的生产 Agentic 应用应考虑以下堆栈顺序（从外到内）：^[raw/articles/developers.googleblog-announcing-genkit-middleware-intercept-extend-and-harden-y.md]

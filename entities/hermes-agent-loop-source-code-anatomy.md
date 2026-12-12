@@ -4,7 +4,7 @@ title: "Agent Loop 源码导读：一次 Hermes 任务的完整生命周期"
 type: entity
 tags: [hermes, agent-loop, agent-architecture, source-code, self-evolution, loop-orchestrator, prompt-builder, tool-runner, trajectory-recorder, llm-adapter]
 created: 2026-05-20
-updated: 2026-09-07
+updated: 2026-12-09
 review_value: 8
 review_confidence: 9
 review_recommendation: pass
@@ -217,25 +217,25 @@ Loop 本身不包含任何自进化逻辑，自进化是靠 Skill/Memory/Nudge/R
 
 ## 深度分析
 
-**Insight 1: Agent Loop 的 5 阶段抽象揭示了当前主流框架的共同范式** ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+### 一、5 阶段抽象与"一轮"的真实成本
 
-不同框架（Hermes、LangGraph、Cursor、Claude Code）命名不同，但本质都是这 5 个阶段：接收输入、拼装 Prompt、调用模型、执行工具、检查退出。这种一致性说明当前的 Agent 设计已经形成了相对稳定的设计模式。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+主循环本体不到 200 行，做的事一句话说完：循环 → 拼提示词 → 调模型 → 看要不要调工具 → 检查退出，复杂的事全部推给别的模块，Loop 只是个调度器。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:21-23] 这 5 个阶段（Receive Input / Build Prompt / Call LLM / Execute Tool / Check Done）并非 Hermes 私有——LangGraph、Cursor、Claude Code 命名各异、骨架相同；真正的分野在模式：Chat 是 request-response，一问一答即终，Agent 是 task-completion，给定目标后循环运转直到完成。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:24-32]
 
-**Insight 2: "通用循环 + 差异化 Prompt"是解耦复杂度的关键设计** ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+"一轮"的成本常被算错：一轮 = 一次模型调用 + 0~N 次工具调用。实测时序里 Prompt Builder 拼装一轮约 50-200ms（含 Memory 检索与 Skill 匹配），LLM 调用 1-5 秒是最慢环节；若模型一轮要调 5 个工具，实际就是 1 次 LLM + 5 次 Tool——把一轮当成一次模型调用，token 与耗时预算都会系统性算偏。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:58-72]
 
-Hermes 的 Loop 不处理任何业务判断，差异化全部通过 Skill 注入 Prompt 实现。这种"通用循环 + 差异化 prompt"的设计让 Loop 在所有场景复用，不会因为加新功能而越来越臃肿。相比之下，LangGraph 的状态图、Cursor 的 IDE 绑定，本质上都是"差异化 prompt"的不同实现方式。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+### 二、4 个核心模块：复杂度全部推到环外
 
-**Insight 3: 无状态模块是并发和可测试性的基础** ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+Loop Orchestrator 职责极窄：维护 turn count、在 5 阶段间调度、检查终止条件、把每一步事件丢给下层——它不知道 prompt 怎么拼、模型怎么调、工具怎么跑，只知道"下一步该叫谁"；设计原则是主循环必须是最薄的那一层。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:34-41] Prompt Builder 每轮读 system prompt 模板、注入相关 Memory 条目、检索并注入 Skill、把可用工具序列化成 schema、拼上完整对话历史并控制总长不超过 context window——新增一种注入方式（如 RAG 检索结果）只需改它，Loop 完全无感。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:42-50] 执行层里 LLM Adapter 屏蔽 OpenAI / Anthropic / Bedrock 的 API 差异，Tool Runner 统一找实现、传参、捕获异常、包装成统一格式，两者都刻意做成无状态——可并发、可单独测试，工具间共享状态交给 Trajectory Recorder 或 [[entities/hermes-agent-memory-system-architecture|Memory 体系]]而非执行层自持。Trajectory Recorder 把循环里每个事件写入结构化 session trace，是后续 Nudge Engine 与 Review Agent 的输入，记录与执行解耦到"关掉自学习、trace 写 /dev/null，主循环照样跑"的程度。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:51-57] 这套"环外叠加"形态的源码出处，正对应 [[entities/hermes-agent-loop-architecture]] 与 [[concepts/harness-loop-architecture]] 的架构描述。
 
-LLM Adapter 和 Tool Runner 都是无状态的。无状态意味着可并发、可单独测试。工具之间的共享状态通过 Trajectory Recorder 或 Memory 实现，而不是让执行层自己维护状态。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+### 三、4 种退出路径：先想清楚怎么停，再想怎么跑
 
-**Insight 4: 工具调用串行是默认设置，并发是例外** ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+退出 1 是任务自然完成（约 70% 任务）：assistant message 无 tool_calls 即 break。退出 2 是达到 turn 上限（小任务默认 25 轮、复杂任务 50 轮），关键细节是显式标注 terminated_by: "max_turns"——否则 Review Agent 会把"卡住"当"成功"复盘，污染自进化闭环的数据质量。退出 3 是用户主动打断，需中断模型 stream、尝试 cancel 正在执行的工具（并非所有工具支持取消），已完成调用保留结果；退出 4 是不可恢复错误（模型 API 挂、工具抛未捕获异常、内存 OOM），处理原则是错误信息记入 trajectory、释放占用资源、给人能看懂的提示而非甩 stack trace。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:75-93] 四种退出齐备，下游才能区分正常结束与异常结束——这是 Loop 对上层自进化系统最重要的接口承诺。
 
-改用并发执行工具后，7% 的任务出现竞态问题。工具之间存在隐含的顺序依赖，当前 Hermes 选择串行作为默认策略，并发需显式 opt-in。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+### 四、源码级设计决策的取舍逻辑
 
-**Insight 5: 简单循环优于状态机，取决于任务复杂度** ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+四条发现各有证据与代价支撑。其一，Loop 内没有任何 `if 任务类型 == X` 的业务判断，"代码任务先 lint、文档任务先 outline"这类差异全走 Skill 注入 prompt、由模型自行判断，换来全场景复用、不因加功能而臃肿。其二，事件实时落盘（而非任务结束一次性写入）用每秒多几次 disk IO 的代价，换"任何异常崩溃都能事后复盘"的保证。其三，工具默认串行来自实测教训：改成默认并发跑 100 个真实任务，7% 出现"读到上一步还没写完的数据"的竞态，故并发只能是显式 opt-in。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:95-103] 其四，刻意避免显式状态机：每种状态都需预先定义、新增能力时改动巨大；任务种类有限且流程稳定才值得用状态机（如客服对话），任务种类无限、要求高灵活则选简单 while 循环（如通用 Coding Agent）。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:104-107]
 
-Hermes 选择简单 while 循环而非状态机，因为状态机需要预先定义所有状态，新增能力时改动巨大。适用场景不同：任务种类有限、流程稳定 → 状态机（如客服对话）；任务种类无限、高度灵活 → 简单循环（如通用 Coding Agent）。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md]
+归拢为设计哲学三句：主循环克制、外围灵活；自进化是叠加能力而非嵌入逻辑，拔掉 Memory / Skill / Nudge / Review 各模块，Loop 照样跑；先想清楚怎么停，再想怎么跑。 ^[raw/articles/hermes-agent-loop-source-code-anatomy.md:108-111] 对 [[entities/hermes-agent]] 而言，这套克制内核正是 [[concepts/loop-engineering-methodology]] 的最佳范本，也是 [[entities/small-hermes-self-evolving-agent-architecture]] 能在小体量代码上成立的前提。
 
 ---
 

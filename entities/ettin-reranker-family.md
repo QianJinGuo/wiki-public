@@ -4,7 +4,7 @@ title: Ettin Reranker Family
 type: entity
 tags: [reranker, cross-encoder, sentence-transformers, huggingface, modernbert, distillation, ml, nlp, information-retrieval]
 created: 2026-05-21
-updated: 2026-09-07
+updated: 2026-12-11
 review_value: 8
 review_confidence: 9
 review_recommendation: strong
@@ -15,6 +15,8 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: tech
 ---
+
+# Ettin Reranker Family
 
 ## 模型概览
 
@@ -167,15 +169,35 @@ ranked = reranker.rank(query, top_k_docs, top_k=5, return_documents=True)
 
 ## 深度分析
 
-**蒸馏策略的工程价值**：Ettin Reranker 选择 MSE 蒸馏而非对比学习是务实且高效的决策。传统对比学习依赖人工标注的 hard negatives，成本高且规模受限，而蒸馏直接利用教师模型的细粒度相关性分数（logits range ~[-12, 22]），可以从未标注的大规模语料中学习。1B 模型与教师的差距仅 0.0001（NDCG@10），说明蒸馏在 54% 参数缩减情况下几乎完全继承了教师的判断能力 。 ^[raw/articles/ettin-reranker-family.md]
+### 蒸馏 vs 对比学习：成本结构决定上限
 
-**Sequence unpadding 是 FA2 性能释放的关键**：实验数据揭示了一个反直觉的结论：仅开启 FA2 但保持 padded 输入反而比 bf16+SDPA 更慢（Table 2, line 388）。Ettin Reranker 通过 `AutoModel` 加载 headless Transformer，将 unpadding 机制穿透到每一层，使 FA2 的 kernel 免于处理无意义的 padding token。这是 150M 模型比两个同类 ModernBERT reranker（gte-reranker、granite-reranker）快 2.3 倍的直接原因 。 ^[raw/articles/ettin-reranker-family.md]
+主流 reranker 配方（对比/pointwise/pairwise/listwise loss）都建立在人工标注三元组上，瓶颈是结构性的：正样本标注贵、跨领域难扩展；模型只能见到被标注过的极小 (query, document) 子集，hard negative mining 又在其中制造大量 false negative（Hard Negatives, Hard Lessons 有实证）；二值标签还违背"相关性是连续谱"的真实语义。^[raw/articles/ettin-reranker-family.md:428-430] MSE 蒸馏用一次交换绕开全部三个缺陷：让教师对未标注语料批量产出连续分数，学生以 pointwise MSE 直接拟合原始 logits（约 [-12, 22]，不做重缩放），监督信号从"昂贵、稀疏、二值"变成"免费、稠密、连续"——143M 级训练集只有这条路铺得出来。[[concepts/model-distillation-compression]] ^[raw/articles/ettin-reranker-family.md:432-436]
 
-**生产选型的"甜蜜点"洞察**：68M 模型 landing at 0.5915 NDCG@10 与 Qwen3-Reranker-0.6B（596M）的 0.5940 几乎持平，而体积差距达 9 倍。这说明 reranker 的质量收益存在边际递减——在特定 embedding model 搭配下，中小尺寸模型已能捕获绝大部分排序能力。对于资源受限场景，68M 是性价比最优选；对于需要替换教师模型的大规模部署，1B 以 2.4x 吞吐量优势成为首选 。 ^[raw/articles/ettin-reranker-family.md]
+结果在 1B 档近乎理想：学生以 54% 的参数差距把 NDCG@10 追到只差 0.0001。^[raw/articles/ettin-reranker-family.md] 蒸馏的另一面是上限封顶：Qwen3-Reranker-4B 仍比 1B 学生高 0.025，继续涨分需要更强的教师——教师代际升级是唯一涨分路径，同一脚本即可持续产出更强学生。^[raw/articles/ettin-reranker-family.md:278-278] ^[raw/articles/ettin-reranker-family.md:683-683]
 
-**训练效率与规模迁移的工程意义**：每个尺寸仅需调整学习率，其余超参数完全一致，且 LR 可从子集实验干净迁移到全量数据。这得益于 143M 超大规模训练集——模型在单 epoch 内充分学习，不需要多轮迭代。这意味着新尺寸的模型从立项到发布周期极短，为持续扩展模型家族奠定了工程基础 。 ^[raw/articles/ettin-reranker-family.md]
+### Hard negative 的经济学：从"挖掘"到"分层采样"
 
-**RTX 3090 消费者场景的特殊观察**：17M 在 RTX 3090 上的吞吐量（9008 pairs/s）居然高于 H100（7517 pairs/s），这提示在极小尺寸下计算不再是瓶颈，GPU 架构差异不贡献优势。但随着模型增大，H100 的优势迅速显现，1B 在 H100 上是 3090 的 4.9 倍。这一观察对边缘部署和低成本实验场景有直接参考价值 。 ^[raw/articles/ettin-reranker-family.md]
+传统 mining 的隐含成本正是 false negative：被检索器判为难例的文档可能其实相关，当作负样本训练等于给学生喂噪声。^[raw/articles/ettin-reranker-family.md:430-430] Ettin 把挖掘问题转化为教师重排序后的分层采样：每个 query 的 2048 个候选经教师重打分后取 64 个——32 个来自分数头部（正样本+最难负例），32 个取自排序中段的"中等难度"负例。^[raw/articles/ettin-reranker-family.md:443-443] 头部样本保证信号强度，中段样本保住难度梯度与分数方差；昂贵的"挖掘"由此变成教师推理的一次批处理开销。
+
+### Encoder 对 Decoder：学生为什么比教师快 2.4 倍
+
+教师 mxbai-rerank-large-v2 是 Qwen2 系 decoder，每个 pair 都要套 prompt 模板；学生 backbone 是 ModernBERT 式 encoder（RoPE+GeGLU、2T tokens 预训练、8192 上下文），双向注意力直接编码 pair，无模板开销。^[raw/articles/ettin-reranker-family.md:167-167] 于是 1B 学生继承教师的校准与判断、甩掉运行时包袱：928 vs 387 pairs/s（2.4x）。^[raw/articles/ettin-reranker-family.md:318-318] 这揭示了 reranker 蒸馏的独特形态——教师的价值在"判断"而非"架构"，判断可以蒸进一个推理便宜得多的 encoder 壳里。Decoder 路线的扩展极限也可见：Qwen3-Reranker-4B 原生上下文在单张 H100 80GB 放不下，评测只能截断到 8192，分数还被低估。^[raw/articles/ettin-reranker-family.md:244-244]
+
+边界：训练数据全部为英文语料（MS MARCO、Wikipedia、Reddit、S2ORC 等），模型卡明确 language=en——纯英文 reranker，所有对比只在 MTEB(eng, v2) 英文基准上成立，中文/多语言场景不能外推。^[raw/articles/ettin-reranker-family.md:565-565] ^[raw/articles/ettin-reranker-family.md:194-196]
+
+### 基准定位：参数归一化后的错位竞争
+
+把主表按参数归一化，Ettin 每一档都挤进"上一代大模型的分数带"：32M（0.5779）以 17 倍参数差距超过 568M 的 bge-reranker-v2-m3（0.5526）；68M（0.5915）几乎打平 596M 的 Qwen3-Reranker-0.6B（0.5940），是生产选型的质量甜蜜点；150M（0.5994）是 600M 以下最强；2.44B 的 jina-reranker-m0（0.5856）被 68M 学生以约 1/35 的参数超过。^[raw/articles/ettin-reranker-family.md] ^[raw/articles/ettin-reranker-family.md:224-233] ^[raw/articles/ettin-reranker-family.md:272-274] 这不是小模型魔法，而是两代配方的代差：MiniLM/bge-v1 一代由二值标注训练，Ettin 由 143M 连续教师分数蒸出，同等参数下监督信号密度不同。边际递减同样真实：150M→400M→1B 增量从 +0.0097 收窄到 +0.0023，400M 后质量曲线趋平，堆参数买到的更多是"追平教师"。^[raw/articles/ettin-reranker-family.md:222-224]
+
+### 速度的来源：三层乘子与 padding 陷阱
+
+Table 2 消融把加速拆成三层乘子：bf16（1B 独享 5.6x——显存减半让 auto-batch 搜到更大 batch）、FA2 内核、unpadding 再乘 1.78x-2.45x。反直觉的一行：bf16+FA2+padding 在所有尺寸上都比 bf16+SDPA 慢——FA2 偏好 unpadded 格式，喂 padded 输入既付格式转换的记账开销，又继续为 padding token 算注意力。^[raw/articles/ettin-reranker-family.md:380-391] gte-reranker-modernbert-base 与 granite 两个 150M 同 backbone 对手恰好卡在这一档，2.3x 差距不是架构差异，而是 AutoModelForSequenceClassification 加载器保住了 padding；模块化 Transformer 则把 unpadded 输入穿透到每一层。^[raw/articles/ettin-reranker-family.md] ^[raw/articles/ettin-reranker-family.md:314-316] 这套加速只对模块化 Transformer 构建的 CrossEncoder 成立；CPU 场景完全反转，bf16/FA2/unpadding 全部失效，速度回归参数量排序。^[raw/articles/ettin-reranker-family.md:409-409] ^[raw/articles/ettin-reranker-family.md:372-372]
+
+消费者 GPU 上：17M 在 RTX 3090（9008 pairs/s）反超 H100（7517），极小尺寸下算力不是瓶颈；中段排名洗牌（MiniLM 反超 32M/68M，1B 落后 mxbai-rerank-base-v2 的 189 vs 221），但教师替换叙事不变——1B 对教师仍有 2.7x。^[raw/articles/ettin-reranker-family.md] ^[raw/articles/ettin-reranker-family.md:327-347]
+
+### 配方可复制性：一次收敛、单脚本、数据换 epoch
+
+六个尺寸共用同一单阶段配方，仅 LR 与 global batch size 随尺寸变化；LR 用最终数据约 15% 子集做小网格搜索后干净迁移到全量。^[raw/articles/ettin-reranker-family.md] ^[raw/articles/ettin-reranker-family.md:422-424] num_train_epochs=1 的注释直言"用更多数据换更多 epoch"，配合 143M 三元组把扩展轴从训练轮数转移到数据规模。^[raw/articles/ettin-reranker-family.md:453-453] 评估侧，NanoBEIR 每 5% 步评一次、单 run 评估 20 次充当 metric_for_best_model，最终 checkpoint 再以完整 MTEB 择优（NanoBEIR 选中者除 68m 外全部胜出）。^[raw/articles/ettin-reranker-family.md:485-485] 整个训练脚本是 ~150 行单文件，切尺寸只改 ENCODER_SIZE 一个变量，配方刻意简单是给社区留改进空间。^[raw/articles/ettin-reranker-family.md:489-489] 对 [[entities/rag-chunk-embedding-rerank-pipeline]] 一类管线，这意味 reranker 升级可独立于 embedder 迭代，且不消耗人工标注预算。
 
 ## 实践启示
 

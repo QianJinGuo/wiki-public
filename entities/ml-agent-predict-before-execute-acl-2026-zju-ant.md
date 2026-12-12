@@ -1,7 +1,7 @@
 ---
 title: "ML Agent Predict-Before-Execute — ACL 2026 SAC Highlight (浙大×蚂蚁)"
 created: 2026-07-14
-updated: 2026-10-01
+updated: 2026-12-08
 type: entity
 tags: [agent, llm, ml-agent, mle-bench, loop-engineering, acl-2026, paper, agent-evaluation]
 sources: [raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group]
@@ -95,19 +95,19 @@ review_category: tech
 
 ### 语义对齐，而非信息堆量
 
-对照实验给出了预测能力来源的因果证据：把代码配上**无关**的数据上下文（Context Mismatch）后，准确率几乎没有提升——预测成功靠的不是"多给一点信息"，而是数据上下文与代码之间真正的**语义对齐**。这解释了为什么语义化 Verified Data Report 优于原始统计：它把高熵数字转译成了"数据有什么模式、为什么重要、如何影响模型设计"的因果链（数据特征 → 建模风险/优势 → 方案适配性 → 预测胜负）。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md]
+预测能力的来源有两个干净的对照证据。其一是复杂度启发式基线仅 50.8%——"更长、更先进、pipeline 更华丽"的偏见几乎没有预测力，这正是任务定义里警告的坑：方案好坏强依赖数据，脱离数据谈代码没有意义，真正要核对的是类别不平衡、图像分辨率、文本长度、分布稳定性这些数据事实与代码设计是否匹配。其二是 Context Mismatch 对照：把代码配上**无关**的数据上下文后准确率几乎没有提升——起作用的不是"多给一点信息"，而是数据上下文与代码之间真正的**语义对齐**。Verified Data Report 优于原始统计的原因由此清晰：Verbalization 把高熵数字转译成"数据有什么模式、为什么重要、会如何影响模型设计"的因果链——数据特征 → 建模风险/优势 → 方案适配性 → 预测胜负。这条链同时是提示词设计的模板：喂给预测模型的每份上下文，都应能回答"它与当前代码的哪个设计决策相关"。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:195-195]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:107-107]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:205-205]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:146-151]
 
 ### 成对比较是甜点区，全局排名是断崖
 
-Listwise Ranking 实验暴露了能力边界：从两两比较扩展到全局排名时，Accuracy@1 从 61.3% 跌至 31.1%。模型目前只擅长局部成对判别，缺乏全局序的结构化判别力。这意味着隐式世界模型更像一个**比较器**而非**排序器**——工程上应以 tournament/pairwise 结构消费它，而不是要求它直接输出完整排名。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md]
+Listwise Ranking 的断崖（Accuracy@1 从 61.3% 跌至 31.1%）界定了 [[concepts/world-models|隐式世界模型]] 的消费形态：它是**比较器**，不是**排序器**。这与任务构造一致——Data-centric Solution Preference 本身就定义为成对输出外加置信度，模型学到的是"给定数据语境下哪边更适配"的语境化判别信号，而非可传递的全局效用函数。语料构成强化了这一解释：18438 对比较全部来自 AIDE 与 AutoMind 在 MLE-Bench 上的真实执行轨迹，充满"逻辑不完美但能跑""看起来复杂但未必适配数据"的中间态方案——区分它们靠的是理解数据、代码、指标三者的关系，这种关系天然成对出现且依赖语境，而非一个全局可排序的标量。工程推论：多候选场景应以锦标赛/淘汰赛结构从成对结果导出排名，置信度则用来标记哪些对需要真实执行仲裁。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:230-230]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:102-102]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:161-171]
 
 ### 执行也不是金标准：两个不完美信号的互补性
 
-Validation-Test Gap（72.2%）是本文最反直觉的发现：即便真实执行，验证集分数对测试性能的预测准确率也只有 72.2%。这说明"跑代码"提供的是**经验信号**（这批数据上跑多少分），LLM 预测提供的是**理解信号**（数据长什么样、代码逻辑搭不搭），两者各有盲区。隐式预测因此不是"跑不起代码才退而求其次的便宜货"，而是一个正交的判断维度——几秒推理换来了与数小时执行互补的语义层判断。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md]
+Validation-Test Gap（72.2%）是全文最反直觉的数字：即便真实执行，验证集分数对测试性能的预测准确率也只有七成。这把"预测 vs 执行"从替代关系还原为互补关系——跑代码提供**经验信号**（这批数据上跑多少分），LLM 预测提供**理解信号**（数据长什么样、代码逻辑搭不搭），各有盲区。人类专家的"未卜先知"本质是多年执行经验内化的结果：见到小尺寸灰度医学图像就不会盲目套用需要大幅 resize 的大型 ViT，见到强类别不平衡就不会忽略采样与损失设计。LLM 没有这段经历，它靠 Verbalized 报告把统计事实直接转成建模直觉——相当于给"内化经验"抄了近路。理解信号的价值因此独立于执行成本成立：几秒推理换来一个与数小时执行**正交**的判断维度。且 FOREAGENT 的实现刻意保守，未探索推理时搜索策略——61.5% 更像这条路径的下界而非上限，互补带来的空间还没被榨干。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:230-230]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:289-289]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:87-87]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:284-284]
 
 ### 从规模律失效看能力的真实构成
 
-Qwen 系列 4B→1T 的测试显示，30B 之后性能进入平台期，1T 相对 30B 几乎无增益。这与"更大模型更强"的默认假设相反，暗示执行前预测是一种**可组合的基础能力**（数据语义理解 + 代码分析 + 任务归因），而非随参数涌现的 scaling 能力——对成本敏感的 Agent 系统来说，这意味着可以用中型模型承担预测角色而不牺牲效果。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md]
+Qwen 系列 4B→1T 的扫描给出第三个反直觉结论：30B 之后性能进入平台期，1T 相对 30B 几乎没有增益。执行前预测不是随参数涌现的 scaling 能力，而是一种**可组合的基础能力**——数据语义理解、代码分析、任务归因的叠加。它与置信度校准良好的发现拼在一起才完整：能力构成稳定，且自报置信度可靠（高置信→高准确率），意味着预测角色可以从最强模型上解绑，交给中型模型承担，把预算留给执行环节。对设计 [[concepts/harness-loop-architecture|Agent Loop]] 的人来说，这是把"执行前世界模型"从奢侈品降到工具级组件的前提——世界模型在环里的职责是门控与仲裁，不需要它本身是最贵的模型。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:215-215]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:225-225]
 
 ## 实践启示
 
@@ -130,6 +130,10 @@ Thinking/CoT 模式整体优于直接回答——判断需要显式展开"先理
 ### 执行轨迹的二次价值
 
 论文指出：如果这些执行轨迹进一步用来训练 reward model，可能加速强化学习式的 Agent 优化。Save-your-trajectories 因此多了一个理由——今天的执行日志就是明天的预测训练集。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md]
+
+### 把置信度门槛当作需要持续校准的安全阀
+
+c=0.7 是论文的保守起点而非普适常量：置信度校准良好是在这 26 个任务的分布上测得的，迁移到新的高成本执行场景时，校准曲线要用真实执行结果重新拟合。落地后的正确姿势是给每个被放行候选记录"预测置信度 vs 真实执行结果"的对照，定期重估校准曲线并随之上移或下移门槛——门控的长期价值取决于校准的时效性，而不是当初拍定的那个数值。^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:161-161]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:225-225]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:269-269]^[raw/articles/acl-2026-predict-before-executing-ml-agents-zju-ant-group.md:284-284]
 
 ## 相关实体
 

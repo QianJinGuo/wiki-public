@@ -146,3 +146,7 @@ review_confidence: 9
 - 与 [[entities/agent-评测方法论与体系设计|Agent 评测方法论与体系设计]] 构成方法层与实践层的对照：那篇抽象"评什么、怎么评"，本篇回答"数据从哪来、怎么保证它有效"。
 
 → [[raw/articles/starops-aiops-eval-set-fault-injection-aliyun-2026-10-28|原文存档]]
+
+## SUPP 追加（2026-12-09 文同日入库）：vivo WarRoom——事故域的"调查包"与组织记忆飞轮
+
+[[raw/articles/vivo-warroom-emergency-response-ai-sre-2026-12-09|vivo 应急响应中心]]（vivo互联网技术 12-09，第一方大厂）是本实体"过程可信"主线的落地侧互补（STAROps 评测集评的是 Agent 排障过程可不可信，vivo WarRoom 是人机协同侧把同一原则做成产品）：①**根因分析五分结构**（trigger 触发信号/symptom 异常表现/critical failure 关键故障点/root cause 根因/impact 影响范围——"避免把症状说成根因"）与**调查包原则**（"输出不是自然语言总结，而是可展开、可验证、可审计的调查包"：哪些指标支持/哪些日志佐证/哪些方向已排除/置信度/下一步查什么）——与本实体"过程可信/结论正确不等于过程可信"主线完全同构；②**采纳率指标化**（根因分析采纳率 ≥70% 作为建设目标——把"AI 说得对不对"变成可运营指标，与 AIEvalS 评测域呼应）；③**组织记忆三段式**（资深工程师快"不是推理强而是见过"→AI 把"组织过去踩过的坑变成下一次事故的上下文"→知识反哺飞轮"历史事故在下次相似风险出现时自动浮出来"）；④口头上下文证据化（腾讯会议纪要纳入 AI 进展总结——"把口头事故上下文变成可检索可复盘可被 AI 使用的证据"）；⑤MTTA≤5min/MTTK≤25min 全链路指标而非单点报表。^[raw/articles/vivo-warroom-emergency-response-ai-sre-2026-12-09.md]

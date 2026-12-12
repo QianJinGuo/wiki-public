@@ -1,7 +1,7 @@
 ---
 title: "把噪音关进管道：LobeHub 的 L3 组织形态"
 created: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-13
 type: entity
 tags: [lobehub, super-agent, acceptance-testing, rsi, l1-l5-autonomy, noise-governance, personal-agent, multi-model-debate, vercel-300s, redis-state-relay, open-source-distribution]
 sources:
@@ -10,6 +10,7 @@ confidence: 0.82
 provenance_state: extracted
 review_value: 8
 review_confidence: 6
+score_validated: 2026-12-13
 ---
 
 # 把噪音关进管道：LobeHub 的 L3 组织形态

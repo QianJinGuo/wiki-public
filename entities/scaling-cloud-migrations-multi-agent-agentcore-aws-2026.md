@@ -1,7 +1,7 @@
 ---
 title: "规模化云迁移：Bedrock AgentCore 多 Agent 编排框架"
 created: 2026-08-21
-updated: 2026-09-27
+updated: 2026-12-13
 type: entity
 tags: [agentcore, aws, multi-agent, orchestration, migration, cloud-migration, aws-ml-blog, strands]
 sources: [raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore]
@@ -53,19 +53,19 @@ AWS 托管服务互补：AWS DMS（生成式 AI 辅助 schema 转换 + 自动化
 
 ### 瓶颈→Agent 的一一映射是框架真正的组织原则
 
-框架没有做一个“通用迁移 agent”，而是把迁移生命周期切成三个瓶颈（发现、IaC 开发、迁移后运维），每个瓶颈配一个 purpose-built agent。这种 1:1 映射让收益可以单独度量：IaC Agent 最早部署、效果最直接（单应用 IaC 开发从 3–4 周降到分钟级），Intake Agent 消化 intake 开销，SRE Agent 收尾主动运维。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md.md:29-37,161-163] 更深一层的判断是：单纯加工程师解决不了 300+ 应用在激进时间线上的迁移，必须改变工作被组织的方式——让 AI agent 承接重复性高量工作，人类只保留决策、审批与战略。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md.md:273-275]
+框架没有做一个“通用迁移 agent”，而是把迁移生命周期切成三个瓶颈（发现、IaC 开发、迁移后运维），每个瓶颈配一个 purpose-built agent。这种 1:1 映射让收益可以单独度量：IaC Agent 最早部署、效果最直接（单应用 IaC 开发从 3–4 周降到分钟级），Intake Agent 消化 intake 开销，SRE Agent 收尾主动运维。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md:29-37,161-163] 更深一层的判断是：单纯加工程师解决不了 300+ 应用在激进时间线上的迁移，必须改变工作被组织的方式——让 AI agent 承接重复性高量工作，人类只保留决策、审批与战略。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md:273-275]
 
 ### 共享 memory 是 agent 间流水线的“接口协议”
 
-组件之间不靠 prompt 交接、也不靠人工传文件，而是通过 AgentCore memory 持久化产物与共享 context：Intake Agent 完成发现后把目标架构与依赖映射写入 memory，IaC Agent 直接读取开始生成代码，无需人工交接，跨 300+ 应用的迁移进度同样靠它跟踪。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md.md:73-77] 这让 memory 从“对话记忆”升级为流水线交接介质——上游 agent 的输出 schema 就是下游 agent 的输入契约。这是可迁移到任何多 agent 流水线的编排模式：agent 之间松耦合，只通过 memory 中的产物 schema 相连。
+组件之间不靠 prompt 交接、也不靠人工传文件，而是通过 AgentCore memory 持久化产物与共享 context：Intake Agent 完成发现后把目标架构与依赖映射写入 memory，IaC Agent 直接读取开始生成代码，无需人工交接，跨 300+ 应用的迁移进度同样靠它跟踪。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md:73-77] 这让 memory 从“对话记忆”升级为流水线交接介质——上游 agent 的输出 schema 就是下游 agent 的输入契约。这是可迁移到任何多 agent 流水线的编排模式：agent 之间松耦合，只通过 memory 中的产物 schema 相连。
 
 ### 安全不是外挂层，而是结构性约束
 
-每个 agent 动作要穿过多层控制：AgentCore Identity 用 scoped IAM role 认证每次调用，Gateway 的自定义 MCP tools 在边界校验输入 schema 并拒绝畸形输入，Policy in AgentCore 用 Cedar 规则评估每次 tool call（计算潜在变更范围、检查与并发 wave 的依赖冲突、确认合规窗口有效），Bedrock Guardrails 在推理层对每个 prompt 和每个模型响应做内容过滤与 contextual grounding 检查。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md.md:179-183,229-236] 凭证与敏感值完全不进 agent context——Identity 在运行时从集中式 credential provider 解析 secrets；所有 agent 动作经 Observability 与 CloudTrail 写入不可变审计链。安全标准本身也被编码进 Confluence 上的企业规范并直接作用于生成的 IaC，安全更新经 pattern 基线在下次部署周期自动传播。
+每个 agent 动作要穿过多层控制：AgentCore Identity 用 scoped IAM role 认证每次调用，Gateway 的自定义 MCP tools 在边界校验输入 schema 并拒绝畸形输入，Policy in AgentCore 用 Cedar 规则评估每次 tool call（计算潜在变更范围、检查与并发 wave 的依赖冲突、确认合规窗口有效），Bedrock Guardrails 在推理层对每个 prompt 和每个模型响应做内容过滤与 contextual grounding 检查。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md:179-183,229-236] 凭证与敏感值完全不进 agent context——Identity 在运行时从集中式 credential provider 解析 secrets；所有 agent 动作经 Observability 与 CloudTrail 写入不可变审计链。安全标准本身也被编码进 Confluence 上的企业规范并直接作用于生成的 IaC，安全更新经 pattern 基线在下次部署周期自动传播。
 
 ### 人工审批门是设计原则，不是合规补丁
 
-Governance Agent 的自动动作（更新 Confluence 状态、创建 Jira task、生成 ServiceNow 升级单）与 SRE Agent 的修复建议（数据库 right-sizing、性能调优、存储分层、扩缩容）执行前都需要显式人工批准；“no agent acts autonomously on production systems” 贯穿整个 agent 套件。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md.md:205,213-215,233] approval-gated 架构的深层逻辑：agent 完成约 99% 的重复劳动并生成可选项，人类只保留决策点——由此自动化的速度收益与治理风险被解耦，两者不再互相牵制。
+Governance Agent 的自动动作（更新 Confluence 状态、创建 Jira task、生成 ServiceNow 升级单）与 SRE Agent 的修复建议（数据库 right-sizing、性能调优、存储分层、扩缩容）执行前都需要显式人工批准；“no agent acts autonomously on production systems” 贯穿整个 agent 套件。^[raw/articles/scaling-cloud-migrations-with-agentic-ai-on-amazon-bedrock-agentcore.md:205,213-215,233] approval-gated 架构的深层逻辑：agent 完成约 99% 的重复劳动并生成可选项，人类只保留决策点——由此自动化的速度收益与治理风险被解耦，两者不再互相牵制。
 
 ## 实践启示
 

@@ -107,3 +107,6 @@ Tracing 的真正价值不是调试，而是让成本-质量取舍离开架构�
 - 相关概念: [[concepts/harness-engineering-framework|Harness Engineering]]
 - 相关: Agent 架构
 
+## SUPP 追加（2026-12-11 文同日入库）：OpenAI Evals 协议层——裁判偏差双陷阱与轨迹评估三维度
+
+[[raw/articles/yinwing-openai-evals-agent-eval-textbook-2026-10-21|OpenAI Evals 技术拆解]]（银翼 AI 评测室 10-21，同号 Langfuse 拆解 11-20 已在库）与本实体评测主线**协议层互补**（该号 Langfuse 篇原话定位："OpenAI Evals 给协议、Promptfoo 给断言引擎、Langfuse 给数据底座"）。增量五点：①**裁判偏差双陷阱**（位置偏差→**Swap Test 交叉对比**交换 A/B 位置两次一致才计分；冗长偏好→Rubric 负向约束"车轱辘话应当扣分"——LLM-as-a-Judge 工程化的标准对策对）；②**评分细则行为锚定**（"切忌笼统打分 1-5，必须为每个分数段制定可观测的硬性行为特征"+CoT 优先 rationale 强制+JSON 硬约束——与百度篇"模型观测代码判决"同构：裁判只产出结构化维度证据）；③**全轨迹评估三维度**（工具调用正确性[Schema 校验+意图匹配]/效率[**冗余步骤比**]/副作用断言[沙箱 pytest 客观 Pass/Fail]；"蒙对答案过程错漏百出——死循环/调错工具/**伪造不存在的参数**"；**认知死锁**="反复调用同一工具传完全相同无效参数"——与百度 37 次工具调用案例同族）；④**错误首发步定位**（"评测系统需要识别错误是在哪一步首次引入的"——组合爆炸决策路径的归因切片，与百度"归因先于调优"呼应）；⑤**动态数据飞轮**（"生产真实失败案例作为最高优先级测试资产——自动捕获一键转化回归用例"，与缺口池回流/Engine 闭环同构）。^[raw/articles/yinwing-openai-evals-agent-eval-textbook-2026-10-21.md]

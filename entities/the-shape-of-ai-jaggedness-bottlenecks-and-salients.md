@@ -1,7 +1,7 @@
 ---
 title: "The Shape of AI: Jaggedness, Bottlenecks and Salients"
 created: 2026-06-10
-updated: 2026-09-10
+updated: 2026-12-07
 tags: [code, data, fine-tuning, llm, memory, observability, prompt, rl, search, vision, jagged-frontier, bottleneck]
 review_value: 7
 review_confidence: 7
@@ -15,7 +15,7 @@ review_category: tech
 
 # The Shape of AI: Jaggedness, Bottlenecks and Salients
 
-→ [[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients|原文存档]] ^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md]
+→ [[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients|原文存档]] ^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:10-12]
 
 ## 摘要
 
@@ -35,14 +35,14 @@ Cochrane reviews 的案例研究极有说服力：GPT-4.1 在两天内完成 12 
 
 但 AI 无法访问补充文件、无法给作者发邮件索取未公开数据。这只占整个工作 < 1% 的错误率，**但这 1% 让流程无法完全自动化** — 12 个工作年变成 2 天，但必须有懂科研流程的专家处理边缘情况。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:34-34]
 
-**关键工程含义**：瓶颈往往不是 AI 能力不足，而是"流程的最后一英里"无法自动化。设计 agent 系统时应优先识别这些"流程最后 1%"。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md]
+**关键工程含义**：瓶颈往往不是 AI 能力不足，而是"流程的最后一英里"无法自动化。设计 agent 系统时应优先识别这些"流程最后 1%"。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:34-34]
 
 
 ### 3. 瓶颈会从智力迁移到制度
 
 药物发现的例子极具代表性：即使 AI 把候选药物发现速度提升 10 倍以上，**约束从智力转移到制度** — 临床试验仍需招募患者、FDA 仍需人工审查，机构以机构速度运转。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:30-30]
 
-**真正的瓶颈可能是工作流中最"非智力"的部分**：合规、机构沟通、物理流程、跨组织协调。AI 加速认知，制度减速执行。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md]
+**真正的瓶颈可能是工作流中最"非智力"的部分**：合规、机构沟通、物理流程、跨组织协调。AI 加速认知，制度减速执行。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:30-30]
 
 
 ### 4. Reverse Salient：解决一个短板带来跳跃
@@ -55,7 +55,7 @@ PowerPoint 演示的案例特别说明：之前 Claude、ChatGPT 通过"写代�
 
 ### 5. 跳跃式前进不会消除 jaggedness
 
-即使 AI 在分析与演示上超人，**顾问和设计师的工作仍包含很多 AI 不擅长但人类擅长的 jagged frontier 任务**：^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md]
+即使 AI 在分析与演示上超人，**顾问和设计师的工作仍包含很多 AI 不擅长但人类擅长的 jagged frontier 任务**：^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:68-68]
 
 - 收集信息并获得多方 buy-in
 - 理解"人们真正需要什么"的潜规则
@@ -67,7 +67,7 @@ PowerPoint 演示的案例特别说明：之前 Claude、ChatGPT 通过"写代�
 
 Mollick 给出的实操建议：**不要看 benchmark，要看瓶颈**。当一个瓶颈被突破，它身后堆积的能力会洪水般涌出。图像生成曾卡住演示、文档、所有视觉沟通 — 现在不再是这样。下一个瓶颈是什么？**记忆？实时学习？在物理世界行动？** 某个 AI 实验室现在正把它们视为 reverse salient 处理。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:70-70]
 
-**预测能力的关键不是跟踪总分，而是识别哪些短板被列为"必须解决"的项目**。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md]
+**预测能力的关键不是跟踪总分，而是识别哪些短板被列为"必须解决"的项目**。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:70-72]
 
 
 ## 深度分析
@@ -81,6 +81,22 @@ Nano Banana Pro 的案例完美印证了 reverse salient 的工程逻辑：图�
 LLM 无法永久记忆新任务这一特性可能是比想象中更难解决的 jagged frontier 根源。Mollick 指出这个弱点解释了为什么 AI 与人类工作永远存在"非完全重叠"的区域。对于系统设计者而言，这意味着**基于上下文的可重用 prompt、skill 和 agent 配置比期待"AI 学会"更有价值**。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:18-18]
 
 jagged frontier 的双刃剑效应：每次 reverse salient 被解决、每轮跳跃前进，都会**在边缘留下更多人类被需要的任务**——收集多方 buy-in、理解潜规则、提出区别于批量 AI 产物的独特方案。这种动态意味着 AI 替代并非线性收敛，而是持续创造新的"人类专属区域"。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:68-68]
+
+### 能力地形图的实证测绘：记忆是最平的维度
+
+Mollick 引用一组科学家对 AI 能力形状的实证测绘：阅读、数学、通识、推理都在快速改善，**但记忆这个维度几乎没有进步**。即使新模型（GPT-5.2 相比 GPT-5）明显更强，jaggedness 的形状依然保留——这说明参差不是暂时的工程瑕疵，而是当前训练范式的结构性产物。结合"LLM 无法永久记忆新任务、且这个问题可能比研究者预期更难解决"的判断，可以推出一个工程结论：任何需要跨会话积累经验的工作流，都不应假设模型侧会很快补齐这一短板，必须在 harness 层用可重用的 prompt、skill 和上下文注入来补偿。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:18-22]
+
+### 瓶颈的第一种形态：模型固有短板的天花板效应
+
+并非所有瓶颈都会被快速解决。Mollick 列举了一类"AI 固执地低于人类"的短板：LLM 视觉系统读医学影像还不够好，无法替代放射科医生；LLM 在应当推动用户时过于顺从，无法替代心理治疗师；幻觉虽然变少但仍然存在，凡是要求 100% 准确率的任务都无法完全交给它。这类瓶颈与制度瓶颈不同——它们直接源于模型行为本身，只有前沿继续扩张才可能消解。工程上的判别方法因此是：先分清短板属于"能力问题"还是"流程问题"，前者交给模型迭代的时间线，后者才是 agent 系统设计当下能着力修复的部分。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:28-28]
+
+### 代码表达的天花板：为什么 PowerPoint 卡了所有实验室一年
+
+PPT 案例值得单独拆解，因为它展示了一种隐蔽的瓶颈形态：**能力本身已经在 frontier 之内，但表达的容器卡住了**。各大实验室都让模型"写代码生成 PowerPoint"——代码是模型最擅长的媒介之一，但幻灯片的观感被代码表达力限制，即便 Claude 与 ChatGPT 反复改进，产出仍然平淡。NotebookLM 的做法是绕开代码路径，把每张幻灯片当作单张图片直接生成——这在图像质量低的年代不可能，Nano Banana Pro 把图像质量推上去之后立刻可行。Mollick 同时提醒这个瓶颈并未彻底解决：图片目前不可编辑（"据说很快会修复"），但从这个案例可以提炼出识别瓶颈的通用线索——当一个流程长期只能通过某个间接媒介（如代码）实现时，间接媒介本身往往就是那个 reverse salient。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:52-56, raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:64-64]
+
+### Hughes 的电力系统史：瓶颈如何集中研究资源
+
+Mollick 把数学能力的快速跃升归因于同一机制：一旦某个短板被认定为明显障碍，它就会**集中 AI 公司的研究资源**，如同历史上数学能力一旦成为公认障碍便迅速改善。Thomas Hughes 在研究电力系统发展史时发现，进步常常停滞在单一技术或社会问题上——他把这些卡点命名为 reverse salient。这个历史类比对预测的实际用法是：观察实验室把哪些短板公开列为"必须解决"，比跟踪 benchmark 总分更能预示下一场跳跃；而每一次跳跃之后，"每个 lurch forward 都在边缘留下更多人类被需要的任务"的动态仍会重演，因此对劳动力影响的判断同样应当按瓶颈节奏而非线性外推来做。^[raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:36-36, raw/articles/the-shape-of-ai-jaggedness-bottlenecks-and-salients.md:70-72]
 
 ## 实践启示
 

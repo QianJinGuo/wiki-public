@@ -1,7 +1,7 @@
 ---
 title: "RL Beyond the Verifiable: 当奖励信号无法自动验证时"
 created: 2026-06-30
-updated: 2026-09-10
+updated: 2026-12-08
 type: entity
 tags: [rl, rlvr, reinforcement-learning, training, alignment, reward-model]
 sources: [raw/articles/rl-beyond-the-verifiable]
@@ -160,49 +160,29 @@ OpenRubrics 等工作现在专注于规模化生成这些评分标准。这是�
 
 ## 深度分析
 
-### 可验证性光谱与经济价值
+### 验证不对称性：训练效率由检查成本决定
 
-文章附带一张图表，按可验证性和经济价值划分经济领域：^[raw/articles/rl-beyond-the-verifiable.md]
+验证者定律的深层含义是：RL 能否规模化取决于每次采样的"检查成本"，而非任务的生成难度。数学与代码是 RLVR 的完美靶场，因为奖励干净、廉价、可运行数百万次，爬山效应在 SWE-bench 上真实可见，OpenAI 与 Google DeepMind 更是在 2025 年双双达到 IMO 金牌水准（各得 35/42）。^[raw/articles/rl-beyond-the-verifiable.md:41-45] 反之，一旦每样本验证成本上升（真实世界的长周期反馈）或判定标准不存在（备忘录与设计的质量），同一套 RL 循环就失去燃料——这正是"不可验证领域"的全部游戏所在：无法轻松检查答案时，奖励信号从何而来。^[raw/articles/rl-beyond-the-verifiable.md:47-51] Dario 把剩余 10% 的不确定性完全押在不可验证任务上，与该定律自洽：火星任务规划、CRISPR 级科学发现、写小说的共同点不是"难生成"，而是"难判定"。^[raw/articles/rl-beyond-the-verifiable.md:29-31] 由此得到一个分诊规则：评估任何 AI 训练或应用机会时，先估算每一样本的验证成本与判定标准的明确度，再谈模型能力本身。
 
+### 四条近似路径的统一逻辑：拆成可判定的子问题
 
-**高可验证性领域**（RLVR 已攻克）：^[raw/articles/rl-beyond-the-verifiable.md]
+Rubrics as Rewards、生成式奖励模型、过程奖励模型表面是三种技术，实则共享一个母题——当无法程序化造出一个检查器时，用一堆接近可判定的子判定去近似它。Rubric 的做法是为每个提示生成实例特定的检查清单（通常锚定人类专家），把"这个答案好吗"这类噪声极大的 1-10 打分，拆成"是否提到 X、避免 Y、处理 Z"的是否问题；Scale AI 的实证显示该方案在医疗基准 HealthBench 上比纯 Judge 打分获得最高 31% 的相对提升，OpenRubrics 则把清单生成本身规模化，法律、医疗、金融领域的数据提供商普遍采用此路。^[raw/articles/rl-beyond-the-verifiable.md:63-67] 生成式奖励模型在打分前先推理（可解释），过程奖励模型按步评分而非只看最终答案（适配长视野难题），文章对三者共同点的概括是：用 LLM 对最终输出或中间阶段逐条对照打分，近似一个原本不存在的检查器。^[raw/articles/rl-beyond-the-verifiable.md:69-73] 其本质是把验证"分辨率"调到 LLM 判定可靠性之上：谓词越细越可判定，但清单构建成本与判定链长度随之上升。
 
-- 数学、代码、游戏、会计^[raw/articles/rl-beyond-the-verifiable.md:79-82]
+### 三种创业打法的分层：验证基础设施、域形式化、物理闭环
 
-**中等可验证性领域**（Rubric 等方法适用）：^[raw/articles/rl-beyond-the-verifiable.md]
+三类公司构成一个按"验证手段"分层的市场，资产门槛依次抬高。第一层把验证能力本身商品化：Mercor、Surge、Micro1 请专家把模糊判断写成可程序化检查的 Rubric，作为 RL 环境卖给实验室；Taste Labs 走向设计与"品味"等更主观的领域，并点破 RLHF 停滞的机理——平均所有人的偏好等于没有品味。^[raw/articles/rl-beyond-the-verifiable.md:79] 第二层做域形式化：Lean 等形式语言写就的证明能自检，AlphaProof 才能无人工介入地获得奖励；Pramaana Labs 把同一逻辑推进税务、法律、医疗等受监管领域——每成功形式化一个领域，它就从"不可验证"列中除名。^[raw/articles/rl-beyond-the-verifiable.md:81-83] 第三层拥有物理闭环：新材料与药物无法用清单或证明检查，只能运行实验——Periodic Labs 的机器人材料实验室、Isomorphic Labs 将预测锚定湿实验与临床现实、Lila Sciences 建设自主实验室，遵循"AI 提假设、物理实验室检验、结果即奖励"的循环；验证缓慢昂贵，但奖励被锚定在物理现实中。^[raw/articles/rl-beyond-the-verifiable.md:85-87]
 
-- 法律、医疗、金融、教育^[raw/articles/rl-beyond-the-verifiable.md:52-57]
+| 方法 | 验证手段 | 奖励质量 | 成本结构 |
+|------|----------|----------|----------|
+| RLVR | 程序化检查 | 高（确定性） | 低 |
+| Rubric as Reward | LLM 对照清单 | 中（结构化） | 中（专家编写+判定） |
+| 生成式/过程奖励 | LLM 推理后评分 / 按步评分 | 中（可解释/细粒度） | 中偏高 |
+| 域形式化 | 机器自检（Lean 类） | 高（可证明） | 高（工程投入） |
+| 物理闭环 | 现实实验 | 高（真实） | 极高（实验室资产） |
 
-**低可验证性领域**（需形式化或物理验证）：^[raw/articles/rl-beyond-the-verifiable.md]
+### 可验证性是状态而非属性：开放问题与未占领区
 
-- 科学发现、材料设计、药物开发、艺术创作^[raw/articles/rl-beyond-the-verifiable.md]
-
-**关键洞察**：当前 RLVR 方法能走多远，以及是否需要新突破，是重大开放问题。如果当前方法能够泛化到经济其余部分，将产生巨大影响；如果需要全新突破，时间线将大大延长。^[raw/articles/rl-beyond-the-verifiable.md:78-79]
-
-### 技术路径比较
-
-| 方法 | 适用领域 | 奖励质量 | 规模化难度 | 成本 |
-|------|----------|----------|------------|------|
-| **RLVR** | 数学、代码 | 高（确定性） | 低 | 低 |
-| **Rubric as Reward** | 法律、医疗 | 中（结构化） | 中 | 中 |
-| **生成式奖励** | 写作、设计 | 中（可解释） | 中 | 中 |
-| **过程奖励** | 多步推理 | 中（细粒度） | 高 | 高 |
-| **形式化验证** | 税务、合规 | 高（可证明） | 高 | 高 |
-| **物理实验** | 材料、药物 | 高（真实） | 低 | 极高 |
-
-### 对 Agent 系统设计的启示
-
-1. **任务分解策略**
-   - 将复杂任务分解为可验证子任务和不可验证子任务^[raw/articles/rl-beyond-the-verifiable.md:36-38]
-   - 对可验证部分使用 RLVR，对不可验证部分使用 Rubric 或人类反馈^[raw/articles/rl-beyond-the-verifiable.md:52-64]
-
-2. **混合奖励架构**
-   - 系统设计应支持多种奖励信号的加权组合^[raw/articles/rl-beyond-the-verifiable.md:62-64]
-   - 允许动态切换验证策略^[raw/articles/rl-beyond-the-verifiable.md:62-64]
-
-3. **人机协作边界**
-   - 明确界定自动化验证和人工审核的边界^[raw/articles/rl-beyond-the-verifiable.md]
-   - 设计高效的人工介入机制^[raw/articles/rl-beyond-the-verifiable.md]
+文章以一张按价值与可验证性划分经济的图表收尾，其隐含视角值得展开：可验证性不是领域的固有属性，而是当前的技术状态——数学证明曾依赖人工评审，形式化之后即可机器自检；税务与法律正在被 Pramaana 式形式化蚕食，每退出一块，"不可验证"的疆域就缩小一分。^[raw/articles/rl-beyond-the-verifiable.md:81-83] 当前 RLVR 及其近似方法能否泛化到经济其余部分、还是需要全新突破，是文中点名的重大开放问题：若泛化成功则影响巨大，若需新突破则时间线大幅延长。^[raw/articles/rl-beyond-the-verifiable.md:89-91] 这也回扣 Dario 的 10%：高价值、低可验证的象限正是地图上尚未被任何一条路径占领的区域，[[concepts/rlvr-reinforcement-learning-verified-reasoning|RLVR]] 的现有成功都在对角线另一侧；谁先在该象限建成可靠的奖励信号，谁就解锁下一级能力跃升。^[raw/articles/rl-beyond-the-verifiable.md:29-31] （参见[[concepts/verifier-paradox|验证者悖论]]与[[concepts/verifier-driven-development|验证器驱动开发]]。）
 
 ## 实践启示
 

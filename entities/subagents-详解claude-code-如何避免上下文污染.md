@@ -1,7 +1,7 @@
 ---
 title: "Subagents 详解：Claude Code 如何避免上下文污染"
 created: 2026-05-16
-updated: 2026-09-10
+updated: 2026-12-06
 source: "[[raw/articles/subagents-详解claude-code-如何避免上下文污染|原文存档]]"
 type: entity
 value: 8
@@ -380,10 +380,14 @@ fork 很强，但它解决的是「必要背景继承」，不是「上下文管
 * * *
 
 ## 深度分析
-Subagents机制揭示了当前AI编程工具的一个核心工程挑战：**上下文污染问题**。当Claude Code运行超过半小时后，主窗口可能积累80k token的噪音——搜索结果、日志、目录列表等一次性信息填满了窗口，而真正重要的项目事实和决策依据反而被稀释。这种"变脏"的过程不是简单的上下文溢出，而是信息密度的恶化。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md]
-Subagent的核心价值在于**主动的信息过滤和压缩**。它不是简单地把任务分派给多个Agent，而是建立了一种上下文工作区的边界管理机制：探索性工作在独立窗口完成，主窗口只接收高密度的结论。Kaxil Naik的那句"Harness matters more than the model"点出了本质——模型能力固然重要，但长任务能否稳定运行更多取决于外围的工程结构。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md]
-Daniel San的fork机制提供了一种条件性继承能力：当前缀prompt cache共享时，后续子代理的输入token成本降低约10倍。但这也带来一个警示——fork复制的不仅是有用背景，也会复制噪音。当父窗口已经积累了大量无用信息时，fork只是在传播这种污染。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md]
-description字段的本质是**路由契约**而非说明文档。它告诉Claude Code何时应该调用这个子代理、它负责什么、不负责什么。这种明确的边界声明对于多Agent系统的稳定性至关重要——越清楚的边界，系统越容易做出正确的调度决策。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md]
+### 污染的机理：探索痕迹稀释工作集
+Subagents 机制揭示的核心工程挑战是**上下文污染**：长会话把探索过程、任务状态、文件事实和最终判断全混在同一个窗口里。Daniel San 给出的直观数字是，会话跑半小时后主窗口可能积累约 80k token 的噪音——几十次搜索结果、重复的目录列表、被截断的日志，这些一次性信息再也不会被回头看一遍，却持续稀释真正有价值的工作集。更麻烦的是 compaction：窗口接近上限时系统把前文压成摘要，而窗口里大部分是一次性探索痕迹，摘要很容易把「无用噪音」和「关键事实」混在一起，主 Agent 最后看到的是一段看似完整、实际变薄的历史。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md:59-75]
+### 价值分层：隔离、压缩、并行
+Subagent 的本质不是「多开一个 Agent」，而是给 Agent Harness 增加一层上下文工作区的边界管理。官方文档把边界讲得很直白：当 side task 会把主会话塞满搜索结果、日志且这些内容后面不一定再引用时，就让 Subagent 在自己的上下文里完成工作，只把 summary 返回主会话。价值可分三层看——隔离（子代理读 20 个文件、跑 30 次搜索、看一堆日志的过程，主会话完全不用看）、压缩（主窗口 50 次工具调用的过程最后只剩 3 行结论，省 token 是其次，保护的是主 Agent 的注意力）、并行（互不依赖的调查路径各自跑，主 Agent 汇总）。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md:78-87] 这与 Kaxil Naik 的判断一致：Harness matters more than the model——长任务能否稳定运行，更多取决于规则沉淀、工具暴露、权限限制、探索隔离这些外围工程结构，而非模型本身。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md:46-49]
+### 路由契约：description 决定调度质量
+description 字段的本质是**路由契约**而非说明文档：Claude Code 靠它判断何时调用哪个子代理。写得太宽（如「help with code」）就什么都能接、什么都接不稳，写得太窄又可能永远触发不了；稳健的写法是三类信息——这个子代理负责什么问题、什么时候应该调用它、它不负责什么（例如「Use after implementation, not for planning or feature design」）。边界越清楚，多 Agent 系统的调度决策越稳；延伸一步，好的 skill、hook、subagent 本质上都是在把原本藏在人脑里、靠 code review 和口头提醒传递的工程判断，编码进 Markdown、工具描述和 agent 配置。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md:117-133]
+### fork：条件继承而非默认手段
+fork 提供条件性继承能力：设置 CLAUDE_CODE_FORK_SUBAGENT=1 后新子代理默认继承父会话完整上下文，并与父代理共享 prompt cache 前缀，第二个之后的子代理输入 token 成本约低 10 倍，而工具调用仍隔离在子代理内部、只把总结回写父会话。但 fork 复制的不只是有用背景，也会复制噪音——父窗口已经很脏时，fork 只是把脏工作集传播给更多子代理。适用判断很清晰：查找、审查类任务用 fresh；必须继承长项目背景的子任务按需 fork；需要持续共享中间状态的任务留在主循环；父窗口已乱时先清理再拆分。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md:143-182] 长期依赖 fork 往往说明任务委派还不够清楚、稳定知识尚未沉淀——更好的方向是把可复用背景写进 agents 文件、AGENTS.md、项目文档和脚本，让子代理按需读取，而不是每次复制整段父会话。 ^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md:247-253]
 
 ## 实践启示
 **理解Subagent的适用边界：**^[raw/articles/subagents-详解claude-code-如何避免上下文污染.md]

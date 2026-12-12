@@ -1,7 +1,7 @@
 ---
 title: "Flow2Spec：开发过程自然长出知识图谱的 Agent 工程框架"
 created: 2026-07-01
-updated: 2026-09-07
+updated: 2026-12-10
 type: entity
 tags: [flow2spec, ctrip, knowledge-graph, agent, structured-knowledge, routing-protocol, intent-recognition, open-source]
 sources: [raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026]
@@ -62,28 +62,35 @@ Flow2Spec 不要求先做大规模文档工程。知识在使用过程中自然�
 
 ## 深度分析
 
-### 从「文件索引」到「知识路由」的范式转换
+### 路由协议的分层设计：.Knowledge/ 为什么不是文档目录
 
-现有项目知识方案（AGENTS.md、CLAUDE.md、Cursor rules）本质上都是**文件索引**——告诉 Agent 哪些文件存在、按什么顺序读。Flow2Spec 的核心创新是把文件索引升级为**知识路由**——不仅告诉 Agent 文件在哪里，还告诉它不同的知识之间有什么依赖关系、当前任务需要哪些主题组合、知识覆盖是否够、源码答案是否需要反哺。^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md]
+Flow2Spec 的知识库目录结构本身就是一份「索引的索引」：manifest-routing.json 是机读路由清单，matchers/ 存放关键词分片，topics/ 存放主题摘要，stock-docs/ 与 req-docs/ 才是真正的长文档。Agent 的读取顺序被协议化地固定为 manifest → matcher 分片 → topic 摘要 → topicDependencies → stock-docs/req-docs → 源码兜底。^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md:23-34]
 
+这个设计的巧妙之处在于**每一层都是上一层的索引**：manifest 只回答「有哪些主题」，matcher 只回答「这个需求可能命中哪些」，topic 只给短摘要和硬约束，长文档只在必要时下钻。任何一层都不需要承载全部知识，因此单层膨胀不会导致上下文爆炸。而「源码兜底」这一层意味着协议明确承认知识库允许不完备——但通过分层路由，不允许 Agent 在未检查知识的情况下直接盲目全仓搜索。
 
-这个范式转换类似于从「静态网站目录」到「动态路由网关」的升级。文件索引是声明式的（告诉 Agent 有什么），知识路由是协议式的（定义 Agent 该怎么获取）。^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md]
+### 渐进式读取四步中 verify 是真正的分水岭
 
+match → expand → verify → act 四步中，前两步解决「读什么」的问题，而 verify 解决「读得够不够」：检查知识覆盖是否足够、是否缺关键依赖、是否需要先反问用户。只有确认可执行后才进入 act。^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md:36-41]
 
-### manifest-routing.json 的设计价值
+工程含义是：多数 Agent 失败的根因不是读得太少，而是**没有验证覆盖度就行动**。Flow2Spec 把「反问用户」变成 verify 步骤的合法出口之一——知识不足以支撑任务时，承认不知道并回问，比基于残缺上下文硬做更可取。这与「上下文越多 Agent 越笨」的悖论呼应：路由协议的目标不是让 Agent 读得更多，而是让它先判断已有的读取是否已经足够。
 
-manifest-routing.json 不是普通的配置文件。它实质上是一个**Agent 的知识查询协议**——定义了 Agent 与项目知识库之间的查询-响应契约。这个协议包含三个关键设计： ^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md]
+### 依赖显式化与知识正确性验证：源码是事实源，知识库是缓存
 
-1. **路由不暴露内容**：manifest 只告诉 Agent 有哪些主题和怎么找到它们，但不包含主题本身的内容。Agent 命中 topic 后通过 topicDependencies 展开组合，不依赖单次读取
-2. **依赖是显式的**：topicDependencies 强制 Agent 在命中主主题前先加载前置知识，解决了"只读局部规则"的常见失败模式
-3. **可演进**：manifest 在仓库中能 diff、能 review、能随代码提交。这不是离线知识，而是和代码同步演进的
+topic 之间显式声明依赖关系，Agent 命中主主题时必须先展开依赖，确保不读到「一半规则」。更有意思的是知识库的正确性验证机制：Agent 从源码中找到答案后，要判断该事实是否已写入 topic——没写或不够细，就提示用 f2s-kb-distill 提取入库，不让新知识只留在本次聊天里。^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md:43-47]
 
-### 知识反哺循环：让 Agent 从消费者变成维护者
+这实质上把知识库定位为**源码的缓存**：源码是最终事实源，知识库可能过期或遗漏，而校验发生在每次使用过程中——Agent 的日常源码问答本身就是缓存一致性检查。知识库的维护因此不需要专人专项投入，它被分解进了开发流程的每一次读与答。
 
-Flow2Spec 最独特的设计是 f2s-kb-distill/f2s-kb-sync 构成的**知识反哺循环**。传统方案中，Agent 消费知识库回答问题；Flow2Spec 中，Agent 在源码中找到新答案后，自动判断是否需要把该知识写回 topic。这使得知识库从单向消费变成双向演进——Agent 不只是知识消费者，也是知识维护者。 ^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md]
+### 意图识别与五层约束：把纪律写进流程而非提示词
 
-这实际上是建立了一个「开发→对话→知识→开发」的正反馈：开发过程中产生的知识被沉淀 → 下次类似需求 Agent 有更好的上下文 → 开发质量提升 → 更多新知识产生。^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md]
+f2s-intent 开关把任务分流为四类：高置信新增→feat、高置信修复→fix、需求不清→req-clarify、询问讨论→普通对话。分流之后，五层约束（入口层声明读取顺序和禁止项、配置层要求执行技能前先读开关、路由层要求所有任务先读 manifest、技能层定义前置检查和确认点、门禁层用 checklist 和提交前知识覆盖检查收口）在各环节逐一设卡。^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md:49-59]
 
+对比常见的做法——在系统提示词里堆一段「你必须遵守规则」——Flow2Spec 的选择是把纪律**分散到五个不同层次**，让「绕过规则」在读取、配置、路由、执行、提交每个阶段都更难发生。这与 [[entities/hermes-agent|Hermes Agent]] 的 Skills 门禁思路同构：约束的可靠性来自流程结构，而非模型的自觉。
+
+### 开发闭环的价值在资产连续性而非单步能力
+
+需求 → f2s-req-clarify → f2s-req-tech → Agent 渐进读取 → 实现 → changeTracking → f2s-kb-sync → f2s-git-commit——闭环中每一步都留下可追踪资产。^[raw/articles/flow2spec-structured-knowledge-routing-ctrip-2026.md:61-63]
+
+单独看每个环节（澄清、方案、实现、同步、提交）都不新鲜，组合起来的关键差异是**资产的连续性**：上一步的产出是下一步的输入，需求澄清的结论进入技术方案，实现的变更被 changeTracking 记录，最终经 kb-sync 沉淀为知识。断掉任何一环（比如实现后不做知识同步），闭环退化为普通开发流程；串起来，才形成「开发产生知识、知识反哺开发」的累积效应——这也是「知识长出而非建设」这一核心主张能够成立的结构前提。
 
 ## 实践启示
 

@@ -1,7 +1,7 @@
 ---
 title: "Skill 评测三层：触发、选择、执行完整度"
 created: 2026-11-05
-updated: 2026-11-05
+updated: 2026-12-13
 type: entity
 tags: [aws, skill-eval, strands-evals, agentcore-evaluations, skill-invoked, selection-accuracy, instruction-following, otel-trace, ci-gate, catalog-drift, llm-as-judge]
 sources:
@@ -9,7 +9,8 @@ sources:
 confidence: 0.86
 provenance_state: extracted
 review_value: 8
-review_confidence: 6
+review_confidence: 8
+score_validated: 2026-12-13
 ---
 
 # Skill 评测三层：触发、选择、执行完整度

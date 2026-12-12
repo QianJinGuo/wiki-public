@@ -4,7 +4,7 @@ title: "Amazon CloudFront部署小指南（二十四）：将CloudFront \"多域
 type: entity
 tags: [architecture, aws, cloud]
 created: 2026-05-21
-updated: 2026-09-07
+updated: 2026-12-11
 review_value: 8
 review_confidence: 8
 sources: [raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture]
@@ -20,19 +20,35 @@ Amazon CloudFront部署小指南（二十四）：将CloudFront "多域名"改�
 
 **1. "多域名"架构在规模化运营中暴露的三大核心局限** ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
 
-传统多域名架构的主要问题在于：无法实现基于单个域名的缓存刷新操作（只能刷新整个Distribution，影响所有域名）、无法为不同域名定制独立的安全策略（WAF规则共享）、无法针对单个域名进行独立配置调整（源站、CDN、网络配置均共享）。这三个局限性在多租户SaaS场景中尤为突出，因为不同租户对安全策略和缓存行为的需求往往各异。 ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
+传统多域名架构的主要问题在于：无法实现基于单个域名的缓存刷新操作（只能刷新整个Distribution，影响所有域名）、无法为不同域名定制独立的安全策略（WAF规则共享）、无法针对单个域名进行独立配置调整（源站、CDN、网络配置均共享）。这三个局限性在多租户SaaS场景中尤为突出，因为不同租户对安全策略和缓存行为的需求往往各异。
 
 **2. CloudFront SaaS Manager通过三层解构实现灵活性** ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
 
-文章揭示了Tenant、Distribution、Connection Group三个核心概念的解耦设计：Tenant与域名一对一映射，Distribution作为可共享的配置模板，Connection Group处理网络层配置。这种设计让租户既能享受配置共享的效率，又保留独立管理的灵活性，是多租户CDN架构的理想模式。 ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
+文章揭示了Tenant、Distribution、Connection Group三个核心概念的解耦设计：Tenant与域名一对一映射，Distribution作为可共享的配置模板，Connection Group处理网络层配置。这种设计让租户既能享受配置共享的效率，又保留独立管理的灵活性，是多租户CDN架构的理想模式。
 
 **3. 动态关联切换能力是架构的核心竞争力** ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
 
-租户可动态切换关联的Distribution和Connection Group，实现源站-CDN配置无缝迁移（缓存不丢失）及Unicast到Anycast的网络配置迁移。这种"零停机迁移"能力意味着基础设施升级可以在不中断服务的情况下完成，大幅提升了运维灵活性。 ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
+租户可动态切换关联的Distribution和Connection Group，实现源站-CDN配置无缝迁移（缓存不丢失）及Unicast到Anycast的网络配置迁移。这种"零停机迁移"能力意味着基础设施升级可以在不中断服务的情况下完成，大幅提升了运维灵活性。
 
 **4. 多租户架构 vs "一域名一Distribution"：平衡管理与独立性的取舍** ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
 
-文章指出"一域名一Distribution"方案虽能满足独立管理需求，但会线性增加管理复杂度。多租户架构通过在共享与独立之间取得平衡——共享基础配置模板，同时保留关键维度的独立配置能力——是规模化CDN管理的更优解。 ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
+文章指出"一域名一Distribution"方案虽能满足独立管理需求，但会线性增加管理复杂度。多租户架构通过在共享与独立之间取得平衡——共享基础配置模板，同时保留关键维度的独立配置能力——是规模化CDN管理的更优解。
+
+**5. 零缓存丢失迁移的机制根源：缓存归属从Distribution转移到Tenant** ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
+
+文章4.3节点出了这套架构最关键的机制：在SaaS Manager中每个租户的缓存独立于Distribution存在，切换Distribution前后缓存会跟随Tenant自动保留。这解释了为什么"配置模板"可以随意替换而内容分发不中断——传统架构中缓存与Distribution绑定，换Distribution等于全部缓存作废并引发大规模回源；而多租户架构把"身份"（Tenant/域名）与"配置"（Distribution模板）彻底分离。文章迁移对比表中的每一项差异——配置切换时间15-30分钟 vs 即时生效、缓存全部丢失 vs 完全保留、回滚困难 vs 即时回滚、影响所有域名 vs 单个租户——都由这一缓存归属设计派生而来。
+
+**6. 迁移工程中的两个非显而易见技巧：占位符域名与通配符别名保活** ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
+
+文章第5章的实操细节暴露了两个容易踩坑的工程要点。其一，目标域名已挂在标准Distribution上时，直接用正式域名创建租户会报域名重复错误，因此必须先用占位符域名（如domain1-placeholder.example.com）创建租户，通过Connection Group的RoutingEndpoint配置DNS，用curl验证访问、缓存刷新和WAF规则，确认功能正常后再把租户域名更新为正式域名。其二，迁移过渡期将标准Distribution的Aliases从具体域名改为通配符（*.example.com），利用通配符继续匹配原域名来保持服务不中断，等待部署完成（约15-30分钟）后再由租户接管。两者共同支撑了文章"整个改造迁移步骤不会引发业务访问中断"的承诺。
+
+**7. 租户级WAF通过Customizations override实现，安全策略从全局下沉为覆盖** ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
+
+文章4.1场景与tenant JSON配置显示，租户级WAF并非另建一套全局规则，而是通过DistributionTenant的Customizations.WebAcl字段（Action: override）为单个租户挂载独立WebACL。这实质是安全策略的"作用域下沉"：从Distribution级全局规则变为租户级覆盖规则。由此业务线可以按需定制——电商域名防爬虫、API域名防DDoS、不同地区域名满足不同合规标准、高风险域名配置更严格规则——而WebACL本身仍可按模板化思路批量生产，安全基线与租户定制并不冲突。
+
+**8. 迁移风险控制清单：证书、分批、监控与回滚四位一体** ^[raw/articles/amazon-cloudfront-deploy-guide-cloudfront-domain-multi-tenant-architecture.md]
+
+文章5.6节的迁移注意事项实质是一份风险控制清单：SSL证书需提前覆盖所有待迁移域名（推荐通配符证书）；分批迁移，先迁低流量域名验证无误再迁核心域名；用CloudWatch监控错误率和延迟（如4xxErrorRate指标）；保留标准Distribution完整配置以备快速回滚。结合迁移对比表中"灰度测试：不支持 vs 支持"一项，多租户架构把CDN配置变更从"全有全无的大爆炸式发布"变成了可灰度、可回滚、可观测的渐进式变更——这与软件工程中的金丝雀发布思想一致，也是文章将其列为大规模CloudFront部署推荐架构的根本原因。
 
 ## 实践启示
 

@@ -5,7 +5,7 @@ title: "LLM-as-a-Verifier: A General-Purpose Verification Framework"
 type: entity
 tags: [llm, verification, agent, reward-model, benchmarking]
 created: 2026-05-15
-updated: 2026-12-02
+updated: 2026-12-13
 review_value: 7
 review_confidence: 8
 review_recommendation: worth-reading
@@ -83,7 +83,7 @@ Carefully analyze each trajectory, then provide your final scores:
 实验设置已是反直觉信号：候选轨迹采样自 Claude Opus 4.6 与 Claude Opus 4.5，验证器却只是 Gemini 2.5 Flash。^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:38-40] 验证只需相对排序：78.9% 的 pairwise 精度足以把下游成功率从 81.8% 抬到 86.4%，无需绝对质量估计 ^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:41-42]；C 维进一步降低单次判断难度——判断"路径是否符合要求"远比"哪条整体更好"容易 ^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:89-92]。这与 [[concepts/verifier-paradox]] 互为镜像：最强生成器并不自动是最优选择器，为验证任务单独扩展规模才是正确方向。^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:37-38]
 
 ### 3. K 折重复的边际收益：验证器先到天花板，Judge 才需要重复
-结果表揭示一个不对称：k 从 1 到 16，验证器精度仅从 74.7% 升至 77.4%（+2.7pt），Judge 却从 57.0% 升至 70.2%（+13.2pt）^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:77-79]。soft 化期望已内嵌集成效果，G、K 降噪部分重叠，验证器更早进入收益递减区；Judge 的离散 argmax 是全有全无的赌注，重复对其修复空间反而更大 ^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:45]^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:96-97]。成本线性放大：K 折使调用量乘以 K，N 条候选的轮询赛还需 N(N-1)/2 次比较 ^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:72]。工程含义：k=4 已获约 85% 增益（77.0/77.4）^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:78]，非极敏感场景不必堆到 k=16。
+结果表揭示一个不对称：k 从 1 到 16，验证器精度仅从 74.7% 升至 77.4%（+2.7pt），Judge 却从 57.0% 升至 70.2%（+13.2pt）^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:77-79]。soft 化期望已内嵌集成效果，G、K 降噪部分重叠，验证器更早进入收益递减区；Judge 的离散 argmax 是全有全无的赌注，重复对其修复空间反而更大 ^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:45]^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:76-79]。成本线性放大：K 折使调用量乘以 K，N 条候选的轮询赛还需 N(N-1)/2 次比较 ^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:72]。工程含义：k=4 已获约 85% 增益（77.0/77.4）^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:78]，非极敏感场景不必堆到 k=16。
 
 ### 4. 零平局是构造性胜利，残余缺口依然真实
 0% 平局率并非验证器"学会了"区分相似轨迹，而是 soft 期望输出的连续奖励几乎不可能精确相等——平局被机制消除 ^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:74]^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:82-84]。这是必要但非充分的胜利：两奖励值可极接近而排序仍错。残余缺口有三：约 77% 的 pairwise 精度意味着近 1/4 比较出错，轮询赛中一条错误边就可能翻转最终胜者；字母 token 假设分数必须是单 token，模型不按格式输出时 logprob 提取会退化 ^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:53-58]；C 维目前固定为三因素，向 PRM/ORM 与 RL 训练管线的扩展仍停留在 roadmap ^[raw/articles/llm-as-a-verifierageneral-purposeverific.md:100-103]。

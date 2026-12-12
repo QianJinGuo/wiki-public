@@ -8,11 +8,13 @@ review_value: 6
 sources: [raw/articles/claude-code-tool-design-evolution-anthropic]
 review_confidence: 10
 description: Anthropic 官方复盘 Claude Code 工具设计演进，揭示"能力适配"核心原则
-updated: 2026-09-10
+updated: 2026-12-07
 reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+
+# Claude Code 工具设计复盘（官方）
 
 [[raw/articles/claude-code-tool-design-evolution-anthropic|Claude Code 工具设计复盘（官方）]] ^[raw/articles/claude-code-tool-design-evolution-anthropic.md]
 
@@ -86,11 +88,27 @@ Anthropic 官方复盘 Claude Code 中三个工具的设计演进过程，揭示
 随着 Claude 能力提升，服务它的工具也必须跟着演进。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md]
 
 ## 深度分析
-1. **工具生命周期与模型能力曲线必须同步审视**：Anthropic 的三次迭代揭示了一个根本规律——工具的有效性不是静态的，而是随模型能力动态变化的。ExitTool+questions 失败不是因为设计差，而是因为那个设计在当时的模型能力下产生了不可解决的认知冲突。定期做"工具必要性审计"比持续优化现有工具更重要。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md]
-2. **"Claude 知道怎么调用"是工具设计的隐藏成功条件**：AskUserQuestion 最终成功的关键不是格式设计，而是 Claude 能够稳定地识别"这里需要提问"的时机并正确调用工具。这说明工具设计者必须同时扮演两角色：工具工程师 + 模型行为工程师。最好的工具API是让模型无需刻意理解就能自然调用的。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md]
-3. **从"推上下文"到"拉上下文"的架构范式转移**：RAG 将上下文预处理后推送给模型，Grep 让模型按需自己拉取。前者在模型能力弱时有效，后者随模型能力增强收益递增。这不是简单的工具替换，而是从"系统主导"到"模型主导"的信息获取范式转移。当模型足够强时，它比自己更知道需要什么上下文。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md]
-4. **阻塞式交互 vs 异步执行代表了两种不同的信任模式**：AskUserQuestion 的阻塞式模态框强制等待用户反馈，而 Task 工具支持跨 Subagent 异步协作。前者将用户定位为决策链中的必要节点，后者将用户视为最终验收者。工具的同步/异步选择本质上是"信任模型"的选择。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md]
-5. **Task 工具的跨 Agent 协调能力重新定义了"任务"的语义**：TodoWrite 是单 Agent 记忆辅助，Task 是多 Agent 通信协议。这个转变的深层含义是：当多 Agent 协作成为主流时，工具的核心价值从"管理注意力"转向"管理 Agent 间的合约与依赖"。任务不再是一个待办清单，而是一个可被引用、修改、依赖的通信单元。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md]
+### 三次迭代读出的三种工具失效模式
+
+AskUserQuestion 的前两次失败各自对应一类典型失效模式，值得单独建模。第一次把 questions 参数挂在 ExitPlanTool 上，让同一个动作同时承担"产出计划"和"对计划提问"两个目标：当用户的回答与计划矛盾时，Agent 循环里没有约定好的恢复路径，认知冲突不可解。这不是参数设计问题，而是工具边界划分问题——提问是一个独立意图，就该有独立调用入口。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md:14-16] 第二次改输出格式（Markdown bullet + 方括号选项）失败得更隐蔽：模型多数时候能生成正确格式，但会偶发地多加句子、漏掉选项、甚至整体放弃格式。这类"概率性不稳定"在 harness 层最难缠——测试中不易稳定复现，却会在真实会话里持续侵蚀体验。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md:17-19]
+
+第三次成功的 AskUserQuestion 同时做对了三件事：独立工具让意图边界清晰；结构化 schema 让格式由调用协议而非提示词保证；阻塞式模态框把"等待用户回答"变成 Agent 循环中的一等状态。官方强调的关键洞察是 Claude 喜欢调用这个工具、输出质量也好——即调用意愿本身是工具成功的先决条件。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md:20-25] 由此可推广出一条检验链：新工具上线前先问它是否与已有动作抢意图，再问格式约定是否依赖模型自觉，最后问模型能否自然识别调用时机。任何一问不过关，修复点都不在提示词而在工具本身。对照 [[concepts/claude-code-source-leak-lifecycle]] 对工具源码注册位置的解析可见，意图边界的划分最终落实为注册与调用协议的物理隔离。
+
+### 从 TodoWrite 到 Task：任务从注意力锚点升级为通信协议
+
+TodoWrite 的演化轨迹暴露了单 Agent 时代任务表示的天花板。早期引入 TodoList 是为了让模型在长会话中保持专注；当模型频繁遗忘待办时，方案是每隔 5 轮插入系统提醒；而提醒的副作用是 Claude 死守清单、不敢中途调整方向——任务清单从记忆辅助变成了行为枷锁。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md:27-31] 这个链条里每一步都是对上一步症状的修补，没有回到"任务表示应承载什么语义"的根问题。
+
+Task 工具的回答是重新定义任务的语义：Todo 的重点是让单个模型保持方向，Task 的重点是让多个 Agent 之间互相沟通。依赖关系、跨 Subagent 共享、动态修改删除这三项能力，把任务从"清单条目"升级为"可被引用、依赖和协商的通信单元"。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md:32-40] 设计背景同样关键：Opus 4.5 大幅提升 Subagent 能力后，多个 Subagent 无法共享一个 Todo 列表成为硬约束——工具的演进是被模型能力的跃迁倒逼的，而不是被使用体验的抱怨倒逼的。这与 [[concepts/harness-engineering-framework]] 把上下文与协调管理列为 Harness 核心组件的框架一致：多 Agent 系统里，任务图就是协调层的上下文结构。
+
+### 从 RAG 到 Grep：上下文获取权的移交
+
+RAG 与 Grep 的更替不是检索技术的优劣之争，而是"谁决定需要什么上下文"的权力移交。RAG 把上下文决策前置到索引与检索管道：每次回复前自动检索相关片段塞给模型，速度快、效果好，但需要预处理且环境兼容性脆弱，更根本的是上下文是被"塞给" Claude 的、不是它自己找的。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md:42-46] Grep 工具的出发点是一个朴素的类比——如果 Claude 能搜索网页，为什么不能搜索你的代码库？给了搜索工具之后，Claude 自己搜文件、自己构建上下文，而且越聪明就越擅长这件事。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md:47-50]
+
+这条演化路线的推广结论是官方所称的最重要工具类别：让 Claude 找到自己上下文的工具最有价值。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md:51-52] 它同时解释了前两个案例：AskUserQuestion 把"何时提问"的决策权交给模型，Task 把"如何分解与协调"的决策权交给 Agent 群体——三个故事共享同一个底层取向，即把决策权从 harness 硬编码移交给模型，harness 只负责提供表达这些决策的接口。
+
+### 能力-工具耦合曲线：审计机制比优化技巧更重要
+
+把三个案例放在同一坐标下，可以看出 Anthropic 的元方法论：工具的有效性不是静态属性，而是"工具假设 × 模型当前能力"的乘积。ExitPlanTool+questions 在当时能力下产生不可解冲突；系统提醒在记忆能力不足时必要、在自主性提升后变成枷锁；RAG 在检索能力弱时有效、在搜索能力强化后变成瓶颈。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md:54-62] 因此定期回头审视"这些工具是否还有必要"是 harness 维护的一等公民活动，其优先级高于对现有工具的持续打磨。配套的约束是只支持少量能力相近的模型——工具设计与模型能力 profile 必须成对冻结，否则同一套工具在跨能力模型上的行为差异会摧毁调用稳定性。
 
 ## 实践启示
 1. **在设计工具时加入"模型调用识别度"测试**：在工具发布前，用 prompt 让模型在无引导情况下尝试调用该工具，观察它是否能自然识别调用时机。如果需要额外引导才能正确调用，说明工具的 API 设计或 description 存在认知障碍，需要重新设计而非增加引导指令。 ^[raw/articles/claude-code-tool-design-evolution-anthropic.md]
@@ -110,3 +128,5 @@ Anthropic 官方复盘 Claude Code 中三个工具的设计演进过程，揭示
 - [[entities/coze-3-0-local-agent-codex-claude-code-project]]
 - [[entities/claude-code-agent-teams-xingxiaozhao]]
 - [[entities/imclaw通过微信飞书操控claudecodecodexgeminiclipi-agent蜂群]]
+
+→ [[raw/articles/claude-code-tool-design-evolution-anthropic|原文存档]] ^[raw/articles/claude-code-tool-design-evolution-anthropic.md]

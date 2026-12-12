@@ -10,7 +10,7 @@ tags: [claude-code, anthropic, agent, mcp, skill]
 review_value: 8
 sources: [raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration]
 review_confidence: 9
-updated: 2026-09-07
+updated: 2026-12-06
 reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
@@ -116,11 +116,24 @@ Anthropic 明确定义了两者关系： ^[raw/articles/anthropic-mcp-revisited-
 --- ^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md]
 
 ## 深度分析
-1. **MCP正在重演SSH的成功路径**：SSH早期也被批评臃肿、复杂，最终凭借「标准化+安全+跨平台」成为服务器管理的王者。MCP的M×N问题催生了协议层的抽象需求，Tool Search本质上是把「连接器发现」从编译期搬到运行时，这是工程进化的必然而非妥协。 ^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md]
-2. **代码编排是Unix哲学的云端复兴**：Pipe、Jq、CLI在本地被验证了几十年，Cloudflare的search+execute模式本质上把这套哲学搬到了云端。关键洞察：Agent不需要知道工具的完整schema，只需要知道「做什么」，search机制承担了「能力发现」的角色——这是工具设计的范式转变。 ^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md]
-3. **Tool Search和程序化调用的Token下降可以叠加**：85%（工具定义压缩）+ 37%（工作流优化）不是独立事件，而是作用于token消耗的不同阶段——前者影响初始上下文建立成本，后者影响多轮对话成本。两者叠加意味着MCP在复杂任务上的相对劣势已大幅收窄。 ^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md]
-4. **「意图分组」原则颠覆了工具定义逻辑**：传统做法按API能力组织工具，Cloudflare案例证明应该按Agent意图分组——2个工具覆盖2500端点不是奇迹，而是把「怎么找到正确的API」这件事交给search机制，而不是让Agent在海量的细粒度工具中做选择题。 ^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md]
-5. **MCP vs CLI的分野本质是「数据位置」而非「场景简单/复杂」**：CLI适合有本地文件系统、数据不出墙的场景；MCP适合数据在远程、需要跨平台复用的场景。Skills解决「编排」问题，MCP解决「连接」问题，两者分工比竞争更准确。 ^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md]
+
+### Tool Search 与程序化调用的取舍边界
+
+社区批评中 token 贵与 schema 臃肿其实是同一病灶的两面：GitHub MCP 服务器把 43 个工具定义全量塞进上下文，55,000 tokens 的「入场费」在第一次对话开始前就付掉了。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:23] Tool Search 把这笔成本从编译期挪到运行时——Agent 先描述需求，系统搜索匹配工具后只把相关几个拉进来，工具定义 token 减少 85% 以上且工具选择准确率不下降。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:24-26] 但它有一个隐含前提：工具必须按意图分组而非按 API 分，否则搜索找到的只是细碎接口而非有意义的工具组合。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:27]
+
+程序化调用处理的是另一段成本：工具返回结果不直接丢回模型，而是在代码执行沙箱里循环、过滤、聚合，只把最终结果返回上下文，复杂多步工作流减少约 37% token 消耗。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:29-34] 两者作用于 token 消耗的不同阶段——前者压缩初始上下文建立成本，后者压缩多轮中间结果成本，叠加后 GitHub MCP 从 44,026 tokens 降到约 10,000 tokens。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:28] 取舍边界因此清晰：Tool Search 适合工具面大、调用浅的场景；程序化调用适合多工具深度串联的场景；二者是分层关系而非竞争关系。
+
+### Cloudflare 代码编排模式对 MCP 客户端形态的影响
+
+Cloudflare MCP 服务器覆盖约 2,500 个 API 端点，却只暴露 `search` 与 `execute` 两个工具，整个工具定义只占约 1K tokens——传统方式把 2,500 个端点定义全塞上下文并不现实。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:39-44] 模式本质是三步：Agent 用 search 找到 API → 写一段简短脚本 → 通过 execute 在服务端沙箱跑，官方称之为「代码编排」。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:45-46] 这对客户端形态的影响是结构性的：MCP 客户端不再是「工具选择器」，而必须演化成能安全执行模型生成代码的宿主环境，沙箱从可选组件变成协议实现的硬性前提（参见 [[concepts/agent-sandbox]]）。
+
+更深的同构在本地与云端之间：CLI + Skills 模式里 Skill 告诉 Agent「怎么干」、CLI 提供「用什么干」，中间数据不经过上下文；MCP 版本只是把这套哲学搬进协议、跑在云端、走 MCP 而非本地命令行。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:47-49] 所以 Anthropic 的真正意思是「好的 MCP 服务器应该像 CLI 一样设计」^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:50]——上下文从数据通道退化为指令通道，这与 [[concepts/context-engineering]] 的「少塞多留」取向在协议层合流。
+
+### Skills 转正与 MCP 地盘划分的生态含义
+
+Anthropic 给出的分工相当克制：MCP 管「能力」，让 Agent 连上 Snowflake、Databricks、BigQuery；Skills 管「编排」，告诉 Agent 怎么用这些连接完成具体任务。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:53-57] Claude 数据插件 = 10 个 Skills + 8 个 MCP servers 的组合说明，能力与编排是两个可组合的供应维度，而非二选一的替代关系。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:58] 生态信号已经出现：Canva、Notion、Sentry 等服务商在发布 MCP 服务器的同时附带 Skills，社区还在开发 Skills 从 MCP 服务器直接分发的扩展，API 升级时 Skills 自动更新版本——供应商开始把「能力 + 用法」打包为一体交付。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:59-60]
+
+Peter 在播客的观点（被 Anthropic 间接认可）揭示了反向流动：「MCP 推动了很多公司去做 API……我现在可以看一个 MCP 然后把它做成 CLI」^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:61]——MCP 的协议描述成了人类可读的能力目录，CLI 只是它的本地投影。地盘划分最终收敛为三分：本地开发 CLI + Skills、云端生产 MCP + Skills、简单场景直连 API；MCP 并未死，而是退守为云端 Agent 的标准化接入层，这与 [[entities/anthropic-mcp-revisited]] 及 [[concepts/model-context-protocol-mcp]] 讨论的协议定位一致。^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md:71-76]
 
 ## 实践启示
 1. **设计MCP服务器时，优先实现「搜索优先」接口**：参考Cloudflare的search+execute模式，将大量细粒度API包装为2-3个高层次意图工具（search/find + execute/run），即使你的服务有数百个端点，工具定义也能控制在1K tokens以内。 ^[raw/articles/anthropic-mcp-revisited-tool-search-code-orchestration.md]

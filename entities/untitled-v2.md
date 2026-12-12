@@ -2,7 +2,7 @@
 
 title: "SFT, RL, and On-Policy Distillation Through a Distributional Lens"
 created: 2026-06-10
-updated: 2026-09-10
+updated: 2026-12-12
 tags: [code, data, fine-tuning, observability, open-source, rl, vision, sft, rlhf, on-policy-distillation, opd, opsd, normalizing-flows, reinforcement-learning, post-training, distribution, kl-divergence, skill-evolution, skill-rm, self-distillation]
 review_value: 8
 review_confidence: 8
@@ -159,31 +159,43 @@ Mukherjee et al. 发现 RL 更新只作用于模型的一个小子网络（稀�
 
 ## 深度分析
 
-### 分布视角的工程价值
+### One geometry, three ways of moving probability mass
 
-将后训练方法映射到"分布重塑"的框架下，有几个实际的工程价值：^[raw/articles/untitled-v2.md]
+The article's core move is to treat a language model as a distribution over sequences and post-training as reshaping that distribution — what differs across methods is the target and how directly it is defined. ^[raw/articles/untitled-v2.md:12-13] This converts three superficially unrelated algorithms into one question: where is the target distribution, and how far is it from where the model already is?
 
+- **SFT** minimizes forward KL against a fixed external dataset. Because negative log-likelihood is indifferent to the starting policy, the pull is toward the data regardless of distance — which is why [[concepts/catastrophic-forgetting]] is SFT's natural failure mode, not an accident of bad data. ^[raw/articles/untitled-v2.md:18-20] Pressure is uniform: task-critical and style tokens get the same push, because cross-entropy cannot tell them apart. ^[raw/articles/untitled-v2.md:63-65]
+- **RL** has no external target; the model samples from itself, scores with a reward, and ascends policy gradient. ^[raw/articles/untitled-v2.md:24-25]
+- **OPD** is the hybrid: a teacher signal like SFT, student-generated data like RL, with reverse-KL matching replacing the advantage weighting. ^[raw/articles/untitled-v2.md:30]
 
-**第一，它提供了一个统一的语言来比较不同的后训练方法**。过去工程师谈论 SFT、RL 和 OPD 时，往往是在描述算法细节，而忽略了这三种方法实际上在解决同一个几何问题（"将分布 P0 变成什么形状"）。 ^[raw/articles/untitled-v2.md]
+### The experiment: the teacher is not the load-bearing ingredient
 
-**第二，它帮助预测失效模式**。如果知道 SFT 的问题是"无差别拉向目标分布"，那么在设计训练数据时就应主动减少与原始能力无关的样本比例；如果知道 RL 的优势来自"邻域内最优"，那么在设计 reward 函数时就应确保 reward 信号在模型高频访问区域有足够的覆盖。 ^[raw/articles/untitled-v2.md]
+The Minimal Code Editing experiment is the empirical heart of the piece. Two teachers were trained (SFT, RL), then distilled into OPD students — and both students landed nearly on top of each other, slightly *outperforming the RL teacher* on Pass@1 even though the RL teacher had reached higher final reward in its own run. ^[raw/articles/untitled-v2.md:41-53] Most striking: the student distilled from the forgetting-prone SFT teacher forgot *less than its own teacher* (0.297 vs 0.286 on LiveCodeBench), despite a wide teacher-quality gap (0.286 vs 0.320). ^[raw/articles/untitled-v2.md:52-54]
 
-**第三，它指向了 OPD 的正确使用方式**。既然 on-policy 数据是关键，那么 OPD 的工程重点应该是"如何构建高质量的 on-policy 数据"而非"如何设计更好的 teacher"。 ^[raw/articles/untitled-v2.md]
+The author's reading — data source dominates, teacher quality matters far less than expected — unlocks a concrete pipeline: overtrain a specialist with brute-force SFT while ignoring forgetting, then OPD it into a general model that keeps most of what it already knows. ^[raw/articles/untitled-v2.md:54]
 
-### OPSD 的 per-token KL 发现与 Skill-RM 的关联
+### Why on-policy data does the anti-forgetting work
 
-OPSD 实验发现 style token 的 per-token KL 远高于 math token，这意味着某些 token 上的梯度更新实际上是在无关紧要的风格层面浪费计算资源。 ^[raw/articles/untitled-v2.md]
+The article surveys three explanations for RL's forgetting resistance and endorses the third:
 
-这与 [[entities/skill-rm-qwen-agent-skill-reward-model]] 中"append resources 反而降分"的消融实验形成强烈呼应：把大量资源（rubric、checklist、verifier）一股脑 append 进 prompt，等价于对所有 token 无差别地增加信息密度，结果是 key signal 被稀释。OPSD 的 per-token clipping 机制和 Skill-RM 的渐进式披露机制，本质上是在解决同一个问题：如何让关键信息在需要的地方出现，而不是均匀分布在所有地方。 ^[raw/articles/untitled-v2.md]
+1. **Forward vs reverse KL** (Chen et al.): useful but incomplete — RL resists forgetting even with KL penalties removed, so explicit regularization cannot be the cause. ^[raw/articles/untitled-v2.md:57-62]
+2. **Update sparsity**: RL edits a small subnetwork via sparse but full-rank updates while SFT's updates are dense and redundant; pruning updated parameters degrades RL much faster. ^[raw/articles/untitled-v2.md:67-68] The author flags it as possibly domain-specific and silent on OPD. ^[raw/articles/untitled-v2.md:69]
+3. **On-policy data as implicit constraint** (Shenfeld et al.): with binary-reward REINFORCE, reward acts as a filter, so the implicit optimum is the *closest of all optimal policies* to the current one — RL learns the nearest task-solving policy, not an arbitrary target. ^[raw/articles/untitled-v2.md:71-73] Every update stays within a low-KL neighborhood of the current policy; SFT's target can be arbitrarily far away. ^[raw/articles/untitled-v2.md:73-74]
 
-### 多阶段后训练流水线的选择逻辑
+This explains the experiment's surprise: the teacher supplies the signal but the state distribution stays the student's, so OPD inherits implicit KL regularization even from a degraded teacher. ^[raw/articles/untitled-v2.md:74-75] It also explains generalization (Ross et al.): SFT only shows the student teacher-visited states, so one test-time mistake drifts into never-visited territory and errors compound — on-policy aggregation closes that mismatch. ^[raw/articles/untitled-v2.md:88-90]
 
-当前主流的 post-training 流水线（Pre-train → SFT → RL → OPD）中，不同领域对方法的选择有明显的规律： ^[raw/articles/untitled-v2.md]
+### Why the student can beat the teacher
 
-- **Math 和 Code**：偏好 RL（可验证 reward，信号偏差低，可以采用更激进的 trust-region）
-- **创意写作和知识密集型任务**：偏好自蒸馏或蒸馏类方法（reward 噪声高，密集的 token 级监督反而更稳定）
+First, OPD supervises on student-generated states, so advice lands where the student actually errs; teacher-generated trajectories would waste supervision on regions the student rarely visits. Second, KL matching is not reward maximization: teacher logits carry style, uncertainty, and alternative continuations, so matching them improves sampling behavior without reproducing the teacher's greedy outputs. ^[raw/articles/untitled-v2.md:79-82] Most unsettling: Zhang et al. show that even high-temperature self-distilled "gibberish" data improves coding performance — explicable, if at all, as mode collapse around the new capability, matching OPD's drastic entropy collapse versus RL's gradual climb. ^[raw/articles/untitled-v2.md:83-87]
 
-这提示了一个原则：**算法选择本质上是信号密度、偏差和 on-policy 属性之间的权衡**。没有任何单一方法在所有场景下最优。 ^[raw/articles/untitled-v2.md]
+### Signal density, bias, on-policyness: the real trade-off triangle
+
+OPSD sharpens this into a token-level story. With teacher = student plus a privileged reference-solution prefix, per-token KL is highest on style tokens ("wait", "alright") and lowest on math tokens, so uniform aggressive updates over-weight exactly the wrong tokens and need per-token clipping — the same reason RLHF keeps KL penalties and trust regions while RLVR relaxes them (GRPO instead of PPO): biased signal demands conservatism. ^[raw/articles/untitled-v2.md:31-35] Set against RLVR's O(1) bits-per-episode credit assignment, OPSD gives every token its own "reward" but pays in per-update noise and bias. ^[raw/articles/untitled-v2.md:36] No method wins outright: outcome rewards are sparse and expensive, PRMs don't train efficiently at scale, and logit distillation is dense but biased. ^[raw/articles/untitled-v2.md:101-102]
+
+### What this means for the production pipeline
+
+GLM 5 and DeepSeek v4 already use OPD to merge expert capabilities into a final checkpoint that never goes through RL; the MiMo-V2 Flash report shows math and code favoring RL teachers while creative and knowledge-heavy domains favor self-distillation, with the merged model usually beating the teacher in RL domains. ^[raw/articles/untitled-v2.md:91-97] The selection logic is signal quality: verifiable rewards select RL, noisy judge-mediated rewards select distillation-family methods. ^[raw/articles/untitled-v2.md:96]
+
+The conclusion reframes the search for a "best algorithm": any compute-optimal method preserving the capability-vs-KL Pareto frontier must lean on on-policy data — the load-bearing ingredient is a property of the data, not the RL algorithm — and the open problem is dense, low-bias credit assignment. ^[raw/articles/untitled-v2.md:98-102] This turns [[concepts/model-distillation-compression]] and [[concepts/rlvr-reinforcement-learning-verified-reasoning]] from competing options into points on one trade-off surface, the same principle the [[entities/skill-rm-qwen-agent-skill-reward-model]] design echoes: place information where it is needed, not uniformly everywhere.
 
 ## 实践启示
 

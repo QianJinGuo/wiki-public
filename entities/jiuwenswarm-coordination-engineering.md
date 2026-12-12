@@ -347,3 +347,7 @@ Symphony 把 skill 当作"系统资产"来管理，而不只是提示词里附�
   5. **验证锚点**：长程任务中「后半段用户提出与早期约定相反的要求」，Agent 判断是否破坏旧约定 + 是否先确认，对应 Self-Harness 的「边界确认」思路，是记忆一致性与权限工程在真实工作中的落地证据。 ^[raw/articles/workswarm-persist-session-eternal-conversation-2026.md]
 
 → [[raw/articles/workswarm-persist-session-eternal-conversation-2026|WorkSwarm 永续会话原文存档（机器之心 2026-09-08）]] ^[raw/articles/workswarm-persist-session-eternal-conversation-2026.md]
+
+## SUPP 追加（2026-12-05 文同日入库）：四层编排体系化——Orchestrator 接力/Subagents/Workflows/teamwork（官方文档口径）
+
+[[raw/articles/vibe-antigravity-four-layer-orchestrator-dynamic-workflows-teamwork-2026-12-06|Antigravity 多Agent多模型编排器洞察]]（Vibe编码 12-06，官方文档+版本日志口径 v1.5.14-v2.36.0）——Antigravity 四层正交编排体系，挂靠本实体的 coordination-engineering 主线（同题：多智能体协作的工程化协议），四层增量如下：①**Orchestrator 单轨迹双向接力**（Planner=Neon/Executor=Hydrogen 共享 Single Trajectory；只读规划门控→执行→双向回退[同一验证连败两次/假设不符/计划没覆盖的取舍/用户新消息]；省 24% 配额+快 19%）——与 swarm 层互补的"会话内"机制；②**Subagents 显式 model 分级**（inherit/flash_lite/flash/pro 不黑盒猜测；Clean Slate+三种工作区+10 层嵌套上限+Idle 零消耗休眠+权限冒泡）；③**Dynamic Workflows**（内置 Python：phase/parallel/pipeline/agent/trajectory 原语；finish 工具 JSON Schema 结构化回传；代码级大小模型混编）；④**/boost 纵向对抗 + /teamwork 四重审计门禁**（Scoping Interview 三档诚信模式；里程碑交棒全新继任者防上下文退化；Critic→Challenger→Auditor[防 Mock 造假]→Success Auditor）。另补关键对照：/swarm 默认**统一继承主会话模型**不擅自混用防掉档（与 Subagents/Workflows 的显式混编形成两层不同策略）——对本实体 SwarmFlow 可控编排的对照样本。^[raw/articles/vibe-antigravity-four-layer-orchestrator-dynamic-workflows-teamwork-2026-12-06.md]

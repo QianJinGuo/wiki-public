@@ -4,7 +4,7 @@ title: '长周期 Agent 详解：从 Ralph Loop 到可接管 Harness'
 type: entity
 tags: [agent, harness, long-running-agent, ralph-loop, agent-governance, subagent, multi-agent, spec-driven, drift-correction, memory-budget, five-cards, dont-automate-slop, five-layer-architecture, guides-sensors, deletable-constraint, worksite, task-card]
 created: 2026-05-21
-updated: 2026-09-07
+updated: 2026-12-07
 review_value: 10
 review_confidence: 8
 provenance_state: merged
@@ -13,6 +13,8 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+
+# 长周期 Agent 详解：从 Ralph Loop 到可接管 Harness
 
 ## 5 张卡治理框架（若飞 2026-06 续篇）
 
@@ -164,15 +166,23 @@ Boris Cherny 的观点指出：一个 Agent 引入的 bug，常常要靠另一�
 
 ## 深度分析
 
-1. **"/goal"解决连续性，不解决正确性**：Codex 的 `/goal` 命令本质上是将"围绕目标持续推进"做成可审计的控制面，但它没有让模型突然多出工程判断力。这意味着即使 Agent 能在长周期内不中断执行，它仍可能在错误方向上持续运行——"勤奋地跑偏"比"半途而废"更危险。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md]
+1. **"/goal"解决连续性，不解决正确性**：Codex 的 `/goal` 命令本质上是将"围绕目标持续推进"做成可审计的控制面，但它没有让模型突然多出工程判断力。这意味着即使 Agent 能在长周期内不中断执行，它仍可能在错误方向上持续运行——"勤奋地跑偏"比"半途而废"更危险。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md:17-19]
 
-2. **三类漂移构成系统性风险而非独立问题**：目标漂移、上下文漂移和质量漂移并非各自独立发生，而是通过 Ralph Loop 的反馈机制相互放大。例如，上下文压缩导致关键决策依据丢失，Agent 填补这个空白时会引入假设，这些假设被写入 progress log 后又成为后续循环的"事实"——形成自我强化的漂移链。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md]
+2. **三类漂移构成系统性风险而非独立问题**：目标漂移、上下文漂移和质量漂移并非各自独立发生，而是通过 Ralph Loop 的反馈机制相互放大。例如，上下文压缩导致关键决策依据丢失，Agent 填补这个空白时会引入假设，这些假设被写入 progress log 后又成为后续循环的"事实"——形成自我强化的漂移链。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md:18-30] ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md:43-43]
 
-3. **Anthropic 的"工程继续"范式转换是关键突破口**：将任务从"聊天继续"改为"工程继续"，本质上是将证据外化——外部状态文件（GOAL.md、PLAN.md、PROGRESS.md）不随上下文压缩丢失，可被版本控制和审查。这打破了 Agent 内部记忆的封闭性，为外部治理提供了抓手。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md]
+3. **Anthropic 的"工程继续"范式转换是关键突破口**：将任务从"聊天继续"改为"工程继续"，本质上是将证据外化——外部状态文件（GOAL.md、PLAN.md、PROGRESS.md）不随上下文压缩丢失，可被版本控制和审查。这打破了 Agent 内部记忆的封闭性，为外部治理提供了抓手。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md:21-41]
 
-4. **模糊性复利是记忆污染的核心机制**：Jarrod Watts 的"模糊性复利"概念揭示了长周期 Agent 中最隐蔽的风险——早期对模糊问题的暂定解释经过每一轮循环被强化，最终变成无法动摇的"既定事实"。最危险的场景是将"假设"悄悄写成"事实"，导致后续 Agent 集体跑偏。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md]
+4. **模糊性复利是记忆污染的核心机制**：Jarrod Watts 的"模糊性复利"概念揭示了长周期 Agent 中最隐蔽的风险——早期对模糊问题的暂定解释经过每一轮循环被强化，最终变成无法动摇的"既定事实"。最危险的场景是将"假设"悄悄写成"事实"，导致后续 Agent 集体跑偏。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md:40-43]
 
-5. **可交接性是长周期 Agent 的真正分水岭**：若飞提出的六项可交接标准（目标/已成事实/猜测/决策边界/测试证明/回滚安全点）将从"能继续"升级为"可接管"——这意味着长周期 Agent 的最终验收标准不是能否恢复会话，而是下一个执行者能否基于完整证据链做出正确判断。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md]
+5. **可交接性是长周期 Agent 的真正分水岭**：若飞提出的六项可交接标准（目标/已成事实/猜测/决策边界/测试证明/回滚安全点）将从"能继续"升级为"可接管"——这意味着长周期 Agent 的最终验收标准不是能否恢复会话，而是下一个执行者能否基于完整证据链做出正确判断。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md:44-51]
+
+6. **5 张卡治理是三类漂移的分层对策**：把第 1 篇的三类漂移与第 2 篇的 5 张卡并置对照，可以看到一层清晰的映射关系——身份卡/项目卡把目标锚点外部化，直接对冲目标漂移（"身份不能被项目规则污染"的另一面，就是防止旧项目的目标覆写当前目标）；记忆卡的预算观（注意力/上下文/判断三重预算）把上下文漂移的治理从"压缩后补救"前移到"写入前设门槛"；Skill 卡的准入+退场在源头阻断低质量流程被固化复用；运行卡（日志、trace、失败重试、回滚）则是治理层抓手与可接管标准共同的工程载体。三类漂移定义了问题空间，5 张卡给出了按层分责的解法——这也是"don't automate slop"能落地的结构基础：每类漂移都有明确归属的卡来兜底，而不是靠一个笼统的"Agent 自觉"。参见 [[entities/hermes-agent-long-running-governance-five-cards-ruofei]]。 ^[raw/articles/hermes-agent-long-running-governance-five-cards-ruofei.md:127-137] ^[raw/articles/hermes-agent-long-running-governance-five-cards-ruofei.md:63-68] ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md:25-30]
+
+7. **可接管性是治理指标而非功能特性**：六项可接管标准很容易被误读为"会话恢复"的功能清单——实现了 Goal 文件、Decision Log、Test Suite 就算达标。但它的真正用法是作为**持续度量的治理指标**：每个运行周期结束时都应该能当场回答这六问，而不是出事后再回头补写。这与第 2 篇 Level 1 的四个验收点同构——输入稳定性、输出归属、失败留存、审批边界，本质上都是"现场随时可被看懂"的可观测条件。两者的共同逻辑是：自动化不会取消审批，只会把审批集中到更少、更关键的位置；可接管性衡量的正是这些关键位置是否始终有人（或下一个 Agent）能站上去，而不是系统声称自己"可恢复"。 ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md:44-51] ^[raw/articles/hermes-agent-long-running-governance-five-cards-ruofei.md:43-52]
+
+8. **可删工作现场是漂移恢复的另一半答案**：前两篇的叙事都聚焦"防止漂移发生"，第 3 篇补上了缺省的一面——约束、工具和 Skill 本身也可能成为漂移的载体：过时的约束带着旧目标继续跑，临时救火的 Skill 被长期复用成常规流程，工具越堆越多反而稀释 Agent 的判断力（Vercel text-to-SQL agent 删掉 80% 专门工具后，成功率反而从 80% 升到 100%）。"这个组件解决哪类失败、最近有没有触发、关掉以后质量和成本会不会变差"三问，本质上是对治理层自身的漂移检测；Skill 30 天 stale / 90 天 archived 的退场机制则正式承认过程资产也会累积漂移。好的 Harness 不一定更厚——漂移的恢复手段有时是删除而非追加，"设计约束"不如"设计可删的工作现场"。参见 [[entities/harness-engineering-deletable-worksite-ruofei]]。 ^[raw/articles/harness-engineering-deletable-worksite-ruofei.md:292-314] ^[raw/articles/harness-engineering-deletable-worksite-ruofei.md:324-326] ^[raw/articles/hermes-agent-long-running-governance-five-cards-ruofei.md:101-105]
+
+9. **人机责任边界是漂移治理中不可让渡的部分**：三篇合起来划出了一条清晰的责任线——读文档、跑测试可以放开；发消息、改配置、删文件、创建 cron 必须人点头；cron 只拉起任务，不替人做最终判断；即便是 GEPA 式自我进化，也要经过"改了什么、为什么改、评估怎么跑、失败样本在哪、人怎么审、怎么回滚"的证据链审查，而不是直接相信它"学会了"。这条线的逻辑与可接管标准一致：人的审批点就是外部证据链上的强校验节点，每个审批动作都强制一次"目标对不对、状态真不真"的对照。跳过这些节点，等于把漂移检测退化为 Agent 的自我评估——而质量漂移的定义恰恰是"Agent 越做越相信自己已做完"。长期运行的 Agent 可以自主执行，但方向修正权必须留在证据链上可审计的位置。 ^[raw/articles/hermes-agent-long-running-governance-five-cards-ruofei.md:47-50] ^[raw/articles/hermes-agent-long-running-governance-five-cards-ruofei.md:121-125] ^[raw/articles/hermes-agent-long-running-governance-five-cards-ruofei.md:153-153] ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md:29-30]
 
 ## 实践启示
 
@@ -244,4 +254,4 @@ Boris Cherny 的观点指出：一个 Agent 引入的 bug，常常要靠另一�
 - OpenAI Codex Harness Engineering：内部产品，AGENTS.md 模式可直接借鉴
 - Vercel text-to-SQL agent：内部案例，公开报道
 
-→ [[raw/articles/harness-engineering-deletable-worksite-ruofei|第 3 原文存档]] ^[raw/articles/long-running-agent-ralph-loop-handover-harness-ruofei.md]
+→ [[raw/articles/harness-engineering-deletable-worksite-ruofei|第 3 原文存档]] ^[raw/articles/harness-engineering-deletable-worksite-ruofei.md]

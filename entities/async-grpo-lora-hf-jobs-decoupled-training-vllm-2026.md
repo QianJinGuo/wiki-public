@@ -1,7 +1,7 @@
 ---
 title: "Async GRPO with LoRA across HF Jobs：用 Storage Bucket 替代 NCCL 的解耦式异步 RL 训练"
 created: 2026-09-14
-updated: 2026-11-11
+updated: 2026-12-08
 type: entity
 tags: [post-training, grpo, lora, rl, vllm, inference, distributed-training, decoupled-training, huggingface, trl]
 confidence: 0.75
@@ -70,21 +70,25 @@ TRL 与 vLLM 都不需要为此改动：trainer 写 `/lora/<run>/.vllm_lora/`，
 
 ## 深度分析
 
-### KV prefix 亲和路由把 prefill 变成可复用资产
+### 权重同步的分段计时：成本坐在 bucket 挂载上
 
-路由器跟踪各 replica 的 16-token block hash，链式哈希以 adapter 名为种子：v3 缓存对 v4 永不命中，正确性与版本化命名闭环。公共前缀按 fan-out 剔除（多后继或全员持有即公共）；特定 block 最多的 replica 落后 ≤8 请求得 affinity，超限 spill，无匹配则轮询。64,728 rollouts 实测 affinity 84.5%、spill 1.3%、unmatched 14.2%，距 12.5% 理论下限仅 1.7pp，[[concepts/inference-optimization|推理侧优化]]空间接近榨干。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md]
+分段计时把同步成本的落点照得很清楚：单次权重同步 p50 从 30.8s 压到 8.5s，其中暂停两个 replica 固定 0.3s；adapter all-gather 加写入 bucket 从 0.6s 升到 1.1s；大头是「两个 replica 接受 adapter」，从约 29s 降到约 7s——可优化的部分几乎全部位于挂载与接受环节，而不是序列化或计算。252 次 adapter 加载全部成功，但 246 次拖到第三次重试、6 次第二次才通过：挂载滞后是常态而非异常路径，Run 4 把 proxy 重试间隔从 2s 压到 0.5s 后同步时间再降，正是对症这一段。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:244-251]
 
-### 一对相反指标定责，五轮迁移链
+### 同步模式的协商与三级失败防线
 
-`rollout_wait_s` 与 `backpressure_s` 此消彼长：满队列＋零等待＋高背压即训练慢，空队列＋等待上升即生成慢。Run 1 即样本：22.9s step 中 fwd+bwd 占 96%，队列钉在 476/512，两个 vLLM 实际没跑满。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md] Run 2 只改 packing（samples/row 1→13），step 23s→5.9s、MFU 3.9%→19%，生成吞吐 4.6k→25k tok/s——vLLM 未动：慢下游掩盖上游真实性能。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md] Run 3 关掉默认开启的 gradient checkpointing（16k 行仅 25GB），fwd+bwd 5.6→4.6s，但同步占比 8%→25%。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md] Run 4 加第三个 replica 几乎无效：`max_inflight_tasks=128` 是 worker 全局上限，且 1.5B 在 H200 上 43 与 130 并发成本相近；Run 5 抬到 384 才兑现 3.9 倍加速，500 步 53 分钟。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md]
+TRL 初始化时调用 `/server_info`：返回里带 `lora_config` 就启用 adapter-only 同步；DoRA、`modules_to_save` 或 rank 超过 `--max-lora-rank` 的配置会带警告回退 merged-weight 路径，日志出现 `Adapter-only vLLM sync enabled` 才算验收。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:131-132] 这是第一级防线——配置错误在启动时显式暴露，而不是静默降级。第二级在运行期：proxy 的 `/health` 聚合所有 replica 的健康状态，`/pause`、`/resume` 与 adapter 卸载同样全网广播，TRL 视角里它就是一台 `data_parallel_size=1` 的单 server。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:234-234] 第三级是数据集曲线本身（见正文选型一节）。三层叠起来，静默失败被压进很窄的窗口：要么启动日志直接报警，要么几十步内在奖励与 ratio 曲线上可见。
 
-### 正确性余量
+### Job 边界重造了「共享」的含义
 
-五轮 mean staleness 1.5→2.0（上限 4）、ratio 0.9993–1.0004、126 次同步零失配：激进并发未侵蚀 on-policy 性质，奖励曲线与 Run 1 基本重合。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md]
+`AsyncGRPOTrainer` 本就允许 trainer 与 vLLM 各自跑在不同机器、按自己的节奏运行，前提是共享文件系统或能组 NCCL 组。HF Job 的抽象是一容器一 VM，单 Job 上限 8xH200，Job 之间没有跨节点网络路径、没有共享 localhost 与本地盘——全量权重同步在此拓扑下走不远：NCCL 在密集集群里解决的问题，在 Job 世界里连前提都不存在。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:33-37] Storage Bucket 挂载用对象存储重造共享 FS 语义，代价是最终一致（挂载滞后、读写时延不确定），收益是 Job 级部署自由，加上 checkpoint 与最终 adapter 同桶持久化换来的预抢占续训。与 disaggregated inference 中把 KV cache 推送到对端节点的路线 [[entities/vllm-push-based-kv-transfer-disaggregated-inference-2026|KV 推送迁移]]对照：那边搬 KV，规模随序列长度走；这边搬 adapter，只随 rank 与目标模块数缩放——传输量与上下文长度解耦，是它能借道存储中介的根本原因。
 
-### all-or-nothing 广播
+### 背压是同一停顿在两级的显影
 
-adapter 广播按 all-or-nothing：mount 滞后仅重试该 replica，其余失败即回滚——policy 名要么全网一致要么不存在，proxy 因此可伪装成 DP=1 单 server，TRL 自动选择 adapter-only 同步。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md]
+rollout worker 是两级流水线：生成端把完成的组交给打分层，打分层把打完分的样本推进 rollout 缓冲。缓冲一满，打分无法入队即记为 `backpressure_s`；打分停摆又使其输入队列不再被排空，生成端随之卡住，记为 `score_block_s`——两个仪表读的是同一个停顿，只是显影位置先后不同。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:299-305] 加上 `rollout_wait_s` 与队列占用，诊断规则可以完全机械化：队列满、等待近零、背压高即训练侧慢，反之即生成侧慢。五轮实验的价值不在找到唯一瓶颈，而在证明流水线的瓶颈只会被移动、不会被消灭——Run 2/3 把它从训练侧搬到生成侧，Run 5 又把它搬回去；每读一次仪表盘，就重新指认一次当前的代表。
+
+### 记分板外推：53 分钟之后动哪里
+
+Run 5 之后瓶颈转回训练侧：median step 4.8s，fwd+bwd 占 4.6s，同步摊销约 1.5s，队列重新填到约 690/768、背压回到 5s。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:364-366] 记分板显示末轮比首轮多训 31% 样本而奖励曲线基本重合，三 Job 拓扑小时成本约 20 美元。^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:370-386]^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:240-240] Run 4 的零收益证明约束在客户端并发上限而不在 GPU 数量，[[concepts/inference-optimization|推理侧优化]]空间已近榨尽；下一个自由度回到 trainer 本身——packing 粒度与 token budget 之外，还有关闭 checkpointing 后 backward 仍是 forward 2.5 倍的残差（约 2s/步不属于正常模型计算）^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:330-340]，而 FSDP reshard 的嫌疑已在 Run 4 被排除^[raw/articles/async-grpo-lora-hf-jobs-decoupled-training-vllm-2026.md:344-352]。
 
 ## 实践启示
 

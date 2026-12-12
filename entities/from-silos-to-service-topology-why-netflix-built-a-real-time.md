@@ -1,7 +1,7 @@
 ---
 title: "From Silos to Service Topology: Why Netflix Built a Real-Time Service Map"
 created: 2026-06-10
-updated: 2026-09-07
+updated: 2026-12-12
 tags: [architecture, observability, netflix, distributed-systems, graph-database, ebpf, microservices, service-topology]
 review_value: 7
 review_confidence: 7
@@ -68,48 +68,33 @@ Service Topology 的核心设计决策是使用三个独立数据源构建三个
 
 ## 深度分析
 
-### 实时性的工程权衡
+### The Real Gap: Connectivity, Not Signals
 
-"Dependency maps that are hours old are useless in dynamic environments where services deploy multiple times per day." ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md]
+Netflix never lacked telemetry — metrics, logs, and traces each show "fragments of this picture," but none shows the steady-state dependency topology underlying the architecture ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:35], so the 3am on-call must stitch fragments across tools — "slow, error-prone, and stressful" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:37]. Four years of support requests surface the same dependency questions — upstream/downstream dependencies, "is this failure in my service, or is something I depend on broken," what maintenance will impact, what changed in the call path ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:47-53].
 
-Service Topology 的实时性体现在：^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md]
+The spec is a checklist against prior dependency-map failures: real-time updates ("yesterday's topology map is archaeology, not observability") ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:83]; sub-second traversal, since a troubleshooting engineer "can't wait minutes for a query to return" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:85]; health, tier, domain, and ownership metadata overlaid on connections; and programmatic access for blast radius calculators and resilience frameworks.
 
-- 新服务开始调用 API → 近实时出现在拓扑中
-- 服务停止调用某依赖 → 该边从图中淡出
-- 服务部署行为变化 → 拓扑反映变化
-- 事件影响服务健康 → 状态覆盖层实时更新
+### Three Sources of Truth as Risk Hedging
 
-但"实时"不等于"瞬时"——Kafka 消费延迟、三阶段聚合、图数据库写入都有固有延迟。关键是在延迟和正确性之间的权衡：宁可延迟几秒也要确保依赖关系准确，因为不完整或错误的依赖信息"leads to wrong conclusions during incidents"。^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md]
+The pivotal decision — "no single source tells the complete story" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:97] — hedges three structural blind spots. eBPF flows see every service "regardless of whether applications are instrumented" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:109] but carry no application context: connected to B's IP, not which endpoint was called ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:111]. IPC metrics add endpoint detail, error rates, and latency ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:117] but cover only instrumented services. Tracing shows what actually happened — feature flags included: "Service A did call Service B as part of serving this specific member request" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:125] — yet sampling can drop rarely-used paths from the aggregate ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:127].
 
+Architecturally this means three physically separate graphs — network, IPC, columnar storage — evolving independently, querying in parallel, and merging into a unified view that preserves per-layer properties at sub-second latency ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:101], the union "comprehensive, accurate, and contextualized" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:148-154].
 
-### 时间旅行能力
+### Where Real-Time Actually Comes From
 
-Service Topology 支持查询历史拓扑：^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md]
+Real-time is an end-to-end pipeline property: multi-region Kafka ingestion of millions of flow records ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:162], Apache Pekko Streams for distributed, fault-tolerant processing with backpressure ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:164]. The hard problem is intermediary masking — flow logs show single hops (App A → Load Balancer → App B), not application-level edges ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:166] — so Stage 2 resolves load balancers, NAT gateways, API gateways, and proxies into direct App A → App B relationships while preventing hot spots when intermediaries "see 100x more traffic than others" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:168-170]. Persistence uses Netflix's in-house graph database over distributed KV storage, built for high-throughput multi-hop traversal ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:172] (analyzed in [[entities/high-throughput-graph-abstraction-at-netflix-part-i|graph DB deep-dive]]), served through a gRPC API with tier/domain filtering and sub-second responses ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:174].
 
-- 理解问题发生前后的依赖变化
-- 追踪服务依赖足迹的演进
-- 使用时间窗口聚合实现（非存储每个时间切片），避免存储爆炸
+### Correctness Over Immediacy
 
-这对故障根因分析尤其有价值：当工程师在凌晨 3 点被叫醒时，他们可以回溯"在问题开始时，调用路径上发生了什么变化"。^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md]
+The iteration history is a list of negative results: maps "hours old are useless" with multiple daily deployments ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:65]; modest-scale solutions "hit fundamental walls at Netflix scale" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:67]; and incorrect dependency data is worse than none — it "leads to wrong conclusions during incidents" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:71]. This drives the living map's traffic-based semantics — edges appear when calls start and fade when they stop ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:202-203] — and the claim that it "reflects reality, not someone's idea of what the architecture should be" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:209].
 
+### Derived Capabilities: Time Travel and Blast Radius
 
-### 规模挑战与设计教训
+Time travel uses layer-specific aggregators over time windows rather than per-slice storage, reconstructing history "without exploding storage costs" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:196]. Blast radius works because edges reflect real traffic: before maintenance, engineers see what will be impacted and which teams to notify ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:186]. Health overlays distinguish local failures from upstream propagation, and the same data feeds automation — verifying Live services carry proper availability-tier classifications across dependency chains ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:190].
 
-Netflix 在多年迭代中积累的关键教训：^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md]
+### Trajectory: Toward Automated Root Cause
 
-1. **实时比新鲜重要**：小时级更新在日部署多次的环境中无用
-2. **规模改变一切**：千节点可行的方案在 Netflix 规模会撞墙
-3. **集成是关键**：需与现有可观测生态系统无缝集成
-4. **数据质量 > 数据数量**：不完整的依赖信息比没有信息更危险
-5. **多视角互补**：单一数据源无法讲述完整故事
-
-### 未来方向
-
-- **变更事件覆盖**：将部署事件、配置变更与拓扑图关联
-- **更丰富的上下文**：更多 endpoint 级细节、协议信息、网络路径上下文
-- **自动根因分析**：智能 agent 持续爬取拓扑图，关联跨依赖的故障，理解历史模式，自动推测根因
-
-Service Topology 提供的知识图谱基础使这种智能自动化成为可能。 ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md]
+A change event overlay will pair deployments and config changes with the topology — you can "see both the dependencies and what changed when" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:215]. The longer arc is automated root cause analysis: an agent crawling the graph, correlating failures and surfacing root causes — the topology framed as "the knowledge graph foundation that makes this kind of intelligent automation possible" ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:219]. None of this is member-visible, yet it decides how fast incidents resolve and how confidently changes land ^[raw/articles/from-silos-to-service-topology-why-netflix-built-a-real-time.md:223-227].
 
 ## 实践启示
 

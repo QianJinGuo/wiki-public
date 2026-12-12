@@ -2,7 +2,7 @@
 
 title: "DeepSeek Code Harness"
 created: 2026-05-23
-updated: 2026-09-18
+updated: 2026-12-06
 type: entity
 tags: [deepseek, harness, claude-code, agent, coding-agent, china-ai, evaluation, terminal-bench, three-dimension, agent-plan, cordis, spatiotemporal-composability, post-training, self-evolution]
 sources: [raw/articles/dsh-turn-step-freeze-monotonic-guard-ruofei-2026, raw/articles/deepseek-code-harness-competitor-tina, raw/articles/deepseek-harness-v01-open-source-everything-plugin-infoq-2026, raw/articles/deepseek-harness-orange-book-shuhua-2026, raw/articles/deepseek-harness-agent-engineering-new-paradigm-aliyun-2026, raw/articles/deepseek-harness-cordis-runtime-mechanics-tencent-chino-2026, raw/articles/deepseek-harness-拆解一套能拼装的-agent-架构, raw/articles/deepseek-harness是今年最有野心的一次agent开源, raw/articles/deepseek-harness-实测模型之外的那一半到底带来了什么, raw/articles/deepseek-harness-agentloop-three-dimension-eval-qianwen-2026-08-19, raw/articles/dsh-observability-tencentcloud-agent-obs-2026-08-24, raw/articles/deepseek-harness-ptc-creation-cordis-baidu-geek-2026, raw/articles/deepseek-harness-cordis-spatiotemporal-composability-paper-lss233-2026-09-04, raw/articles/deepseek-harness-post-training-enterprise-evolution-aliyun-2026-09-05, raw/articles/deepseek-harness-mobile-kuikly-tencent-2026, raw/articles/dsh-plugin-design-applicability-boundary-qiniu-2026-09-10, raw/articles/dsh-agent-loop-pluginized-self-evolution-boundary-ruofei-2026]
@@ -90,20 +90,27 @@ DeepSeek 对 Harness 的定位：除模型本身以外的所有工作，都属�
 > "Model + Harness = Agent，正在成为行业共识。控制层不再只是模型的附属品，而是一个独立的产品维度。"
 
 ## 深度分析
-### 1. 为什么 2026 年 Harness 站到台前
-AI 行业关注点的迁移路径： ^[raw/articles/deepseek-code-harness-competitor-tina.md]
+### 1. 为什么 2026 年 Harness 站到台前：任务形态变了
+AI 行业的关注点一直在向模型外层迁移：2022 年盯权重、微调与 RLHF；2023 年转向上下文、RAG 与长上下文；2024 年是工具调用与 MCP；到 2026 年，站到台前的是最外层的 Harness。^[raw/articles/deepseek-code-harness-competitor-tina.md:62-64]
+迁移的驱动力是任务形态：几年前语言模型处理的是"给段评论判断情绪"的轻任务，几十个 token 瞬间返回；现在的 coding agent 面对的是看完整个代码库、找 bug、写补丁、跑测试、验证结果的连续任务，一次可能消耗上千万 token、持续几十分钟、背后数百次工具调用。到了这一步，单个模型已经撑不起全部体验，真正决定成败的是模型外面那套系统。^[raw/articles/deepseek-code-harness-competitor-tina.md:68]
+数据上同样可验证：同一个 Claude Opus 4.5，放进 Claude Code 的 Harness 在 CORE-Bench Hard 上拿到 95%，换成朴素的 Hugging Face Smolagents 配置只剩 42%——同样的权重，单是 Harness 拉开 53 个百分点。Terminal Bench 上头部清一色 Claude Opus 4.6，拼的已经不是模型而是谁的 Harness 更好；更小更便宜的模型配上设计良好的 Harness，也可能打败大模型加粗糙 Harness 的组合。选型必须看真实代码库表现——这也是 [[concepts/agent-evaluation-benchmark-frameworks|Agent 评测基准框架]] 视角下 CORE-Bench/Terminal Bench 成为 Harness 评测主战场的原因。^[raw/articles/deepseek-code-harness-competitor-tina.md:54-56,60]
 
-- 2022：权重、微调、RLHF
-- 2023：上下文、RAG、长上下文
-- 2024：工具调用、MCP
-- 2026：**Harness**（最外层）
-任务复杂度升级：从"给段评论判断情绪（几十个token）"到"看完整个代码库找bug写补丁跑测试验证（可能消耗上千万token、持续数十分钟、数百次工具调用）"。 ^[raw/articles/deepseek-code-harness-competitor-tina.md]
+### 2. 循环很简单，护城河在外围
+Claude Code 的核心机制并不神秘，本质上就是一个 loop：调用模型、运行工具、拿到反馈、再继续调用。真正的护城河在外围：权限控制、上下文压缩、MCP 工具、插件、Skills、Hooks、Subagent 调度、会话存储与安全策略——它把一个简单循环包成可控、可扩展、可长时间运行的工程系统。^[raw/articles/deepseek-code-harness-competitor-tina.md:74-76] 这与 [[concepts/harness-loop-architecture|Harness 循环架构]] 的通用结论一致：循环骨架趋同，分化发生在外围组件的质量上。
+不同产品会长出不同的 Harness：Claude Code 重安全与稳定性，OpenClaw 重开放与可实验性，没有标准答案，各家公司必须自己掌握。Claude Code 的爆发正是 Harness 的力量——用的模型不比对手强一大截，但终端集成、文件读写、权限控制、代码检索、并行子 Agent 做得细，组合成开发者愿意天天用的环境；Anthropic 内部调查显示约 27% 的任务是开发者没有这个工具时原本不会尝试的，它把任务边界从"省时间"推向"扩大人能做什么"。这与 [[entities/cursor-复盘-harness模型决定能力上限harness-决定生产下限|模型决定上限、Harness 决定下限]] 的判断互为印证。^[raw/articles/deepseek-code-harness-competitor-tina.md:78-80,84]
 
-### 2. 中国市场的特殊机会窗口
-Claude Code 越强，缺口越大。灰色渠道扩大的背后是刚性需求。DeepSeek 的出现恰好填补这个空白——不是"做一个更好的工具"，而是"没有别的选择"。 ^[raw/articles/deepseek-code-harness-competitor-tina.md]
+### 3. 飞轮与共同演化：模型和 Harness 从来不是两条线
+Anthropic 把 Harness 放出去后，每一次真实使用都在收集问题、失败轨迹和用户修正并反哺模型训练：模型越强 → Harness 越顺手 → 使用越多 → 模型进步越快。这个飞轮是 DeepSeek 若要真正竞争（而非仅对标）必须复刻的核心机制，也是 [[entities/agent-self-evolution-flywheel-tencent-2026|Agent 自进化飞轮]] 一脉的实践源头。^[raw/articles/deepseek-code-harness-competitor-tina.md:86]
+共同演化有编年史级的证据：Sonnet 3.7 与 Claude Code 研究预览版同步发布，公告明说目标是"理解开发者如何使用 Claude 编码，为未来模型改进提供依据"；Sonnet 4.5 上下文感知不稳，Harness 加 checkpoints 回退补缺口、运行时长推到约 30 小时；Opus/Sonnet 4.5 分化后，"Opus 规划、Sonnet 执行"的分工与 skills 渐进式披露是 Harness 对模型新特长的重新编排；Opus 4.6 发布时又配套 agent teams、server-side compaction 与 100 万上下文。Anthropic 自己的总结是："找到模型里的缺口，用 Harness 补上，再用 Harness 的数据去训练模型——到某个时间点，那部分 Harness 可能就不再需要了，然后循环继续。" ^[raw/articles/deepseek-code-harness-competitor-tina.md:109-119]
+长时运行是分水岭：短任务里模型一次生成够用，真实工程是持续的"修改、测试、出错、再修改"循环；最小脚手架下能稳定完成 50% 任务的运行时长从 Opus 3.7 的约 1 小时提升到 Opus 4.6 的 12 小时，且模型路线已难再提升——剩余空间要靠 [[concepts/harness-long-running-task|Harness 长时运行设计]] 去挖。[[concepts/long-running-agent-architecture|长时运行 Agent 架构]] 与 [[entities/co-evolving-harnesses-and-models-on-policy-correction-arxiv-2609-09134|模型-Harness 在线纠错共同演化]] 从各自角度形式化了同一条曲线。^[raw/articles/deepseek-code-harness-competitor-tina.md:99-103]
 
-### 3. 飞轮效应
-Claude Code 每一次真实使用都在收集问题/失败轨迹/用户修正，反哺模型训练。模型越强 → Harness 越顺手 → 使用越多 → 模型进步越快。DeepSeek 如果能建立同等飞轮，就不只是对标，而是真正竞争。 ^[raw/articles/deepseek-code-harness-competitor-tina.md]
+### 4. 中国市场的特殊窗口：不是做更好的工具，而是没有别的选择
+Anthropic 的企业势头（客户一年增长近四倍、首次采购正面竞争中赢下约 70% 订单、Claude Code 占 GitHub 公开提交量 4%）与对中国的封锁同时存在：官方明确禁止大陆访问，2025 年 9 月起连中国资本控股超 50% 的公司（无论注册地在哪）都不准用，CEO 本人公开主张技术制裁。结果是全球最好的 AI 编程产品在重新定义软件开发方式，中国开发者却没有正式使用资格，灰色渠道反而持续扩大。^[raw/articles/deepseek-code-harness-competitor-tina.md:37-47]
+这就是 DeepSeek 做 Harness 最直接的背景——"不是我们要做一个更好的工具，而是我们没有别的选择"。DeepSeek 本有模型价格优势，补上自己的 Code Harness 后，竞争单位就从单点模型变成"模型能力 × Harness 设计 × 运行成本 × 开发者入口"的组合。窗口的刚性来自禁令而非偏好：禁令不松，缺口就在。^[raw/articles/deepseek-code-harness-competitor-tina.md:49,130]
+
+### 5. Harness 成为新市场：三个前瞻判断已被实体内后续来源兑现
+商业化路线分化：Anthropic 把托管运行时单独计费、按会话小时收费；谷歌和微软把会话、内存、代码执行、工具调用拆成平台消费项；OpenAI 开源 Agents SDK、不收第一方运行时费用，只对模型和工具调用收费——各家分歧只在控制层到底是什么：付费托管服务、平台原语，还是带动模型消费的免费开源层（[[concepts/harness-as-product-surface|Harness 即产品面]]）。"Model + Harness = Agent"由此成为行业共识，控制层从模型附属品变成独立产品维度。^[raw/articles/deepseek-code-harness-competitor-tina.md:126-128]
+本文 2026 年 5 月入库时的三个前瞻判断，已被本实体后续十余个来源逐一兑现。其一，招聘阶段的公式落地为 2026-08-13 v0.1 的"一切皆插件"：模型、工具、会话、沙箱乃至 Agent Loop 本身全部插件化，append-only 统一事件流成为可回放真相源——正是"循环简单、护城河在外围"的工程化。 ^[raw/articles/deepseek-harness-v01-open-source-everything-plugin-infoq-2026.md] 其二，"Harness 决定成败"被进一步量化：千问平台三维确定性评测与橙皮书深度实测把同模型不同 Harness 的差距拆成了可复现的维度。 ^[raw/articles/deepseek-harness-agentloop-three-dimension-eval-qianwen-2026-08-19.md] ^[raw/articles/deepseek-harness-orange-book-shuhua-2026.md] 其三，外围护城河在阿里云的范式对比里被理论化：LangChain 的"双层不透明"反衬 DSH"一切皆插件+日志即唯一真相源"，与 Pi Agent 的"手术刀 vs 手术台"对比则给定了 DSH 的位置——不是更精巧的终端工具，而是可自由重组的 Agent 基础设施。 ^[raw/articles/deepseek-harness-agent-engineering-new-paradigm-aliyun-2026.md] 放回全 wiki：这条"从对标到自证"的轨迹与 [[entities/agent-harness-综述同一个模型为什么做出来的-agent-差这么远|同模型不同 Harness 差距综述]]、[[concepts/agent-harness-engineering-paradigm|AHE 范式]] 共同构成 Harness 独立成为产品维度的证据链。
 
 ## 2026-08-13 v0.1 开源：一切皆插件（SUPP 追加）
 

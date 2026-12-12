@@ -2,7 +2,7 @@
 title: "RAG vs LLM Wiki 深度对比：企业知识库架构选型指南"
 type: entity
 created: 2026-05-07
-updated: 2026-09-10
+updated: 2026-12-11
 review_value: 9
 review_confidence: 8
 review_recommendation: strong
@@ -22,6 +22,7 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: tech
 ---
+# RAG vs LLM Wiki 深度对比：企业知识库架构选型指南
 ## 评分
 - **价值**：9/10 — 系统性对比 RAG 五大痛点的根因分析 + 场景选型决策矩阵 + 趋势预判，对该 wiki 自身建设有直接参考价值
 - **置信度**：8/10 — 源自 Karpathy/微软 GraphRAD/公开工程案例，作者有独立判断
@@ -68,19 +69,25 @@ Schema 层（人定规则） → Wiki 层（LLM 维护） → 原始素材层（
 
 ## 深度分析
 ### 1. Chunking 矛盾揭示 RAG 的架构性天花板
-Chunking 的根本矛盾不在于分块大小策略的选择，而在于文本物理结构与语义结构天然不对齐。医疗 RAG 案例中"ST段抬高"的边界刚好把"非心梗"说明切到下个块——这是向量相似度无法感知语义边界的结果。固定长度、递归字符、语义分块、父子文档等策略各有坑，但没有任何策略能从原理上解决"块边界与语义边界不一致"这一结构性矛盾。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
+Chunking 的根本矛盾不在于分块大小策略的选择，而在于文本物理结构与语义结构天然不对齐。医疗 RAG 案例中"ST段抬高"的边界刚好把"非心梗"说明切到下个块。原文对比的五种分块策略各有死穴：固定长度一句话切成两半、递归字符遇到格式乱的文档直接抓瞎、语义分块的阈值要调到怀疑人生、结构化分块强依赖文档本身有结构、父子文档则把复杂度翻倍。这说明换分块策略只是在"截断"与"噪声"之间移动失败的位置——块边界与语义边界不一致是结构性矛盾，没有任何策略能从原理上解决它。LLM Wiki 的解法是绕开物理切分：Ingest 通读全文后按语义组织成实体页与概念页，块边界问题在架构层直接消失。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
 
 ### 2. 无状态记忆使 RAG 在知识复用上存在系统性缺陷
-100 人问同一问题做 100 遍、无人从他人查询受益，这一 RAG 固有缺陷在大规模企业部署中会被放大：相同问题被重复检索和生成，知识在查询间无法累积。GraphRAG 试图通过全局推理缓解这一问题，但其本质仍是查询时补救，而非构建有状态的知识层。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
+100 人问同一问题做 100 遍、无人从他人查询受益，根因在于 RAG 的核心隐含假设"检索到了就能答对"并不成立：即使片段检索正确，缺少全局上下文时回答照样跑偏。这一缺陷在大规模企业部署中被放大——相同的综合工作被重复执行、重复付费，知识在查询之间无法累积。GraphRAG 通过全局推理缓解了此问题（原文测试中 Baseline RAG 对几千篇新闻总结"前五大主题"完全答非所问），但本质仍是查询时补救，综合成本按查询次数重复支付。LLM Wiki 把综合前置到 Ingest，成本一次付清，后续查询者自动受益于前人的全部沉淀。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
 
 ### 3. 文档质量是 RAG 的隐性瓶颈，往往被低估
-"60% 问题在源文档质量"这一数据指向一个被忽视的事实：RAG 社区大量精力花在检索算法和生成优化上，但真正的瓶颈是文档本身。当企业知识库规模扩张时，向量检索质量与文档总量的负相关效应会逐渐显现——噪声文档的比例增加，稀释了高质量内容的检索命中率。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
+"60% 问题在源文档质量"指向一个被忽视的事实：RAG 社区的精力大量花在检索算法和生成优化上，真正的瓶颈却在文档本身。向量检索质量与文档总量负相关——知识库扩张时噪声文档比例上升，稀释高质量内容的命中率，信噪比持续下降。这构成 RAG 的反直觉特性：灌入越多文档，系统反而可能越不准；LLM Wiki 恰好相反——文档越多，交叉引用网络越密，Wiki 层质量越高。更关键的是，LLM Wiki 的 Ingest 通读过程顺带完成文档治理：矛盾、孤立、重复页面在灌入时即被暴露和标注，而不是等查询踩坑后才发现。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
 
 ### 4. LLM Wiki 的核心优势在于知识的有状态化
-LLM Wiki 在灌文档时就完成综合（Ingest 阶段），使知识本身变得有状态——Wiki 层随查询次数增加而持续优化，而非每次查询重新从碎片化片段拼装。这意味着知识库从"被动响应查询"转变为"主动维护结构"，矛盾在 Ingest 时被发现而非查询时才发现。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
+两个架构的本质分野在综合时机：RAG 查询时综合（现查现拼），LLM Wiki 灌文档时综合（知识越用越厚）。Ingest 阶段完成通读、综合并更新 10-15 个页面，使知识成为有状态的资产而非每次重建的临时拼装——矛盾在 Ingest 时被一次性发现并标注，而不是"今天一个答案，明天可能反了"；交叉引用由 LLM 自动维护。代价是首次查询更慢（5-15 秒 vs RAG 的 2-5 秒），但换来后续查询的零边际综合成本。另外，RAG 的幻觉来自检索片段与生成模型的组合，优化后仍达 5.8-15%；LLM Wiki 回答时引用已综合好的页面，Wiki 层本身不存在幻觉，准确率天花板由 Ingest 质量决定。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
 
 ### 5. Schema 设计是 LLM Wiki 的核心壁垒，也是最大风险点
-LLM Wiki 的质量上限由 Schema 决定：Schema 设计差，Wiki 层会系统性积累错误结构。Ingest 质量的天花板取决于 LLM 对 Schema 的遵循程度，以及 Schema 本身对知识组织方式的表达能力。与 RAG 的 Chunking 矛盾类似，Schema 设计也是"开始做之后才发现问题"的高风险决策。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
+LLM Wiki 的质量上限由 Schema 决定，这与 RAG 的调优重心在 Chunking 形成镜像对照：RAG 的瓶颈是文档质量，LLM Wiki 的瓶颈是 Schema 设计。Schema 设计差，Wiki 层会系统性积累错误结构；Ingest 质量的天花板取决于 LLM 对 Schema 的遵循程度，以及 Schema 本身对知识组织方式的表达能力。与 Chunking 矛盾类似，Schema 也是"开始做之后才发现问题"的高风险前置决策，且修正成本更高：Schema 失误需要重新 Ingest 全量文档，而调整 Chunking 策略只需重灌向量库。因此"最小可用 Schema 起步、用 3-5 个真实查询案例验证充分性后再扩展"是风险控制的必选项，而非可选项。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
+
+### 6. 成本结构反转：从按查询付费到按摄入付费
+RAG 的钱花在每次查询（检索+生成），且基础设施持续付费（向量库+存储约 $1,200/月）；LLM Wiki 的钱花在灌文档时（LLM 深度读+综合），基础设施几乎为零——就是一个文件系统。搭建成本同样反转：RAG 需 2-4 周跑通可用版本，LLM Wiki 仅 1-2 周。两类系统的总拥有成本随查询量交叉：低查询量、高频变更场景 RAG 更经济；知识稳定且查询量大的场景（员工手册、产品规格书），LLM Wiki 一次投入后查询边际成本趋近于零，总量反超。开源模型能力提升+推理成本下降会持续压低 Ingest 成本，LLM Wiki 的经济适用区间将不断扩大。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
+
+### 7. Agent 时代：知识库从被动查询走向主动维护
+Agent 的多步推理需要跨文档关联的工作记忆，而 Top-K 检索给出的"最像的几个片段"无法承担这一角色——LLM Wiki 的 Wiki 层天然就是 Agent 的工作记忆。知识图谱门槛的降低是第二个推力：GraphRAG 开源后，全面性/多角度回答碾压 Baseline RAG，而 LLM Wiki 用 Markdown 交叉引用实现了轻量知识图谱，无需重型图数据库。两者叠加推动知识库范式迁移：从"被动响应查询"变为"主动维护结构"——Agent 不只查询，还通过 Ingest 写入、通过 Lint 治理（矛盾/过时/孤立页面检测），把文档治理内建进系统本身，不再依赖人工盯文档质量。 ^[raw/articles/rag-vs-llm-wiki-enterprise-knowledge-base.md]
 
 ## 实践启示
 ### 1. 高频变更知识场景优先选 RAG，配合主动文档治理

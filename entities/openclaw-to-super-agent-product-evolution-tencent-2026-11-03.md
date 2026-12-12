@@ -143,3 +143,7 @@ Bot vs IDE 的争论容易停在界面偏好，作者把它拆成三个问题：
 - [[entities/agent-orchestration-multi-agent-systems|多 Agent 编排]] 涉及的"主管—执行"与本篇"成熟 Agent Coach 新 Agent"不同：后者不是运行时编排，而是**跨 Agent 的能力传承**。
 
 → [[raw/articles/openclaw-to-super-agent-product-evolution-tencent-2026-11-03|原文存档]]
+
+## SUPP 追加（2026-12-08 文同日入库）：五特性+五层架构总纲——Super Agent 架构综述（腾讯技术工程）
+
+[[raw/articles/tencent-super-agent-five-traits-router-worker-architecture-2026-12-07|Super Agent 到底「超级」在哪？]]（腾讯技术工程 12-07，1.75 万字）为本实体 Super Agent 产品演进主线补**体系化总纲**：①**五产品特性**（统一性/连续性/机动性/统筹性/主动性——"会话是系统内部实现细节，不该是用户感知的概念"；主动性=帮用户把模糊想法变成可推进需求+冷启动/信任/供给侧三前提）；②**五层架构**（事件分发层[Router 前上下文编排：定时任务附 System Reminder/群聊附身份背景]→Router[异步 threadId/turnId+消息批处理压测 1→40 条/分钟+Tech Lead 类比]→Worker→云端默认环境）；③**Router 上下文三件套**（只留主干[用户消息+最终回复]/细节按 ID 链式召回/自身 Messages 用 IM 模型[messageId+replyToMessageId 引用链工具化]）；④**DeepSeek 消融实验的克制读法**（任务量少时单 Session 反而更快——"完全禁止 Router 干活可能有些激进"，落地=保留基础干活能力+提示词约束优先派发）；⑤**主动执行三层级**（时间/事件/目标驱动）与四产品对比（Grok Bot 名册/Codex Dot 唯一主助理/Claude/Cursor Projects）；⑥**六个开放问题**（Event 准入[用户配规则=退回定制化工作流]/超长周期上下文[改写历史破坏 Token Cache——精简与命中率平衡]/Router 专用模型[不能只擅长路由分发]/**Worker 直连星状 vs 网状**[与产品形态绑定：多角色自然直连 vs 单入口全局状态在 Router]/人机协作形态无定论/安全边界[外部恶意邮件影响存量任务=注入面]）。与 DeepSeek 原文（deepseek-super-agent-design）、Grok Bot 运行时（grok-bot-five-layer）两 raw 及本实体构成三视角：原理→产品形态→体系综述。^[raw/articles/tencent-super-agent-five-traits-router-worker-architecture-2026-12-07.md]

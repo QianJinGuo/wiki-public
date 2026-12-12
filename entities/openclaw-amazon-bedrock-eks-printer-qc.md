@@ -2,7 +2,7 @@
 
 title: "OpenClaw + Amazon Bedrock + Amazon EKS 联动实践：打印机包装质检助手实战"
 created: 2026-06-01
-updated: 2026-09-10
+updated: 2026-12-09
 type: entity
 tags: ['aws', 'bedrock', 'openclaw', 'eks', 'quality-control', 'manufacturing']
 source: [[raw/articles/openclaw-amazon-bedrock-eks-printer-qc]]
@@ -130,26 +130,21 @@ OpenClaw 需要长驻 gateway 进程（Channel 接入、TUI、Session 管理）�
 
 ## 深度分析
 
-### 3.1 Skill vs RAG vs Fine-tune：方法论边界
+### Agent-on-EKS 部署架构：Auto Mode 的托管边界与三条排障主线
 
-三维选型框架：准备成本（Skill 数小时 vs Fine-tune 千至万条标注数据）、迭代速度（改 Markdown 立即生效 vs 重训数天）、跨模型迁移性（Skill 无状态 vs Fine-tune 绑死版本） ^。规则化视觉判断（质检、SOP 核查）天然适合 Skill；通用能力提升属 Fine-tune；大量事实性知识检索属 RAG ^。 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md]
+OpenClaw 需要长驻 gateway 进程承接飞书 Channel 接入、TUI 与 Session 管理，天然适合容器化部署；选择 EKS Auto Mode 后，节点、存储卷、扩缩容与安全补丁全部由 AWS 托管，运维面收敛到 Pod 层 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:330-336]。落地过程暴露出 Auto Mode 区别于传统 EKS 的三个摩擦点：其一，Cluster IAM Role 的 Trust Policy 必须显式包含 `sts:TagSession`，缺失即节点创建失败、Pod 长 Pending ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:150-168]；其二，Auto Mode 为 Pod 自动创建的 Security Group 没有固定 ID，VPC Endpoint 的 SG 无法精确放行，只能放行整个 VPC CIDR 段，否则 Pod 访问 Bedrock/EFS/STS 全部超时 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:170-185]；其三，`kubectl port-forward` 频繁 broken pipe，改用 `kubectl exec` 进 Pod 直接跑 TUI，稳定且免公网暴露 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:187-196]。存储侧 Skill 资源落在 EFS（月成本 $0.01 量级），配合闲时 `--replicas=0` 可把常驻成本压到只剩 EFS ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:310-327]。
 
-### 3.2 VPC Endpoint SG 动态性陷阱
+### Bedrock 集成：模型接入、配置原子性与私有推理闭环
 
-EKS Auto Mode 为 Pod 自动创建的 SG 不固定（每次调度变化），因此 **VPC Endpoint SG 必须放行整个 VPC CIDR 段**，而非精确绑定 Pod SG ^。若精确绑定，Bedrock/EFS/STS 调用全部超时 ^。此细节在标准 EKS 文档中未被突出强调，属于 EKS Auto Mode 特有复杂度。 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md]
+模型接入走 `openclaw models set amazon-bedrock/us.anthropic.claude-sonnet-4-6`，且必须 `plugins enable amazon-bedrock`——缺这行 TUI 拿不到 model 元数据 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:218-230]。根因是 initContainer 里每条 `openclaw config set` 都是独立进程重写 config 文件，Gateway 主进程启动时可能读到中间态，因此所有配置（gateway.mode/bind/port/auth token 等）必须一次性完整写齐 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:214-218]。合规与成本两侧：推理数据全程走 VPC Endpoint 在客户 AWS 账户内闭环、不出公网 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:404-411]；计费按 token 实际用量——POC 场景 200 次/天 × 7004 tokens，月度 Bedrock 费用 $180（input $3/M + output $15/M），是全栈 $438.56 中最大单项 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:274-282]，量产后可用 Haiku 做图片初筛、Sonnet 4.6 处理复杂判断的分层推理 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:322-327]。
 
-### 3.3 Skill 注册与召回的上下文盲区
+### QC 流水线机制：SKILL.md 固化 SOP 与上下文召回
 
-**Skill 不会自动加载进 Agent Context** — LLM 只能基于当前上下文可见信息决策，本质是 RAG 式召回问题 ^。解法是在 `AGENTS.md` 末尾显式追加 Skill 描述块 ^。Skill "安装"和"激活"是两个独立环节，不主动管理上下文可见性将导致 Agent 始终回复"没有这个技能"，即使 Skill 状态为 `ready`。 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md]
+流水线的核心是把质检 SOP 翻译成 SKILL.md：7 类配件各自的标识特征被结构化列出（电源线=黑色 AC 线缆 Schuko→C13、缓冲器=黑色矩形透明盒、通讯线袋含 45cm+100cm 两条 485 线）^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:12-20]；泡沫格布局基准图锚定每个槽位的期望内容，右中槽的缓冲器被标为关键检测点 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:22-35]；执行流程固定为四步——定位槽位布局、逐项对照清单、重点检查右中凹槽、输出标准化报告 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:45-49]。四个设计亮点决定成败：description 写足触发词（Agent 匹配 Skill 的唯一依据）、强制先读基准图防上来就猜、CRITICAL JUDGMENT RULE 明示不要猜测为有、相对路径+base_dir 保证跨环境部署不改文件 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:80-86]。但 Skill 装好（`✓ ready`）后 Agent 仍回复没有这个技能——Skill 不会自动加载进 Agent Context，LLM 只基于当前上下文决策，本质是 RAG 式召回问题；解法是把 Skill 描述块显式追加到 AGENTS.md 末尾 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:87-118]。两端验证都通过：空托盘被识别为已确认 0 / 漏放 7，并逐槽给出带优先级的漏放项 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:122-131]；配件齐全仅缺显示器的真实缺件场景约 5 秒判出右中槽空、标高优先级，与资深质检员目检一致 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:132-143]。方法论层面的结论：相比 Fine-tune（千至万条标注、重训数天、绑死版本）与 RAG（不擅长结构化判断步骤），Skill 在规则化视觉判断上具备改 Markdown 立即生效、人可读、无状态跨模型迁移的优势 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:338-397]；其适用前提是任务有步骤化判断规则、可用参考样本锚定特征、用户场景可按业务分群 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:398-403]。
 
-### 3.4 版本锁定与容器化 Agent 运维纪律
+### 失败与边缘处理：保守判定与版本纪律
 
-OpenClaw 2026.5.x 系列 ESM 打包 bug 导致飞书插件死循环重启，overlay 层使 in-place patch 无效 ^。解法是回滚到 2026.4.15 并锁定镜像 tag（严禁 `:latest`） ^。`initContainer` 中所有 `openclaw config set` 命令必须放在同一 shell 进程内一次性执行，否则 Gateway 读到中间态配置导致 TUI 显示 `model: unknown` ^。 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md]
-
-### 3.5 成本结构与分层推理降本路径
-
-POC 月费用约 $438.56，其中 Bedrock Claude Sonnet 4.6 最高（$180），其次是 EC2（$55.85）和 NAT Gateway（$65.70） ^。三级降本路径：非工作时段 `scale to 0`（仅保留 EFS）^；生产规模扩大后用 Claude Haiku 4 做初筛、Sonnet 4.6 处理复杂判断的分层架构 ^；多租户共享 Cluster 摊薄成本 ^。 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md]
-
+质检判断的模糊地带被写成显式处置规则而非交给模型自由发挥：缓冲器被工具包遮挡时标需复核而不直接判漏放；拍摄角度看不清右中槽时要求补拍特写；工具包透明袋内容不清时只确认袋子存在、不清点袋内工具 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:72-77]。这套拿不准就停的策略与 CRITICAL JUDGMENT RULE 一起构成幻觉抑制层 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:80-86]。工程侧的失败模式集中在容器化 Agent 的版本纪律：OpenClaw 2026.5.x 存在飞书插件 ESM `__dirname` 未定义的打包 bug 导致死循环重启，而容器内 /app/dist/ 是 overlay 层，任何 in-place patch 重启即被还原，唯一出路是回滚到社区验证过的 2026.4.15 并锁定镜像 tag（生产严禁 `:latest`）^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:198-212]；Pod 重启后 TUI 显示 `model: unknown` 则归因于 initContainer 分条写 config 的中间态问题，与 Bedrock 集成一节同源 ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:214-230]。整体上，这套架构的可靠性来自三层兜底：判定层保守降级到人工复核、部署层版本锁定与配置原子写入、成本层闲时缩零仅保留 EFS ^[raw/articles/openclaw-amazon-bedrock-eks-printer-qc.md:322-327]。
 ## 实践启示
 
 ### 4.1 VPC Endpoint SG 必须覆盖整个 VPC CIDR

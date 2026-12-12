@@ -4,7 +4,7 @@ title: "Matt Pocock Skills — AI编程技能集合"
 type: entity
 tags: [ai-programming, skills, mattpocock, grill-me, grill-with-docs, caveman, prompting]
 created: 2026-05-19
-updated: 2026-09-10
+updated: 2026-12-09
 review_value: 7
 sources: [raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman, raw/articles/mattpocock-skills-complete-workflow, raw/articles/guoxudong-skills-for-real-engineers-analysis]
 review_confidence: 7
@@ -56,26 +56,46 @@ Matt Pocock（TypeScript 类型系统专家，Total TypeScript 作者）整理�
 > "AI 编程的速度在加快，但软件工程的根基没变。越快的工具，越需要好的工程实践来兜底。"
 
 ## 深度分析
-### Skill 的工程本质：从"约束AI"到"约束人"
-Matt Pocock 的 Skill 体系代表了一种范式转移。Karpathy 的 CLAUDE.md 思路是"治理AI"——通过约束AI行为来提升输出质量。但 Matt Pocock 走的是"治理人"路线——通过引导用户思考来弥补需求不明确的问题。 ^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md]
-这两条路并不矛盾：Karpathy 解决的是"AI 写代码乱"的问题（已知需求，AI 不认真执行）；Matt Pocock 解决的是"用户不知道自己真正要什么"的问题（需求本身就模糊）。 ^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md]
+### 对抗式追问为什么能提升规格质量
 
-### grill-me 的深层价值：强制延迟满足
-grill-me 的核心机制——不停追问、每次只问一个问题——本质上是一种强制性的延迟满足训练。在 AI 时代，人们倾向于"快说出需求、快拿结果"，但软件工程的经典教训是：前期澄清的代价远低于后期返工。 ^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md]
-grill-me 将《程序员修炼之道》中"先明晰需求再动手"的原则产品化，通过 AI 追问强制用户面对自己不清晰的决策点。 ^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md]
+"大多数人根本不知道自己需要什么，直到看到错误答案才知道"^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:53]——grill-me 的全部设计建立在这个判断上。它的干活提示词只有 10 行 Markdown，却精确编码了三个提问工程机制^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:26-27]：
 
-### 三类 Skill 的协同矩阵
-| Skill | 问题类型 | 干预时机 | 核心机制 |
-|-------|---------|---------|---------|
-| grill-me | 需求模糊 | 开发前 | 追问澄清 |
-| grill-with-docs | 术语混乱 | 开发中 | 上下文积累 |
-| caveman | 输出冗余 | 开发后 | 压缩回复 |
-三者形成完整闭环：grill-me 确保方向正确 → grill-with-docs 确保理解一致 → caveman 确保执行高效。 ^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md]
+- **一次只问一个问题**：把十个问题打包抛出，用户只会给十个浅答案；串行追问迫使每个决策点被真正裁决，且后续问题可基于已确认的答案收敛^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:27]
+- **每个问题附推荐答案**：把开放式设计题降维成"行/不行"的确认题，用户认知负担从"生成方案"降到"验证方案"。实测同一个待办清单需求，grill-me 看到空目录后直接推荐 React + Vite + TypeScript 并解释理由（生态成熟、开发体验快、减少运行时错误），不懂技术的用户也能拍板^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:34]
+- **沿设计树逐支解决依赖**：设计决策有拓扑顺序——先定技术栈才谈得了数据存储。按依赖顺序逐支下行，避免前面悬而未决的选择让后面的问题失去意义^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:27]
 
-### 与 DDD/SDD 的渊源
-grill-me 对应 DDD 的 Event Storming 环节——通过不断追问将模糊业务愿景精确化。grill-with-docs 直接对应 DDD 的 Ubiquitous Language 实践。caveman 则类似极限编程中的"简洁编程"原则——只做必要的事。 ^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md]
-这些 Skill 并非新发明，而是将经典工程方法论重新包装成 AI 可执行的格式。^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md]
+与 Claude Code 内置 plan mode 的对比揭示了本质：plan mode 给选择题（技术栈/数据存储/功能范围三选一），默认用户懂每个选项的含义；grill-me 给问答题+推荐，AI 承担分析职责，用户保留否决权^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:29-33]。前者适合懂行的程序员，后者把非技术用户纳入规格制定。终态差异更实质：选择题产出粗粒度偏好，追问产出完整 PRD——把"看到产品才想起遗漏需求"的返工点从开发后期挪到开发前期。
 
+### docs-grounded 追问与普通追问的本质区别
+
+grill-me 问"你想要什么"（前瞻式，系统尚不存在）；grill-with-docs 问"你说的和你代码里已有的东西是否一致"（回溯式，grounded 在真实代码上）。这带来两个普通追问不具备的能力：
+
+**交叉验证**：用户说"支持部分退款"，AI 翻代码发现只能整单退款，直接指出矛盾——不是你说啥它就信啥^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:39]。这把 AI 从执行者变成一致性检查器，捕捉需求描述与实现之间的漂移，而漂移正是长期维护项目中最危险的信息腐化。
+
+**结论沉淀进仓库**：普通追问的结论留在对话里，会话结束即蒸发；grill-with-docs 每确定一个概念就自动写入 CONTEXT.md，后续变量名、函数名、文件名全部对齐该术语^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:38]。这实质是把 DDD 的 Ubiquitous Language 从"团队口头约定"升级为"机器可读的共享上下文"——一种最小化的 context engineering：不需要向量库，一个根目录 Markdown 就是人与 Agent 的共享内存。ADR 的三条件门槛（难撤销+不看上下文会困惑+有真实方案取舍）^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:40] 则是记录成本的过滤器——不是每个决定都值得写，避免决策日志通胀。
+
+### caveman 的 token 与注意力经济学
+
+caveman 砍掉寒暄、解释性文字和模糊措辞，只留技术要点^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:42]。经济学依据有两层：
+
+1. **输出 token 是最贵的**：每轮回复都消耗上下文窗口和用户注意力。实测"为什么 React 组件一直重新渲染"，正常模式给出原因分析+方案+示例代码一大段，核心信息被"当然""首先""另外"淹没；caveman 直接输出要点，同样信息、更少字节^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:43-45]
+2. **省的不只是 token，是提炼工作**：正常模式的冗长把"找重点"的负担转嫁给用户；caveman 把提炼从用户侧移回 AI 侧，信噪比的提升比字数缩减更有价值
+
+真正的设计精髓在安全阀：安全相关和破坏性操作时自动退出 caveman^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:42]。极简输出在危险场景下是负资产——被省略的警告可能正是用户需要的上下文。这个自动退出把"平时极简"与"危险时完整"解耦，成本模型按风险切换。局限同样明确：教学/学习场景不适用（新手需要解释建立心智模型），根因分析也要慎用（推理过程本身有信息量）。
+
+### 失败模式与共同边界
+
+三个 Skill 的失效条件各不相同：
+
+| Skill | 失败场景 | 机理 |
+|---|---|---|
+| grill-me | 用户无法判断"行/不行" | 推荐式问答把验证责任交给不具备验证能力的用户，推荐错误时识别不出 |
+| grill-me | 探索型项目 | 需求本身待发现，relentless 追问变成阻尼，应先 prototype |
+| grill-with-docs | 空仓库 | 没有代码可交叉验证，退化为普通 grill |
+| grill-with-docs | CONTEXT.md 长期不清理 | 术语表膨胀到失去快速查阅价值，共享内存变噪音 |
+| caveman | 教学、非技术干系人阅读 | 解释被砍掉，受众拿不到建立理解所需的信息 |
+
+共同边界：全部是纯 Markdown 提示词，"不是装上就自动生效的魔法"，效果取决于用户与 AI 的配合质量^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:53]。三个 Skill 分别对应《程序员修炼之道》（先清晰需求再动手）、《领域驱动设计》（统一语言）、《极限编程》（反馈环）^[raw/articles/mattpocock-skills-grill-me-grill-with-docs-caveman.md:47-51]——经典工程实践浓缩为 AI 可执行格式，与 [[entities/andrej-karpathy-claude-md-134k-stars-2026|Karpathy CLAUDE.md]] 的"治理AI"路线互为镜像：一个约束 AI 行为，一个约束人的输入质量，合起来才是完整闭环。规格侧延伸见 [[concepts/sdd-specification-driven-development-harness]]，上下文沉淀手法同 [[concepts/context-engineering]]。
 
 ## 实践启示
 ### 立即可用的组合

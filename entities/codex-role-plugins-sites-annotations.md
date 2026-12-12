@@ -2,7 +2,7 @@
 
 title: "Codex 三件套：6 职位插件 + Sites + Annotations"
 created: 2026-06-04
-updated: 2026-09-07
+updated: 2026-12-12
 type: entity
 tags: [codex, openai, role-plugin, sites, annotations, sales, analyst, design, investment-banking, equity-research, chatgpt, workbench, role-specific, cloudflare-worker, d1, r2, three-layer-rbac, codex-500w-wau]
 sources:
@@ -106,20 +106,40 @@ review_category: practice
 
 ## 深度分析
 
-### 1. 职位插件是 Agent 商业化的结构性突破
-6 个职位插件覆盖了从分析师到投行的核心知识工作者，这意味着 Codex 的 GTM 策略已经从"工具销售"转向"职位解决方案"。每个插件本质上是一个**垂直场景的技能编排**：110 项技能 × 62 款应用集成，构成了一个难以复制的生态壁垒 ^。 ^[raw/articles/codex-role-plugins-sites-annotations.md]
+### 1. 职位插件是 Skill 2.0 的产品化收敛：编排层才是新护城河
 
-### 2. 非开发者增速超开发者 3 倍，标志产品进入主流采用期
-当一项技术产品的使用者结构从专业向普及转变，通常意味着：(1) 学习曲线已降至可接受范围；(2) 使用场景已超越早期采用者的核心需求，触达更广泛的痛点。Codex 非开发者增速 3 倍于开发者，证明 AI coding agent 的价值已外溢到"会组织工具"而非"会写代码"这一层级 ^。 ^[raw/articles/codex-role-plugins-sites-annotations.md]
+6 个职位插件（数据分析、创意生产、销售、产品设计、公开股权投资、投资银行）每一个都不是单一功能，而是「N 个原子 Skill × M 个应用集成」的编排包 ^[raw/articles/codex-role-plugins-sites-annotations.md:26-35]。以销售插件为例，它同时接入 Salesforce、HubSpot、Slack、Outreach 等 7 款应用，覆盖商机信号识别、客户会议材料、跟进、客户记录更新、风险交易审查等一条完整工作流 ^[raw/articles/codex-role-plugins-sites-annotations.md:32]；公开股权投资插件则接通 Moody's、FactSet、S&P、PitchBook 等 8 个金融数据源 ^[raw/articles/codex-role-plugins-sites-annotations.md:34]。这正是 [[entities/meta-skill|Meta Skill]] 抽象层描述的演进方向——价值从单个 Skill 上移到「Skill 的编排 + 应用的接入」这一层 ^[raw/articles/codex-role-plugins-sites-annotations.md:67-70]。
 
-### 3. Sites 托管能力将 AI 输出物从"文件"升级为"活的产品"
-传统 AI 生成内容的终点是文件（报告/代码/文档），Codex 通过 Sites 实现了生成→托管→分享的一体化。这意味着 AI 的输出从静态制品变成了可交互的活产品，用户可以在生成的网站上继续操作、更新、追踪。这不仅改变了工作流，也改变了 Codex 作为"平台"的定位 —— 它不再只是工具，而是**输出物的宿主和分发渠道** ^。 ^[raw/articles/codex-role-plugins-sites-annotations.md]
+两层含义值得展开：
 
-### 4. Annotations 的"局部编辑"范式解决 AI 协作的核心矛盾
-全局重生成的问题是：每次迭代都会引入新的不确定性，用户在获得更优版本的同时也承担着"可能改坏已有内容"的风险。Annotations 的设计哲学是**信任已满意的部分，只修改被指出的部分**，这与 Embabel 的可解释可审计思路在底层逻辑上一致。局部编辑范式将成为 AI 协作工具的设计共识 ^。 ^[raw/articles/codex-role-plugins-sites-annotations.md]
+- **竞争壁垒在 BD 而不在模型**：62 款应用、110 项技能的接入是 OpenAI 商务拓展的直接成果 ^[raw/articles/codex-role-plugins-sites-annotations.md:83-84]。竞品即使模型能力相当，也难以在短期内复制这套集成网络——护城河从技术参数迁移到了生态位。
+- **开放生态是终局设计**：官方明确后续将推出企业财务 / PE / 市场策略 / 战略咨询 / 法律插件，长期目标是让合作方在 Codex/ChatGPT 内创建和部署自己的插件 ^[raw/articles/codex-role-plugins-sites-annotations.md:37-38]。插件体系未来会从「OpenAI 亲手做」转向「平台方制定接口、第三方供给」，与应用商店的演化路径同构。[[concepts/agent-role-specialization|Agent 角色专业化]]因此不是产品噱头，而是 Agent 商业化从「卖工具」到「卖职位解决方案」的 GTM 结构变化。
 
-### 5. Codex 并入 ChatGPT 是平台整合的信号，不是功能稀释
-从用户体验角度看，Codex 并入 ChatGPT 意味着 AI coding agent 的能力将以更低的进入门槛触达十亿级用户。但从市场竞争角度，这意味着 OpenAI 将 Agent 能力（Codex）和消费级界面（ChatGPT）整合为同一产品，竞争对手需要同时在这两个维度竞争才能不被淘汰 ^。 ^[raw/articles/codex-role-plugins-sites-annotations.md]
+### 2. 非开发者占 20%、增速 3 倍：用户结构迁移证明范式已换轨
+
+Codex 周活 500 万+，其中非开发者用户已占 20%，且增速是开发者群体的 3 倍 ^[raw/articles/codex-role-plugins-sites-annotations.md:21-24]。这不是普通的增长数据，而是范式切换的证据：当使用者的主流不再是工具的原始目标人群，说明产品价值已经外溢到新层级。原始报道称这一层级就是「会组织工具」而非「会写代码」——Agent 会像旧时代的 Office 一样成为每个打工人的必备工具，简历上要写熟练使用 Codex ^[raw/articles/codex-role-plugins-sites-annotations.md:72-73]。
+
+用户结构迁移还解释了三件套的产品逻辑为何是现在这个形态：
+
+- 职位插件按「职位」而非「任务」切分，正因为非开发者不认识「Skill」「Agent」这些抽象概念，他们只认识自己的职位和工作流 ^[raw/articles/codex-role-plugins-sites-annotations.md:62-65]；
+- Annotations 强调「只改被选中的部分」，因为非开发者无法 review 一次全局重生成的 diff，局部编辑是他们唯一能建立掌控感的交互方式（见第 4 节）；
+- 并入 ChatGPT 之所以成立，因为分发对象已经是 ChatGPT 的存量用户而非开发者社区（见第 4 节）。
+
+### 3. Sites 把 AI 输出物从「文件」升级为「活的服务」
+
+传统 AI 生成的终点是一个文件：报告、代码、文档，交付即终止。Sites 改变了这个终点——Codex 生成交互式网站和应用后直接托管，带 URL 可分享 ^[raw/articles/codex-role-plugins-sites-annotations.md:40-42]。官方给出的三个典型场景全部是「持续更新的活物」而非一次性产物：客户评审交互网页（产品更新 + 待解决问题 + 使用趋势）、财务模型变成管理层可直接比较假设的情景规划器、产品发布材料变成由 Codex 同步更新的活跃信息中心 ^[raw/articles/codex-role-plugins-sites-annotations.md:43-47]。原文特别强调「不是静态页面」——可追踪重大项目进展、可做客服操作引导、可当团队创意简报存放库 ^[raw/articles/codex-role-plugins-sites-annotations.md:48]。
+
+这一步的战略意义在于 OpenAI 占住了「输出物的宿主和分发渠道」位置：
+
+- **托管即分发**：生成→托管→分享一体化后，AI 输出不再需要经过 Git 仓库、构建配置、域名解析这套工程管道，非开发者的交付成本被压到接近零 ^[raw/articles/codex-role-plugins-sites-annotations.md:40-42]。
+- **输出物结构标准化**：仪表盘 / 规划器 / 信息中心构成可复用的通用结构 ^[raw/articles/codex-role-plugins-sites-annotations.md:85]，AI 输出从「每次都不一样的文档」变成「同一套可预期的产品形态」。
+- **对独立建站工具是生态收编而非替代**：Wix、Base44、Replit、Lovable、Figma、Webflow、Emergent 均在合作方名单中——OpenAI 没有正面进攻建站市场，而是把建站工具变成 Sites 生态的供给侧 ^[raw/articles/codex-role-plugins-sites-annotations.md:75-76]。
+
+### 4. Annotations 建立信任边界，并入 ChatGPT 接管分发——一内一外完成闭环
+
+Annotations 的关键设计是「只更新被选中部分，已满意内容不动」 ^[raw/articles/codex-role-plugins-sites-annotations.md:51-58]：选中网站导航栏改字体、高亮投资论断要求说明来源、标记 PPT 图表要求更清晰的标注。它的深层价值在于解决 AI 协作的核心矛盾：全局重生成每次迭代都引入新的不确定性，用户在获得更优版本的同时承担「改坏已有内容」的风险。局部编辑把修改范围显式地交给用户划定，既节省心智负担，也阻断幻觉在多轮迭代中的累积 ^[raw/articles/codex-role-plugins-sites-annotations.md:78-80]。原文点题「让 Codex 在初稿之后依然有价值」 ^[raw/articles/codex-role-plugins-sites-annotations.md:58]——AI 工具普遍草稿阶段有用、定稿后即弃，Annotations 是对这一困境的直接回应。这与 [[entities/embabel|Embabel]] 的「完全可解释可审计」思路同源：**信任已满意的部分，只动被指出的部分**。
+
+而「未来几周并入 ChatGPT」则是外圈的动作 ^[raw/articles/codex-role-plugins-sites-annotations.md:21-24]。Agent 能力（Codex）+ 消费级界面（ChatGPT）合并为同一产品后，非开发者无需触达新的独立工具即可用上三件套，上一节的用户结构迁移由此获得分发引擎。内部效应是边界模糊——coding agent 与 chat 产品不再是两个品类；竞争效应是竞品必须同时在「Agent 能力」和「消费级分发」两个维度作战才有入场资格 ^[raw/articles/codex-role-plugins-sites-annotations.md:87]。Annotations 在产品内部守住信任，ChatGPT 整合在外部守住入口，两者合成三件套真正的完整闭环。
 
 ## 实践启示
 

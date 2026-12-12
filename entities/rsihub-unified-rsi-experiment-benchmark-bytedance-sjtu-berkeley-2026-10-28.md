@@ -1,7 +1,7 @@
 ---
 title: "RSIHub：给递归自我改进修一座 Gym，让方法可比、可换、可查"
 created: 2026-11-04
-updated: 2026-12-04
+updated: 2026-12-13
 type: entity
 tags: [rsihub, rsi, self-improvement, benchmark-infrastructure, recipe, operators, meta-evolution, held-out-transfer, evaluation-integrity, bytedance, sjtu, berkeley]
 sources:
@@ -9,7 +9,8 @@ sources:
 confidence: 0.85
 provenance_state: extracted
 review_value: 8
-review_confidence: 6
+review_confidence: 8
+score_validated: 2026-12-13
 ---
 
 # RSIHub：给递归自我改进修一座 Gym，让方法可比、可换、可查

@@ -2,7 +2,7 @@
 
 title: "Skill Craft — Claude Skill 质量工程框架"
 created: 2026-04-30
-updated: 2026-09-10
+updated: 2026-12-08
 type: entity
 tags: [claude-code, skill, quality-engineering, agent-governance]
 review_value: 7
@@ -16,6 +16,8 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+
+# Skill Craft — Claude Skill 质量工程框架
 
 ## 7 类系统性失效模式
 | # | 模式 | 描述 |
@@ -56,23 +58,18 @@ review_category: practice
 - 同层结构有没有类似问题 ^[raw/articles/claude-skill-quality-tool-skill-craft.md]
 
 ## 深度分析
-### 从\"有功能\"到\"有质量\"的范式转移
-Skill Craft 的核心贡献在于重新定义了 Skill 的质量问题。大多数人关注 Skill \"能不能用\"——功能是否完整、指令是否清晰。但 Skill Craft 指出真正的问题：**Skill 能否在生产环境中持续可靠地运行**。这个问题不是写好 instructions 能解决的，需要结构性的防御机制。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md]
+Skill Craft 的真正主张不是"给 Skill 配一个质检脚本"，而是把 Skill 重新归类为**需要工程化治理的运行时系统**。原文的核心判断：多数 Skill 的问题不在"有没有功能"，而在"有没有质量防护"——指令写得再漂亮，只要缺少防御结构，进入真实长对话后必然经历不触发、乱触发、越用越跑偏三类退化。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:17] 原文将三类症状归因于同一缺失：没有把 Skill 当成需要工程化治理的对象，只当成一次性交付的提示词文件。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:17] 这把 Skill 质量从一次性的写作问题，变成了"运行中是否持续可靠"的持续工程问题：质量不取决于交付那一刻的状态，而取决于系统能否在退化发生时自行暴露并修复。
 
-### 七类失效的根因：上下文压缩与约束稀释
-约束衰减和输出膨胀是连锁的。输出越长，上下文窗口被塞得越满，前面写的约束就越容易被\"忽略\"。这不是模型的 bug，而是 LLM 的注意力机制在超长上下文中天然倾向于\"跟着最近的指令走\"。因此 Skill Craft 强调： ^[raw/articles/claude-skill-quality-tool-skill-craft.md]
+### 七类失效是因果链，不是并列清单
+7 类失效模式容易被当成 7 个独立 bug 逐个修补，但关键洞察是它们的**连锁触发**：输出一膨胀，上下文被挤满，早期写入的约束随之衰减；约束一衰减，工具漂移、步骤跳过、幻觉填充的出现概率同时上升。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:19-26] 其中依赖链断裂（Step 1 找到 29 个对象，Step 3 只剩 20 个）与并行孤岛（子 Agent 结论矛盾、不做一致性校验直接合并）暴露的是同一缺陷的两个切面：**状态在步骤间不可观测**，**结果在合并前无一致性校验**。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:22-23]
 
-- **Checkpoint 机制**：强制在每步输出中间结果，防止模型\"一口气跑到底\"
-- **可计数验收**：用具体的数字约束替代模糊的\"逐个处理\"，让模型在每步都能自我检验
+把因果链推到机制层面：长上下文中注意力天然偏向"跟随最近的指令"，输出膨胀因此不只是浪费 token，而是主动稀释既有约束的溶剂。这解释了逐条打补丁为何收效甚微——必须在链条上游（输出约束、Checkpoint 阻断、可计数验收）设防，才能压住下游的连带失效。防线位置的选择比防御数量更重要：治上游一处，护住下游三类。
 
-### 并行孤岛：多 Agent 系统的同步失效
-子 Agent 独立工作却不共享上下文，是并行孤岛的根本原因。主 Agent 在合并结果时如果不做去重，会导致矛盾输出直接暴露给用户。Skill Craft 的解法是：在 Skill 层面预设\"一致性校验\"步骤，而非事后人工检查。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md]
+### 三层评估的本质：从"模块存在"到"防御力证明"
+check 模式的三层评估有一个递进结构。第一层检查 8 个结构模块是否存在（触发条件、输出约束、流程 Checkpoint、幻觉防护等）；第二层检查的不是模块，而是**模块有没有防御力**——结构摆在那里不等于防得住对应失效。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:36-43] 第三层的三条完整性原则给出"防御力"的可操作定义：用"已完成数 == 应完成数"这类可机器校验的判据替代"逐个处理"式模糊措辞；每步强制中间输出，让跳步行为可见；显式写出 else，因为没写 else 时模型默认的 else 往往就是 skip。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:44-47] 三条原则共同指向一个设计哲学：**让失效可观测**。修复的前提是看见，而模糊措辞恰恰让失效不可见——这正是工具漂移和幻觉填充能长期潜伏的土壤。
 
-### 触发模糊：边界定义决定系统可控性
-Skill 的触发条件如果写得不严格，用户随口一问就会触发完整执行流程——既浪费资源，又容易给出不匹配需求的答案。最容易被忽略的反而是 **\"DO NOT trigger\"** 条件——明确什么时候不该触发，比写清楚什么时候该触发更重要。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md]
-
-### audit 模式的意义：从单体到系统的治理升维
-当 Skill 数量达到 5 个以上，单个 Skill 的质量已经无法保证整体系统的可靠性。路由边界重叠、文档版本不一致、引用链断裂等问题开始出现。这时的核心矛盾是：**每个 Skill 单独看都没问题，放在一起却开始冲突**。audit 模式就是为这个阶段准备的。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md]
+### 生命周期闭环：check→fix→create→audit 的分工逻辑
+四种模式覆盖"创建→评估→修复→系统治理"的完整生命周期，各自解决链条上不同环节的信任问题。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:27-34] fix 模式的关键不是修复动作本身，而是**回归验证**：修完后重新跑评估，分数没提升或新旧口径打架就不算修好——为修复行为引入客观判据。四类关联检查（引用方、对称方、消费方、同层结构）则承认另一件事：任何一次修复都会波及其他文件，不同步等于制造新失效。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:48-55] create 模式对 smoke check 的定位尤为清醒：脚本只能筛掉明显错误，**不是最终裁决**，真正的质量判断仍要回到结构、约束和流程本身。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:56-58] audit 模式对应系统相变点：5+ 个 Skill 之后，每个单体"不算太差"，系统整体却因路由边界重叠、旧文档继续传播、引用链断裂而越来越不可控——**单体质量之和不再等于系统质量**。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:59-64] Obsidian 插件案例提供了实证：5 个 Skill 里有的主文件近 500 行明显超预算，有的内容很多但核心模块几乎没建起来，最致命的是没写清 DO NOT trigger。写得多不等于防得住，触发边界缺失比功能缺失更危险。 ^[raw/articles/claude-skill-quality-tool-skill-craft.md:65-69] 值得注意的是，audit 关注的问题清单（路由边界重叠、README 传播旧规则、引用链断裂、路由说明停留在旧版本）里没有一个是模型能力问题——全部是**工件之间的通信失效**。系统阶段的治理对象因此从"模型行为"转移到"文档与路由的一致性"，质量工程的重心也随之从写好提示词转向配置管理。
 
 ## 实践启示
 ### 1. 设计新 Skill 时，从\"防御\"而非\"功能\"出发

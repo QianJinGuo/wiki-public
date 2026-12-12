@@ -2,7 +2,7 @@
 
 title: "pi-mono — 模块化 AI Agent 构建平台（OpenClaw 执行引擎核心）"
 created: 2026-05-01
-updated: 2026-10-13
+updated: 2026-12-08
 type: entity
 tags: [agent-framework, agent-engine, agent-toolkit, openclaw, typescript, monorepo, llm-api, harness]
 review_value: 8
@@ -16,6 +16,8 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: tech
 ---
+
+# pi-mono — 模块化 AI Agent 构建平台（OpenClaw 执行引擎核心）
 
 ## 项目信息
 | 维度 | 数值 |
@@ -144,20 +146,40 @@ pi-mono 提供了 Agent 底层的 LLM 访问抽象、工具执行引擎和 Sessi
 - 但 Hermes 更侧重 Skill 系统和自我进化，pi-mono 更侧重 LLM 层面的抽象和开发者工具链 ^[raw/articles/pi-mono-github.md]
 
 ## 深度分析
-### 1. 事件流架构的工程价值
-pi-mono 选择**注册表 + 异步迭代器事件流**而非 LangChain 的抽象基类模式，体现了鲜明的工程立场。 异步迭代器天然适合流式输出场景，事件类型标准化（start/text_delta/toolcall_end/done）让上层 UI 和中间件可以统一订阅，无需理解提供商细节。pi-ai 的 stream/complete/streamSimple/completeSimple 四接口设计覆盖了从流式到一次性、从简单到复杂的所有调用模式 。 ^[raw/articles/pi-mono-github.md]
 
-### 2. TypeBox Schema 的双重安全机制
-工具参数验证同时在编译时（TypeScript 类型）和运行时（TypeBox 执行）进行，这是 pi-mono 区别于大多数 Agent 框架的关键选择 。编译时类型安全让开发者 IDE 内直接获益，运行时验证则保障了动态输入（如用户输入、API 回调）的安全性。pi-mono 的 `validateToolCall()` 在工具执行前拦截无效参数，失败后自动让模型重试，形成了一个健壮的错误恢复循环 。 ^[raw/articles/pi-mono-github.md]
+三个来源放在一起读（9-08/10-11 两次若飞拆解 + Codex 源码对照），pi-mono 的工程立场可以压缩成一句话：Harness 的根本问题是"哪些状态由系统保存，哪些动作由系统决定，哪些留给使用者自己组合"。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:12-12]
 
-### 3. 分层解耦策略
-pi-mono 的分层设计有明确规则：高层包依赖低层包，但低层包可独立使用 。这意味着 `pi-ai`（模型抽象层）可以完全不依赖 `pi-agent-core` 独立存在，开发者只需 LLM 访问能力时无需引入整个 Agent 运行时。这种设计在需要嵌入轻量 LLM 调用能力的场景中极具价值。 ^[raw/articles/pi-mono-github.md]
+### 1. 极简的真正标尺：核心路径替上层做了多少决定
 
-### 4. 跨提供商会话切换的现实意义
-20+ 提供商的抽象层不仅是为了便携性，更核心的是**跨模型能力对比**：同一会话中可以切换不同提供商进行对话 。对于需要在多模型之间选择最优解的开发者，这意味着可以实时 A/B 测试不同模型的工具调用效果，而无需维护多套会话状态。 ^[raw/articles/pi-mono-github.md]
+"极简"常被误读为工具少或提示词短。10-11 拆解给出的判据更尖锐：**核心路径替上层做了多少决定**——主循环只守模型-工具-结果循环，仓库长大主循环依然能顺着读下来。^[raw/articles/ruofei-pi-minimal-design-main-path-boundary-2026-10-11.md:46-47]
 
-### 5. OpenClaw 分工边界的设计哲学
-pi-mono 专注 Agent 执行引擎，OpenClaw 负责网关层，二者边界清晰 。这种分离使得 pi-mono 可以独立演进，不被渠道集成（Telegram/Discord/WhatsApp）或安全策略（API Key 轮换）等问题绑架。OpenClaw 的多渠道消息网关与 pi-mono 的 Agent 运行时通过标准接口解耦，各自独立迭代。 ^[raw/articles/pi-mono-github.md]
+对照 Claude Code 的成品化工作台，Pi 有意把产品工作流与基础运行拆开，只保留模型调用、工具执行、事件与会话，MCP、子 Agent、计划模式不进默认主路径。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:14-24] 默认四个工具是"默认词汇"而非能力上限：Pi 进程拥有的能力 ≠ 模型看到的工具，工具增删经 declareToolChanges 写入会话记录，恢复会话沿记录还原当时状态。^[raw/articles/ruofei-pi-minimal-design-main-path-boundary-2026-10-11.md:27-27]
+
+关键推论：功能不进核心，复杂度并未消失，而是落到扩展、CLI、项目文件与外部环境。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:60-60] MCP 的成本账最能说明取舍：Playwright MCP 21 个工具描述约 13.7K token，Pi 宁可让 Agent 需要时读 README 再走 CLI/Bash，也不把这套成本默认摊进每次请求。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:58-58] 而"少做内置工作流"绝不等于少做运行时工程：停止条件逐项枚举、Ctrl+C 时已完成工具结果先写历史再统一中止。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:24-24] ^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:40-40]
+
+### 2. 会话树 + projection：事实与工作集的分离
+
+会话设计的核心命题：模型眼前的上下文可以重建，任务已产生的事实不能只靠模型记住。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:44-48] 落地为一套三层结构：
+
+- **append-only JSONL 树**：Entry（id/seq/parentId/时间戳）回答"发生过什么"，Operation（起止、尝试次数、队列、用量）回答"怎么走到这里"——两类记录合在一起才能支撑审计。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:46-46]
+- **按需投影**：buildSessionProjection() 沿当前叶子回溯、识别最近一次 compaction，把摘要+保留消息+压缩后新消息拼成上下文；完整历史留磁盘，工作集按需生成。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:48-48] ^[raw/articles/ruofei-pi-minimal-design-main-path-boundary-2026-10-11.md:35-35]
+- **压缩即追加**：新增 compaction Entry 而非删旧记录，摘要保存压缩前后 token、保留尾部与读写过的文件列表；切点保证工具调用与结果不被拆开，落在任务中间时识别本轮起点单独摘要。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:52-54]
+
+两个操作语义直接从这套结构推出：/tree 回旧节点、/fork 不是复制文本而是同一份历史换一条路径。^[raw/articles/ruofei-pi-minimal-design-main-path-boundary-2026-10-11.md:35-35] 时序上，steer/followUp/nextRun 三个队列分开"现在改方向""做完再继续""下次启动再处理"，收敛为 prepareRequest()/prepareNextTurn()/finishTurn() 三个位置清楚的接口。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:36-36] ^[raw/articles/ruofei-pi-minimal-design-main-path-boundary-2026-10-11.md:23-23] 对照 Codex：Thread/Turn/Step/Item 四粒度加 Rollout 恢复解决同一问题——两种实现的共同结论都是"会话留下事实，projection 服务当下"。^[raw/articles/agan-codex-harness-source-deep-dive-2026-09-03.md:16-16] ^[raw/articles/agan-codex-harness-source-deep-dive-2026-09-03.md:32-32]
+
+### 3. 并发与残缺参数：极简主循环的确定性来自防御细节
+
+同回复多工具调用默认并行、声明串行则整批按序，写回按原调用顺序排列——并发完成顺序不改变模型意图。^[raw/articles/ruofei-pi-minimal-design-main-path-boundary-2026-10-11.md:19-19] 两类防御尤其体现立场：截断导致工具参数只剩一半时，Pi 拒绝拿残缺 JSON 碰文件，标失败交还模型重新处理；流式撞 token 上限时整批拒绝。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:30-30] 这些处理不出现在宣传页上，却划出了"能跑"和"敢让它跑"的差距。
+
+Codex 在同一层面给出更形态化的对照：StepContext 是请求前捕获的不可变设置版本，防止模型按旧工具说明发起调用、执行时配置已刷新的竞态；^[raw/articles/agan-codex-harness-source-deep-dive-2026-09-03.md:25-25] 结束判定不用"收到 assistant 文本"，而由 needs_follow_up 组合工具回解释、用户插话、stop hook、压缩后续跑等信号决定。^[raw/articles/agan-codex-harness-source-deep-dive-2026-09-03.md:27-27]
+
+### 4. 安全边界的克制与"契约先行"的收敛路径
+
+Pi 在安全上刻意不做加法：默认继承启动进程的文件/进程/网络/凭据权限，无内置沙箱；beforeToolCall 只做确认、白名单与审计，不是进程隔离。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:62-62] 10-11 拆解澄清两个易混淆边界：QuickJS Codemode 解决的是脚本编排与上下文污染而非安全沙箱——VM 里看不到 process 不代表它调用的 bash 失去宿主权限；project trust 是加载策略而非安全边界，AGENTS.md/CLAUDE.md 默认不受 trust 控制。需要审批、多租户或统一策略时，隔离交给 Docker/OpenShell/Gondolin。^[raw/articles/ruofei-pi-minimal-design-main-path-boundary-2026-10-11.md:39-43]
+
+架构层面 Pi 选择"契约先行"：AgentHarness 已把模型、思考等级、队列、压缩、会话投影写进契约，但 prompt/compact/navigateTree/resume 及部分 hooks/events 仍返回 HarnessNotImplemented——先定"谁保存、谁执行、谁能中断、失败后从哪恢复"，再逐步填实现。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:66-66]
+
+评价 Harness 是否稳，回到五件事：Provider 差异是否隔离在适配层、上下文/工具/事件是否有清楚记录、完整历史与工作集是否分开、项目规则能否被人读懂并修改、安全策略是否落在真正控制进程与网络的地方。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:68-68]
 
 ## 实践启示
 ### 1. 构建 Agent 系统时优先考虑事件流而非回调
@@ -174,6 +196,9 @@ pi-agent-core 的 `beforeToolCall` 和 `afterToolCall` Hook 是实现权限控�
 
 ### 5. 考虑基于 stream 的 UI 响应而非轮询
 pi-mono 的流式事件架构天然支持实时 UI 更新（如终端差分渲染工具调用进度）。如果你在构建 Agent 前端，应该利用 `toolcall_delta` 事件实现部分 JSON 的实时解析和 UI 更新，而不是等待完整响应后一次性渲染。 ^[raw/articles/pi-mono-github.md]
+
+### 6. 长任务系统把事实与工作集分开存
+参考 pi 的做法：会话用 append-only 日志完整记录发生过什么（含压缩/分支摘要与读写过的文件），模型每轮看到的上下文由投影函数按当前分支现拼；压缩追加摘要条目而不删旧记录。任何时刻都能回到原始记录核对，也能在同一份历史上换路径续跑。 ^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md:44-54]
 
 ## 运行时拆解：少做功能、更可控的 Harness（若飞源码级拆解，SUPP 2026-09-09）
 若飞对 Pi 仓库（最新提交 f4d802c3）的源码级拆解揭示了其"产品工作流与 Agent 基础运行分离"的设计哲学，与 Claude Code 的"成品化工作台"方向几乎相反。^[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md]
@@ -210,3 +235,5 @@ pi-mono 的流式事件架构天然支持实时 UI 更新（如终端差分渲�
 - **极简重定义**：极简不是代码少/提示词短/工具少，而是**核心路径替上层做了多少决定**——主循环只守模型/工具/结果循环，durable 运行时放 experimental 不压进主链路；"仓库长大了，主循环依然能顺着读下来"。^[raw/articles/ruofei-pi-minimal-design-main-path-boundary-2026-10-11.md]
 
 → [[raw/articles/agan-codex-harness-source-deep-dive-2026-09-03|原文存档（若飞第 2 次拆解）]]
+
+→ [[raw/articles/pi-harness-minimal-runtime-ruofei-2026-09-08.md|原文存档]]

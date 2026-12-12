@@ -1,7 +1,7 @@
 ---
 title: "LEAP：Google Agentic Framework 攻克形式化数学证明"
 created: 2026-07-07
-updated: 2026-09-07
+updated: 2026-12-08
 type: entity
 tags: [agent, google, deepmind, mathematics, formal-proof, agentic-framework, lean]
 sources: [raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026]
@@ -46,21 +46,33 @@ LEAP 对 Agent 工程有重要启示：^[raw/articles/raw-leap-agentic-formal-th
 
 ## 深度分析
 
-### Agentic 循环：超越"一次生成"的范式突破
+### 归因重构：从"能力不足"到"交互缺失"
 
-LEAP 最根本的洞察在于：形式化证明的困难本质上不是 LLM 的数学能力不足，而是缺乏与验证器的结构化交互。传统方法试图让模型"一次性写出完整证明"，这种 one-shot 生成在面对 Lean 这种严苛的机械验证语言时，成功率不足 10%。LEAP 通过"提出-验证-修正"的 Agentic 循环，将成功率从 <10% 提升至 70%（Lean-IMO-Bench）和 100%（Putnam 2025），证明了结构化交互比模型能力本身更重要。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md]
+LEAP 的出发点不是提出新算法，而是重新诊断一个被广泛接受的失败归因。在 Lean 这类机械验证语言面前，顶尖通用模型一次性生成完整证明的通过率不足 10%，业界由此默认"通用 LLM 的数学底层能力不行"，进而转向高成本、重度依赖微调的专用 prover 路线。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md:17-21] LEAP 论文的核心反驳在于：同一批通用 foundation 模型，换一种使用方式（Agentic 框架 + 与验证器的结构化交互），就能在 Lean-IMO-Bench 上把形式化求解率从 <10% 拉升到 70%，并在 Putnam 2025 上拿到 12 题全对的满分——模型没换，换的是交互结构。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md:29-43]
 
-### AND-OR DAG 作为推理骨架
+这个数十个百分点的量级差几乎无法用"能力不足"解释，只能用"使用方式不当"解释。这与 wiki 中 [[entities/cursor-harness-model-production-floor|"模型决定能力上限、Harness 决定生产下限"]] 的判断互相印证：当任务失败时，第一个该检查的变量往往不是模型，而是模型所处的交互环境。LEAP 的价值在于它把这一直觉在一个可严格判定的领域（Lean 的通过/不通过）做成了难以辩驳的实验，也让 [[concepts/harness-engineering-framework|Harness Engineering]] 的"脚手架优先于换模型"原则获得了一个最硬核的实证场景。
 
-LEAP 的另一个关键创新是使用 AND-OR DAG 来维护不断演变的证明计划。在生成完整证明失败后，LEAP 不直接重试，而是先生成一个非正式蓝图（informal blueprint），将大问题拆分为一串支持性引理，并将这些依赖关系组织成 AND-OR DAG。这个 DAG 不仅记录进度，还承担预览和规划职能——与传统方法相比，这种结构化的规划方式让模型能够系统性地逼近完整证明，而非在局部反复试错。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md]
+### AND-OR DAG：从线性重试到结构化证明规划
 
-### "不用专用微调"的方法论启示
+LEAP 不一次性综合完整证明，而是"逐步绘制蓝图"：先尝试直接形式化；失败后生成 informal blueprint，把大问题拆成一串支持性引理，并将这些依赖组织成 AND-OR DAG。论文强调这个 DAG 不只是进度记录，还承担"交错非正式-形式规划"与"预见引理规划"两项职能。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md:31-35]
 
-LEAP 最令人瞩目的成果之一是它完全不需要专用微调。通用 foundation 模型在 LEAP 框架下直接达到了甚至超过专用证明模型的水平。这对 [[concepts/harness-engineering-framework|Harness Engineering]] 有重要启示：有时问题不在模型能力不够，而在于人机交互框架设计不当。通过设计更好的"脚手架"（Agentic 框架、结构化交互、迭代验证），通用模型也能在专业壁垒极高的领域实现突破。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md]
+AND-OR 结构的选择值得细看：OR 边对应同一目标的多个备选证明策略（这条路走不通就换另一条），AND 边对应一个证明必须同时落实的多个子引理（缺一不可）。这正是经典问题归约与任务分解在证明场景下的自然形态。相比"整段证明生成失败 → 原样重试"的线性循环，DAG 让 Agent 能把失败定位到具体引理上做局部修复；"预见引理规划"则意味着先看清下游需要什么、再决定上游证明什么——把证明从生成问题变成了规划问题。
 
-### 验证器即环境的架构设计
+还有一个隐含的分层设计：规划层保持非正式（发挥通用模型的海量常识与宏观规划长处），只有叶子节点才进入 Lean（收窄模型必须精确处理的语法面）。失败发生在哪一层，修复动作就在哪一层，两层各自迭代而不互相污染。
 
-在 LEAP 中，Lean 验证器充当 Agent 的"环境"（Environment），提供结构化错误反馈。这与 Harness 工程中"沙箱即环境"的理念高度一致。验证器提供的错误信息不是简单的"对/错"二元反馈，而是包含错误位置、类型、上下文的丰富信号——Agent 可以根据这些信号精确修正自己的证明提议。这种"环境反馈 → 修正"的闭环结构是 Agentic 系统的核心设计模式。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md]
+### Lean-IMO-Bench：为未饱和空间重新校准测量尺
+
+LEAP 容易被忽视的一个贡献是基准本身。作者明确不愿"在已经饱和的基准上做表面文章"，于是把 IMO-Bench 的挑战题正式化到 Lean，新建 Lean-IMO-Bench：60 道题，覆盖代数、数论、几何等方向，题目短但证明长、绕、非套路，并由专家手工形式化后再复核一次。团队对它的期望是成为"对形式化定理证明更尖锐的测量尺"，而不是简单换个题库。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md:37-41]
+
+外部效度由 Putnam 2025 补上：传统单发生成模型在这场竞赛中全军覆没（0 分），LEAP 凭 DAG 蓝图拿到 12 题全对；论文将其与近期前沿形式推理系统并列看待，且在 Lean-IMO-Bench 上把此前号称达到 IMO 金牌标准的专用系统 Aristotle"远远甩在身后"。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md:43-47]
+
+这组对照揭示了 harness 层面的一个元问题：当测量工具饱和或失真时，"进步"本身变得不可检验。为真实能力边界重新构造校准过的测量尺，与优化模型本身是同一种工程工作——这与 [[concepts/evaluation-harness-design|评测 Harness 设计]] 关注的问题同构。方法论上值得复制的配方是：保留源基准的难度特征（短题面、长而绕的证明路径）、引入更强的外部约束（机器可验证）、由专家复核标注质量。
+
+### 通用模型与专用微调：不是替代，而是分工
+
+LEAP 直接质疑了"是否要倾注所有资源去无限微调那些极度偏科、缺乏泛化能力的专用小模型"，并给出否定答案：通用 foundation 模型蕴含着未被完全开发的浩瀚空间——海量常识、出色的宏观规划能力和长文本逻辑留存，搭配恰当的"学术支架"，完全可以在专业壁垒极高的领域上演从无到有的逆袭。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md:53-55]
+
+但论文并未走向"专用模型已死"的极端。作者给出的未来方向恰恰是混合架构：将通用基础模型的高层结构推理，与精细调优的专业模型中"专注、形式化的步骤生成"相结合，将是极为高效的设计。^[raw/articles/raw-leap-agentic-formal-theorem-proving-google-2026.md:57] 换句话说，通用模型当规划器（决定证明的整体走向与分解），专用模型当执行器（把单个引理翻译成精确的 Lean 代码）——这与编程 Agent 中"主 Agent 规划、子 Agent 执行"的分工模式一致，也预示 Agentic 脚手架将成为连接两类模型的接口层。LEAP 最有分量的结论正在于此：即便管线两端都不换，只把中间的交互结构设计好，就能从 <10% 走到 70%。
 
 ## 实践启示
 

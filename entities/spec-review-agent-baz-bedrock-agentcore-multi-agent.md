@@ -1,7 +1,7 @@
 ---
 title: "Spec Review Agent: Multi-Agent Code-to-Product Validation with MCP + Browser Tool"
 created: 2026-06-09
-updated: 2026-11-27
+updated: 2026-12-13
 type: entity
 tags: [aws, bedrock, agentcore, mcp, code-review, multi-agent, browser-tool, ai-agent, dev-tools]
 source: "[[raw/articles/how-baz-improved-its-ai-agent-code-review-accuracy-using-ama|原文存档]]"
@@ -93,7 +93,7 @@ AgentCore 作为基础设施层提供 ^[raw/articles/how-baz-improved-its-ai-age
 - Code：源码仓库（实现层）
 - Runtime：Browser 真实渲染（行为层）
 
-三个源同时验证才能捕获 spec-to-implementation drift。^[raw/articles/how-baz-improved-its-ai-agent-code-review-accuracy-using-ama.md]
+Baz 的 Spec Reviewer 先从 Figma 和 Jira 拆分验收要求，再用源码检查与浏览器预览核对每项实现。这套流程能发现只看代码容易漏掉的视觉差异。^[raw/articles/how-baz-improved-its-ai-agent-code-review-accuracy-using-ama.md:22-28]
 
 ### 4. **MCP 标准化集成**
 

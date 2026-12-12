@@ -1,7 +1,7 @@
 ---
 title: "Agent 自进化全景图：从 Skill 到模型权重的二维分类（AliExpress 技术）"
 created: 2026-10-25
-updated: 2026-11-15
+updated: 2026-12-08
 type: entity
 tags: [agent, self-evolution, skill, harness, memory, taxonomy]
 sources: [raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026]
@@ -47,19 +47,37 @@ review_category: tech
 
 ### 两个问题撑起一张可扩展的地图
 
-综述的分类力不来自方法清单，而来自两个正交问题：进化什么定对象层级（Agent 系统资产 vs 模型权重），如何进化定手段谱系（批量归纳、群体协同、对抗验证、RL 共进化）。任何新方法都可先问「改的是哪一层、靠什么信号改」再入座，地图不随方法爆炸而失效。Skill 之所以被单列成方法树，在于它可被视为「可训练的文本参数」，[[concepts/skill-engineering-principles|Skill 工程原则]]中的优化纪律可整体移植自深度学习训练。
+综述的分类力不来自方法清单，而来自两个正交问题：进化什么定对象层级（Agent 系统资产 vs 模型权重），如何进化定手段谱系（批量归纳、群体协同、对抗验证、RL 共进化）。任何新方法都可先问「改的是哪一层、靠什么信号改」再入座，地图不随方法爆炸而失效。Skill 被单列成方法树，在于它可视为「可训练的文本参数」，[[concepts/skill-engineering-principles|Skill 工程原则]]的优化纪律可整体移植自深度学习训练。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:33-43]
 
 ### 时间尺度不对称决定分层次序
 
-Harness 可在部署期低成本修订、随时回滚，权重一旦更新就不可逆——这条不对称是全文最具工程含义的判断，推出两个推论：其一，非参数层是参数层的试验场，Skill 库里反复验证过的经验才值得固化进权重；其二，过早微调会把不稳定经验固化为难撤销的偏差，故参数路径被明确放在「Harness 经验稳定且通用之后」。正确的进化次序是先外后内，而非两线并行。
+Harness 可在部署期低成本修订、随时回滚，权重一旦更新就不可逆——这条不对称是全文最具工程含义的判断，推出两个推论：非参数层是参数层的试验场，反复验证过的经验才值得固化进权重；过早微调会把不稳定经验固化为难撤销的偏差，故参数路径被放在「Harness 经验稳定且通用之后」。正确的进化次序是先外后内，而非两线并行。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:180-192]
+
+文章还点出 loop 与学习的时间尺度差异：单任务里循环只需成功一次，学习却要跨窗口积累经验，而 harness 决定 loop 能保留什么——它不只是执行容器，更是经验能否沉淀的守门人，[[concepts/agent-harness-engineering-paradigm|Harness 工程]]把「可修订性」当作第一设计约束正源于此。[[entities/co-evolving-harnesses-and-models-on-policy-correction-arxiv-2609-09134|Harness 与模型协同进化]]类工作把两层放进同一优化循环，正是让修订成本低的一层承担试错、成本高的一层承接已验证结论。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:180-192]
 
 ### 评估机制内建于方法而非外挂
 
-对照各方法可见同一问题的不同解法——如何可信地判断「变好了」：[[entities/trace2skill-trajectory-distillation-agent-skills|Trace2Skill]] 用批量统计抵消单轨迹偶然性；[[entities/skillopt-microsoft-research-skill-training|SkillOpt]] 引入幅度约束、验证集门控与动量，把 SGD 纪律搬进文本空间；coEvoSkill 让验证器出题并升级难度，以对抗制造评估压力；D2Skill 用技能组与基线组的性能差构造事后效用信号。评估不是流程末端的质检，而是嵌在每个更新决策点上的门控条件。
+对照各方法可见同一问题的不同解法——如何可信地判断「变好了」：[[entities/trace2skill-trajectory-distillation-agent-skills|Trace2Skill]] 用批量统计抵消单轨迹偶然性；[[entities/skillopt-microsoft-research-skill-training|SkillOpt]] 引入幅度约束、验证集门控与动量；coEvoSkill 让验证器出题并升级难度，以对抗制造评估压力；D2Skill 用技能组与基线组的性能差构造事后效用信号。评估不是末端的质检，而是嵌在每个更新决策点上的门控条件。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:77-87]
+
+门控的极致是 SkillOpt 的缓冲区设计：未通过验证集的候选 Skill 不被丢弃，而是作为负反馈供优化器学习——失败的更新本身成为训练数据，评估从过滤器升级为信息源，正回应[[entities/agent-self-evolution-evaluator-bottleneck|评估器瓶颈]]指出的最脆一环。但这些机制都默认存在可重复执行的验证环境；环境只给黑盒 pass/fail 时，只能靠加码题目难度逼近可信，成本随难度上涨。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:93-103]
 
 ### GiGPO 把状态重访从缺陷变成信号源
 
-[[concepts/grpo-policy-optimization-2026|GRPO]] 在长序列稀疏奖励下的信用分配难题，被 GiGPO 用环境的一个「缺点」化解：策略不成熟时 Agent 频繁回到相同状态，传统视角视之为探索低效，GiGPO 却离线哈希聚合这些 Anchor State，在同状态的不同动作间做组内归一化，再与轨迹级优势加权叠加，得到步级密集监督——保住无 Critic 的低开销，同时把「探索效率低」变成免费的监督信号源。
+[[concepts/grpo-policy-optimization-2026|GRPO]] 的长序列信用分配难题，被 GiGPO 用环境的一个「缺点」化解：策略不成熟时 Agent 频繁回到相同状态，传统视角视之为探索低效，GiGPO 却离线哈希聚合这些 Anchor State，在同状态的不同动作间做组内归一化，再与轨迹级优势加权叠加，得到步级密集监督——保住无 Critic 的低开销，把「探索低效」变成免费的监督信号源。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:133-174]
+
+它还有自适应性：训练早期状态重复率高、Step-group 大而信号强，随策略收敛组聚合得更合理——监督密度随成熟度自动调节。硬前提是状态可重复访问：结构化环境天然满足，强随机环境拿不到这份信号。SkillRL 与 D2Skill 共用 GiGPO 并非巧合——步级信用分配正是让「哪一步促成成功」可归因的底座。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:164-174]
+
+### 进化信号的谱系：从成败标签到过程信用
+
+各方法依赖的信号可排成由粗到细的谱：最粗是整条轨迹的 pass/fail（Trace2Skill 的分类依据），细一步是 LLM 的轨迹诊断（EvoSkill 提案者的根因定位），再细是二值过程标签（AgentEvolver 回溯给每步打 GOOD/BAD，量化为 ±1 过程奖励后与结果奖励融合），最细是 token 级分布差（OPSD 用见答案后的教师分布做 JSD 监督）。谱每右移一格，信用分配更精准，但对模型自身判断力的依赖也更强——归因者与教师是同一个 LLM，它的盲区会传进信号里。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:230-236]
+
+这条谱系也揭示了参数侧三路的分工：反馈进化靠外部人给信号（人工修正、业务标注），自我归因让模型自产过程信号，自蒸馏用「看答案后的更强判断力」自产 token 级信号。三者回答同一问题——没有现成奖励函数时，可信的监督从哪里来；差别只在信号产生者是外部标注者、同一模型的回溯推理，还是答案条件生成。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:240-253]
+
+### 方法共生：一条流水线上的四道工序
+
+把方法放进同一条流水线看，它们并非平行选项而是互补工序：Trace2Skill 从历史轨迹批量提炼初始 Skill 库；EvoSkill 与 SkillOpt 持续维护与受控更新；coEvoSkill 与 D2Skill 评估与剪枝，防止库腐化；SkillRL 与 GiGPO 把库和策略训练耦合，互相供氧。元进化再上一层：HyperAgents 的 Meta Agent 既能改 Task Agent 也能改自己，还自发发明了持久化记忆与性能追踪，并把通用改进策略跨域迁移——改进能力比单次改进产物更接近资产。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:196-202]
+
+值得警惕的是反面：Skill 库一旦与策略共进化，「评估变好」可能只是互相迎合，[[entities/skillboost-skill-overfitting-self-evolving-agent-arxiv-2026|Skill 过拟合]]描述的正是这类风险。D2Skill 的定期剪枝与 coEvoSkill 的对抗出题之所以关键，在于为闭环提供外部参照系，防止库与策略共同漂移。[[concepts/agent-self-improvement-loops|自改进闭环]]的失败模式清单里，共生漂移应与评估缺失并列。^[raw/articles/agent-self-evolution-skill-to-weights-taxonomy-aliexpress-2026.md:119-131]
 
 ## 实践启示
 

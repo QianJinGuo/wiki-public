@@ -1,7 +1,7 @@
 ---
 title: "Real-Time Personalisation at Scale: How Zepto Understands What You Want, Right Now"
 created: 2026-06-25
-updated: 2026-09-10
+updated: 2026-12-09
 type: entity
 tags: ["recommendation-system", "real-time", "personalization", "engineering", "ranking"]
 provenance_state: inferred
@@ -135,6 +135,22 @@ Zepto 的推荐系统演化路径（CF → 人口加权排序 → 队列级模�
 ### 混合损失函数的训练策略
 
 双序列排序器使用混合损失函数同时优化多个目标（转化率、长尾发现、多样性），这比单一损失函数更能平衡推荐系统的多个商业指标。^[raw/articles/zepto-real-time-personalisation-dual-sequence-ranker.md] 这种多目标优化在快商务场景中尤为重要——不仅要推荐用户可能购买的商品，还要引导用户发现新品类和长尾商品。
+
+### 神经融合门：逐请求动态决定信谁
+
+两个时间 horizon 的价值随请求变化：空会话只能依赖长期历史，而连续浏览零食五分钟的会话携带强实时意图。Zepto 用可学习的融合门处理这一权衡——门以池化后的双序列表示及元数据（序列长度、重复交互计数、相似度）为输入，输出标量权重 g，按 g×session + (1−g)×history 的凸组合混合两路表示。与固定权重拼接不同，g 逐请求计算；且保留了硬编码回退：某一路序列完全被遮蔽时，门塌缩到活动侧，保证新用户与新会话场景不产生垃圾分数。^[raw/articles/zepto-real-time-personalisation-dual-sequence-ranker.md:99-111]
+
+### 排序头的实时信号注入：特征工程胜过模型深度
+
+最终打分是轻量 MLP 而非更深的网络：融合向量与候选 SKU 之外注入四类密集实时信号——用户×SKU 历史交互计数、平台级 28 天全局热度、2 小时滑动窗口趋势（捕捉日内爆发）、日历上下文嵌入（小时/星期/月内周次，对应用餐高峰与周末模式）。^[raw/articles/zepto-real-time-personalisation-dual-sequence-ranker.md:113-120] 作者在复盘中明确：2 小时趋势计数器带来的 A/B 提升超过继续堆叠 transformer 层——在毫秒级延迟预算下，特征工程的边际收益大于模型深度。^[raw/articles/zepto-real-time-personalisation-dual-sequence-ranker.md:153-153]
+
+### 毫秒级服务与冷启动：架构之外的工程决定项
+
+对 60 个候选逐一跑 transformer 推理需数百毫秒，Zepto 将编码与打分解耦：用户双序列只编码一次，用 torch.expand() 的零拷贝视图把编码结果共享给全部候选，P99 延迟降到个位数毫秒。数据侧，PySpark 的 explode/collect_list 在大规模历史序列上造成集群内存压力与 OOM，改为 range-based window join 避免大数组物化。冷启动用 SKU→子类→大类→全局均值的四级嵌入回退链保证新商品可排；监督信号以 ATC 为主要正样本、从邻近窗口浏览采样硬负样本，滤除位置诱发的标签噪声。^[raw/articles/zepto-real-time-personalisation-dual-sequence-ranker.md:141-147]
+
+### 已知局限：资产盲区、新鲜度与演化路线
+
+同一套参数同时服务首页 feed 与购物车 surface，全局热度会压过深度上下文相关性——这是架构当前承认的资产盲区；每日批量重训加序列截断，则意味着对超快趋势滞后、对最活跃用户丢失较老信号。路线图本身构成一份演化地图：把显式搜索查询并入行为序列、流式权重更新与 surface 专属适配层、图表示（LightGCN）与逆倾向得分（IPS）做位置去偏。对想复用该架构的团队，这些局限划出了必须按自身场景重新权衡的三个自由度：surface 参数共享策略、特征新鲜度预算、序列异构性。^[raw/articles/zepto-real-time-personalisation-dual-sequence-ranker.md:167-171]
 
 ## 实践启示
 

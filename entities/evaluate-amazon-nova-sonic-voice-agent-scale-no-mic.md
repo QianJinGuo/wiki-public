@@ -2,7 +2,7 @@
 
 title: "Evaluate your Amazon Nova Sonic voice agent at scale, no microphone required"
 created: 2026-06-09
-updated: 2026-09-10
+updated: 2026-12-11
 type: entity
 tags: [aws, nova-sonic, voice-agent, evaluation, speech-to-speech]
 sources: [raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr]
@@ -106,6 +106,26 @@ A model registry (`models.yaml`) maps short aliases like `claude-haiku` to full 
 
 5. **输入模式选择本质上是一种测试经济学决策**。Text（最快，支持最高并行度）、Polly TTS（测试完整 ASR  pipeline）、Scripted（精确可重现）、Dataset-driven（大规模基准评估）四种模式覆盖了从快速迭代到合规验证的完整测试生命周期 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md]。
 
+### 裁决机制的精密度：从六项指标到可定位的失败归因
+
+LLM judge 与测试配置完全隔离：只看到对话记录和评价标准，防止评测偏置 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:110-110]。六项内置指标分 Critical / Important / Advisory 三层（Goal Achievement、Response Accuracy / Tool Usage、Conversation Flow、System Prompt Compliance / Voice Formatting），判定逻辑由层级决定：两条 Critical 必须全部通过才判整体 PASS，Important 计入 pass rate，Advisory 只报告不影响结论 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:114-125]。每个指标由多条 rubric 问题构成，判定为严格 YES/NO，全部问题通过指标才算通过——失败可定位到具体问题并直接读取 judge 推理 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:127-127]。
+
+### 对话循环的工程细节：两阶段文本流与内联工具调用
+
+单轮循环内：LLM 用户模拟器读取目前对话并保持人设生成下一句（例如不耐烦的客户），消息以文本事件或 Polly 合成音频进入 Nova Sonic（后者覆盖完整语音识别管线），返回的文本、音频与工具调用经响应式流异步处理 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:93-95]。回合结束判定靠两阶段文本机制——speculative 块全部定稿即完成，比静音检测或超时推断更可靠 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:96-96]；工具调用在流内执行并回传，连接不断开，文本、音频 WAV、工具调用与计时元数据全部落盘 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:97-98]。这一设计是评测框架方法在语音领域的具体化（参见 [[concepts/evaluation-harness-design]]）。
+
+### 长会话续接的时间预算
+
+约 8 分钟的连接超时给长对话测试设定硬性约束。SessionContinuationManager 监控连接年龄，默认在第 6 分钟（早于超时阈值）创建新会话并重放对话历史，测试场景代码对此完全无感 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:106-106]。跨会话多轮记忆仍可完整评测，但历史由框架二次注入——解读多轮一致性时应意识到上下文重建机制本身是测试基础设施的一部分。
+
+### 音文分歧的三级判定
+
+检测链路（音频上传 S3 → Transcribe 转录 → LLM 比对 → 差异分类）之后，每一轮得到三值裁决 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:145-148]：CONSISTENT（只有填充词或无差异）、MINOR_DIFFERENCES（同义改写）、HALLUCINATION（文本与音频间数字、日期、名称或主张的事实性分歧）^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:152-156]。该分级把无害口语变体与事实性错误分开，避免误报正常口语化表达；在预约时间、价格、电话号码、药物名称、确认码等事实承载场景，只有 HALLUCINATION 级别直接对应潜在用户损失 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:160-160]。
+
+### 规模化评测的统计纪律
+
+部署前须跨场景、跨人设、跨对话路径重复运行以对冲非确定性 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:164-164]。batch runner 把这条纪律参数化：--scenarios-dir 并行运行整组场景、--repeat 10 重复测方差、--dataset 一次加载 100 条评估数据 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:171-178]；批次后仪表盘给出 pass rate、per-metric 分解、co-failure 相关性与两次 run 的并排对比，prompt 改动的改善与回归一目了然 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:182-182]。输入模式补充统计视角：Text 最快且并行度最高，Scripted 以相同输入保证回归可复现，Polly 覆盖含 ASR 误识别的真实音频路径 ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md:195-195]，与通用智能体评估基准框架同构（参见 [[concepts/agent-evaluation-benchmark-frameworks]]）。
+
 ## 实践启示
 
 1. **生产级语音代理必须启用 Audio Hallucination 检测**。在医疗预约、银行转账、订单确认等场景中，一次数字/日期/名称的音文分歧可直接导致用户损失。该功能依赖 Amazon S3 + Amazon Transcribe + LLM 三步链路，建议在上线前作为必选评估项纳入 CI pipeline ^[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr.md]。
@@ -125,3 +145,5 @@ A model registry (`models.yaml`) maps short aliases like `claude-haiku` to full 
 - [[entities/restrict-access-to-sensitive-documents-in-your-amazon-quick-knowledge-bases-for-]]
 - [[entities/bedrock-agentcore-coding-agent-hosting]]
 - [[moc/evaluation-benchmarks-extended|MOC]]
+
+→ [[raw/articles/evaluate-your-amazon-nova-sonic-voice-agent-at-scale-no-micr|原文存档]]

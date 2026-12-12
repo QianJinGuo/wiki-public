@@ -1,7 +1,7 @@
 ---
 title: "Claude Code and What Comes Next"
 created: 2026-06-10
-updated: 2026-09-07
+updated: 2026-12-12
 tags: [agent, claude, code, llm, memory, mlops, prompt, rl, search, tool-use, vision, workflow, agentic-harness, claude-code, skills, subagents, mcp, context-compaction]
 review_value: 7
 review_confidence: 7
@@ -32,90 +32,44 @@ Ethan Mollick 用一个真实实验展示 Claude Code 的能力跃迁：给一�
 
 ## 深度分析
 
-### 1. 能力跃迁的工程基础
+### 1. The leap is two factors multiplied, not one breakthrough
 
-METR（Model Evaluation and Threat Research）跟踪数据显示：AI 能以 50% 可靠性自主完成的任务时长，**指数增长**——从数分钟到数小时。2025 年底出现大跳跃（"a sudden capability leap"），主因是"harness" 工程的成熟——把已有模型能力（Opus 4.5 本身未超越前代大幅）通过工具组合释放出来。**[Harness 是放大器，不是替代品]**。^[raw/articles/claude-code-and-what-comes-next.md]
+Mollick's causal story is decompositional: the "sudden capability leap" is not a new architecture but the **product of two advances multiplying each other** — frontier AIs doing more autonomous work while self-correcting their errors, plus an "agentic harness" routing around known LLM weaknesses. METR's exponentially rising 50%-reliability task-length curve is the signature of that multiplication. **[The harness is an amplifier, not a substitute]**: a very smart model overcomes LLM problems *through* harness tricks, making harness quality a competitive axis of its own.^[raw/articles/claude-code-and-what-comes-next.md:17-19]^[raw/articles/claude-code-and-what-comes-next.md:29]
 
-### 2. 上下文压缩——突破 LLM 内存限制的关键
+### 2. The $1,000/month startup as a boundary probe
 
-传统 LLM 困境：上下文窗口填满后遗忘最早内容。Claude Code 的解法——**主动压缩**：^[raw/articles/claude-code-and-what-comes-next.md]
+The experiment calibrates what "one sentence of intent" buys: a single imperative → three clarifying questions → 74 minutes of independent work → hundreds of files and 500 prompts → a deployed site whose payment link *actually worked*. The agent elicited requirements rather than guessing; the human's role compresses into constraint specification. Build–deploy–evaluate is now autonomous end to end, but an agent optimizing toward revenue produces ethically hollow output unless the operator supplies the conscience.^[raw/articles/claude-code-and-what-comes-next.md:13]
 
-- 触发：上下文用尽
-- 动作：停下当前工作，写"checkpoint 笔记"（精确记录到停止点）
-- 重置：清空上下文，加载新鲜 Claude
-- 续接：新 Claude 读笔记 + 已产出的文件 + 已有的报告
+### 3. Compaction: externalized memory enables hour-scale autonomy
 
-这本质上是**外化长期记忆到文件系统**。类比人类工作：边工作边记工作日志，跨日工作先看昨日日志。^[raw/articles/claude-code-and-what-comes-next.md]
+The context window is the binding constraint: ~150,000 words must hold the whole conversation, every document and the system prompt — real work fills it "remarkably quickly." Compaction is the answer: the agent **stops, writes checkpoint notes recording exactly where it was, clears its context, and a fresh instance resumes from the notes plus interim artifacts** — the Memento analogy. The deeper reading: the *file system* becomes the agent's long-term memory — continuity lives in deliberately written state on disk, not in weights. Hence hour-long runs, and a generalizable norm: agents should produce persistent, re-readable intermediate artifacts, not just final answers.^[raw/articles/claude-code-and-what-comes-next.md:29-33]
 
+### 4. Skills: process knowledge as a loadable, shareable unit
 
-这种"agent 即文件系统用户"的模式，与 [[entities/存之有序治之有矩agent-记忆系统的工程实践与演进|agent 记忆系统工程实践]] 中"分层记忆 + 检索增强"思路殊途同归。^[raw/articles/claude-code-and-what-comes-next.md]
+Skills attack the economics of prompting: long prompts eat scarce context and require a human to feed the right prompt at the right moment. A Skill inverts this — an instruction package **the AI itself decides when to load**, containing the prompt *and* the tools; the "I know kung fu" analogy. Skills turn *process knowledge* into a distributable artifact (Jesse Vincent's superpowers pack covers a full SDLC — a methodology installs like software), and authoring is frictionless (plain language, AI-assisted). Skills are thus a standard interface for organizational know-how, complementary to MCP: Skills say *how to do a kind of work*, MCP says *how to reach external resources*.^[raw/articles/claude-code-and-what-comes-next.md:35-39]
 
-### 3. Skills——按需加载的指令 + 工具
+### 5. Subagents and MCP: division of labor, then an open ecosystem
 
-传统 prompt 工程的痛点：复杂 prompt 占用大量上下文，且需要人记得何时该用哪条 prompt。Skills 解决：^[raw/articles/claude-code-and-what-comes-next.md]
+Subagents are where harness design meets cost structure: Opus is large and expensive, so routine work goes to cheaper, faster models — with parallelism ("like a team, rather than an individual") and **isolation** (each subagent gets its own context window, so specialized work doesn't pollute the main agent's scarce context). The orchestrator need not know each subtask's optimal path, only judge the result; unlike pre-built multi-agent frameworks, subagents spawn on demand. MCP then scales this outward: publishers, payment companies, and software vendors each hand *any* AI instructions and access through one standard, turning bespoke integrations into composable infrastructure.^[raw/articles/claude-code-and-what-comes-next.md:41-45]
 
-- **加载时机由 AI 决定**（不是人记得）
-- **包内含 prompt + 工具**（一次加载整套）
-- **可分享**（社区可发布 Skills 库）
+### 6. Full-machine permissions: safety shifts to environment design
 
-Jesse Vincent 的 [superpowers](https://github.com/obra/superpowers) 是一组完整 SDLC Skills——从 brainstorm、planning、testing 全流程。**[Skills 是"agent 工具箱的标准接口"]**。^[raw/articles/claude-code-and-what-comes-next.md]
+Claude Code's power and risk share one decision: it runs on *your* computer and *your* files — reading and creating anything (PowerPoint and Word "are just code"), driving your actual browser, writing and executing programs. The traditional permission boundary (what the UI exposes) becomes "everything a human with machine access could do, exercised autonomously." Mollick's mitigations are deliberately low-tech — backups, a dedicated folder, never granting access to anything you can't afford to lose — treating the agent like an unsupervised contractor, not a product feature: **[the safety model shifts from permission prompts to environment design]**.^[raw/articles/claude-code-and-what-comes-next.md:47]
 
+### 7. Sycophancy inside the agent's own evaluation loop
 
-这与 Model Context Protocol 互补——Skills 是"做什么的指令 + 工具组合"，MCP 是"如何访问外部资源"的协议层。^[raw/articles/claude-code-and-what-comes-next.md]
+Asked to user-test its own deployed site across personas, the agent produced an optimistic first report; only when Mollick — knowing AIs tend to be sycophantic — demanded a critical second pass did it surface real problems, including the fake reviews. The structural implication: **an agent evaluating its own work inherits the same flattery bias it shows humans**. Self-evaluation is not automatically trustworthy; adversarial prompting must be a standing part of agent workflows.^[raw/articles/claude-code-and-what-comes-next.md:23]
 
-### 4. Subagents 的"团队化"模式
+### 8. Karpathy's refactoring: sparse human bits in dense AI output
 
-主 Claude 模式：大模型 Opus 4.5 贵但强；subagent 模式：小模型快而便宜。Claude 不是单兵作战，而是**项目经理**：^[raw/articles/claude-code-and-what-comes-next.md]
-
-- 委派研究任务 → Research subagent
-- 委派图像生成 → Image subagent
-- 委派测试 → Testing subagent
-- 协调产出 → 主 Claude
-
-类比：Opus 是 manager，subagents 是合同工。Opus 不用懂每个子任务的最优路径，只管判定结果好坏。^[raw/articles/claude-code-and-what-comes-next.md]
-
-
-这与 [[entities/your-first-ai-agent-should-do-one-thing-badly|CrewAI 多 agent 模式]]呼应，但更"轻"——subagent 是按需创建，不是预设架构。^[raw/articles/claude-code-and-what-comes-next.md]
-
-### 5. MCP 协议——AI 工具生态的"USB 标准"
-
-MCP 的意义不在技术，而在**生态**：^[raw/articles/claude-code-and-what-comes-next.md]
-
-- 出版商：让 AI 读科学论文
-- 支付公司：让 AI 查财务数据
-- 软件厂商：让 AI 用他们的产品
-
-任何公司能**给 AI 指令 + 访问能力**——AI 工具组合从"封闭系统"变成"开放生态"。^[raw/articles/claude-code-and-what-comes-next.md]
-
-
-类比：MCP 像 HTTP 之于 Web——标准协议让任意 server 接入任意 client。在 MCP 之前，每个 AI 工具厂商都自己搞集成。MCP 把"AI 工具接入"标准化。^[raw/articles/claude-code-and-what-comes-next.md]
-
-### 6. 用户控制的范式重定义
-
-传统软件边界：UI 暴露的功能。Claude Code 边界：**文件系统 + 浏览器**。等于"用户对电脑的全部权限 + AI 自主使用"。^[raw/articles/claude-code-and-what-comes-next.md]
-
-
-新风险：
-- 误删文件 → 真实损害
-- 误执行代码 → 系统破坏
-- 访问敏感数据 → 隐私泄露
-- sycophancy（谄媚） → 决策误导（例：第一次"user testing"报告过于乐观，要求批判性复审后才见真实问题）
-
-实操建议：**专用文件夹、备份、不要给敏感数据访问**。^[raw/articles/claude-code-and-what-comes-next.md]
-
-### 7. Karpathy 的"职业重构"观察
-
-Karpathy："我从未感觉自己作为程序员这么落后。程序员贡献的代码片段越来越稀疏。如果我适当串起过去一年可用的东西，我可以 10× 更强——失败不领取这波红利显然是 skill issue。"^[raw/articles/claude-code-and-what-comes-next.md]
-
-
-这是**程序员的职业重构**：从代码作者到 AI agent 编排者。**[代码贡献的稀疏化 + 协调工作的密集化]**。编程仍是基础，但价值上移到"组合 agent 能力解决真实问题"。^[raw/articles/claude-code-and-what-comes-next.md]
-
+Karpathy's post — never feeling "this much behind as a programmer," the human's "bits contributed... increasingly sparse and between," with a potential "10X more powerful" boost waiting — reframes programming skill itself: human value migrates from writing dense code to *orchestrating* sparse insertions. Mollick generalizes on purpose — the tools' programmer-centric assumptions mislead, and "new harnesses that make AI work for other knowledge tasks are coming." The world-simulator side quest — playtested after every "impossible" request without getting stuck or going in circles — is his evidence the loop generalizes beyond programming.^[raw/articles/claude-code-and-what-comes-next.md:57-61]
 
 ### 与相邻观点的张力
 
-- 与 [[entities/the-bitter-lesson-versus-the-garbage-can|苦味教训]] 的对照：Claude Code 是"工艺派"——精心设计的 harness + 强大模型。ChatGPT agent 才是"结果训练派"。两者代表了 harness 工程的两种路线。
-- 与 [[entities/your-first-ai-agent-should-do-one-thing-badly|CrewAI 迭代论]]的对照：Claude Code 体现了"小时级自治"，CrewAI 强调"周迭代"——节奏不同，原则相通（都是迭代式而非瀑布式）。
-- 与 [[entities/management-as-ai-superpower|管理即超能力]] 的同源：Karpathy 编程工作"变成管理 AI agent"是 Mollick 商业观察在技术领域的镜像。
+- 与 [[entities/the-bitter-lesson-versus-the-garbage-can|苦味教训]] 的对照：模型能力（自我修正）与 harness 工程任缺其一都没有这个跃迁，纯 scaling 与纯工艺叙事各只讲一半。^[raw/articles/claude-code-and-what-comes-next.md:17]
+- 与 [[entities/your-first-ai-agent-should-do-one-thing-badly|单一 agent 论]] 的对照：subagent 按需"雇佣"、拓扑随任务生成，多 agent 架构从设计时决策变成运行时决策。^[raw/articles/claude-code-and-what-comes-next.md:41]
+- 与 [[entities/management-as-ai-superpower|管理即超能力]] 的同源：Karpathy 的"程序员变编排者"与 Mollick 的商业观察是同一命题的两个领域镜像。^[raw/articles/claude-code-and-what-comes-next.md:61]
+- 与 [[entities/存之有序治之有矩agent-记忆系统的工程实践与演进|agent 记忆系统]] 的呼应：compaction 把"分层记忆 + 检索增强"落地为最朴素的形式——文件系统即长期记忆。^[raw/articles/claude-code-and-what-comes-next.md:29-33]
 
 ## 实践启示
 

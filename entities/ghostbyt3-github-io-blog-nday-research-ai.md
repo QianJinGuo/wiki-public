@@ -1,7 +1,7 @@
 ---
 title: "N-Day Research with AI: Using Ollama and n8n | Nikhil&#x27;s Cybersec Blog"
 created: 2026-05-16
-updated: 2026-09-10
+updated: 2026-12-11
 source: "[[raw/articles/ghostbyt3-github-io-blog-nday-research-ai|原文存档]]"
 type: entity
 value: 7
@@ -55,6 +55,19 @@ review_category: practice
 | 准确性 | 高（专家判断） | 中等（LLM 幻觉限制） |
 | 成本 | IDA Pro 授权 + 人力 | 消费级 GPU + 开源模型 |
 本质上这是一个**人机协同**的定位，而非全自动漏洞发现。^[raw/articles/ghostbyt3-github-io-blog-nday-research-ai.md]
+
+
+### 5. n8n 集成的隐性成本：补丁式工程
+作者并非开箱即用：官方 n8n Docker 镜像自带的 @langchain/ollama 包存在缺陷，他在自定义 Dockerfile 中手动安装 @langchain/ollama@1.0.3，并把修补过的 utils.* 文件复制进容器内 ollama 包的目录，再切换到 node 用户运行。这说明低代码平台与本地 LLM 生态对接时仍会踩到依赖层面的坑——"低代码"降低的是编排门槛，而非长期维护成本；任何把 n8n + 本地 Ollama 视为零摩擦方案的预期都需要修正。^[raw/articles/ghostbyt3-github-io-blog-nday-research-ai.md]
+
+### 6. 端到端数据流与反馈回路
+完整链路是：私有工具 nday-automation.py 通过 MSRC API 锁定补丁组件 → Ghidra Headless VT 做版本跟踪并提取 patched/vulnerable 函数 → 经 webhook 推给 n8n → AI Agent 检索 Qdrant 知识库生成报告 → 报告头部拼接 Preface（二进制基本信息、patched 函数、新增函数元数据）→ 推送到公开仓库 nday-automation-ai，并计划对每个 Patch Tuesday 持续运行。值得特别注意其中的**反馈回路**：新生成的报告会回写进 Qdrant 知识库以"进一步改进"。这形成自我增长的语料，但也埋下污染风险——若某份报告含幻觉结论，它会在后续分析中被当作"历史经验"检索回来，错误可能自我强化。作者没有提及对回写内容做质量门禁，这是复刻该方案时最值得补上的一环。^[raw/articles/ghostbyt3-github-io-blog-nday-research-ai.md]
+
+### 7. 数据清洗本身也由 LLM 承担
+RSS 与手动 URL 两条入库路径抓到的是原始 HTML。作者没有用正则或 HTML 解析库做清洗，而是交给一个独立的 "Document Processor" AI Agent，通过精心设计的 prompt 完成去噪、结构化抽取并转为干净文档，再经 qwen3:embedding 向量化写入 Qdrant。也就是说，这套系统里 LLM 同时扮演 **ETL** 与**分析**两种角色：清洗质量直接决定知识库质量，而知识库质量又决定分析层 RAG 检索的上限——这是一条容易被低估的隐性依赖链，清洗环节的失败是静默的、且会向下游累积。^[raw/articles/ghostbyt3-github-io-blog-nday-research-ai.md]
+
+### 8. AI 层的真实定位：叠加在成熟静态分析管线之上
+作者已有一年聚焦 Microsoft 组件的 N-day 研究积累和一整套自研工具链：Diffrays 基于 IDA Domain API 做补丁前后伪码的结构化 diff，Ghidra-Headless-VT 提供命令行版本跟踪，WinDriver-EXP 沉淀了 Windows 驱动漏洞 PoC。AI 并未替代这些工具，而是在"提取差异"之后插入一个初筛层——这决定了它的天花板：diff 提取质量（选错函数、漏函数）是 LLM 无法自救的上游问题。模型侧同样分层：2.6GB 的 qwen3:4b-q4_K_M 用于轻量验证与 CLI 交互，qwen3-coder:30b 承担真正的分析（作者估计 7B 级上下文约 2k tokens，30B 级约 8k–16k tokens）。另外整个方案并非预先设计：RAG 是实验中途意识到价值后追加的。这种"先跑通、再增强"的渐进演化路线，比一次性架构设计更贴近个人研究者的现实约束。^[raw/articles/ghostbyt3-github-io-blog-nday-research-ai.md]
 
 
 ## 实践启示

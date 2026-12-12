@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sourceRevision": "68abf97047e24a498d503003b3a4baac14028ec7",
+  "sourceRevision": "e424cf5caef967cb10eb9918c1ea88429794a9c8",
   "files": [
     {
       "path": "raw/articles/0.25秒识破未见攻击-lod-lvlm-jailbreak-detection-emnlp2026.md",
@@ -2343,6 +2343,16 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/rjfXTvfCukL5Y2x2T6PjEA"
     },
     {
+      "path": "raw/articles/agihunt-anthropic-fde-13-steps-idea-to-production-2026-12-07.md",
+      "title": "Anthropic 长文揭秘 FDE 企业 Agent 落地 13 步",
+      "sourceUrl": "https://mp.weixin.qq.com/s/YtTFDFsXJCx5FZVHbofWSA"
+    },
+    {
+      "path": "raw/articles/agihunt-anthropic-nine-harness-antipatterns-weaning-2026-12-09.md",
+      "title": "Anthropic 官方拆解九大 harness 反模式",
+      "sourceUrl": "https://mp.weixin.qq.com/s/kfX2BrSkfYL-j3J-setzOg"
+    },
+    {
       "path": "raw/articles/agivar-screen-recording-teaching-brain-cerebellum-architecture-2026.md",
       "title": "Agivar 录屏教学：清华非十科技桌面 Agent — 大脑小脑双层架构 + Jittor 推理引擎 + 2.3× 速度 + 三层确定性",
       "sourceUrl": "https://mp.weixin.qq.com/s/c8xIwgeulISyyuQee7cwnA"
@@ -3023,6 +3033,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/Cmioejp77LENAnAMo2r3Aw"
     },
     {
+      "path": "raw/articles/aiapp-practice-four-knowledge-modes-fusion-2026-10-26.md",
+      "title": "一篇讲透：RAG / GraphRAG / LLM-Wiki / PageIndex 在企业知识系统的融合应用",
+      "sourceUrl": "https://mp.weixin.qq.com/s/9j1tyXAZu1h4ddU3FItiwA"
+    },
+    {
       "path": "raw/articles/aicambrian-agnes-harness-fde-sys1-ttt-2026-11-25.md",
       "title": "Agnes推出开源Agent神器Agnes Harness：专为FDE工程化交付而生",
       "sourceUrl": "https://mp.weixin.qq.com/s/aPdk7uifWnz3e0o18RMzkQ"
@@ -3046,6 +3061,11 @@
       "path": "raw/articles/aigatewayproductionindex.md",
       "title": "AI Gateway production index",
       "sourceUrl": "https://vercel.com/blog/ai-gateway-production-index"
+    },
+    {
+      "path": "raw/articles/aijwt-persistent-agents-design-observe-govern-2026-12-10.md",
+      "title": "构建持久化智能体 - Coding Agent 的下一个潮流",
+      "sourceUrl": "https://mp.weixin.qq.com/s/1xBV-v1xWhWWIUfW-Qg2Zw"
     },
     {
       "path": "raw/articles/ainmm-ai-native-maturity-model-taobao.md",
@@ -3263,6 +3283,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/4fLgnwhIuJe76dX89Mv16A"
     },
     {
+      "path": "raw/articles/aliyun-agentcore-agentmate-managed-attach-2026-12-10.md",
+      "title": "自持 Agent 快速接入外部协作，Agent 的纳管实践",
+      "sourceUrl": "https://mp.weixin.qq.com/s/_DELR24JV34tKbFbsbTbKA"
+    },
+    {
       "path": "raw/articles/aliyun-agentcore-identity-access-control-2026-12-01.md",
       "title": "AgentCore 身份与权限治理：企业 Agent 的身份传递与访问控制",
       "sourceUrl": "https://mp.weixin.qq.com/s/WNCcn_QFTWzyKjgI64Lziw"
@@ -3291,6 +3316,11 @@
       "path": "raw/articles/aliyun-agentloop-2026-07-08-announce.md",
       "title": "阿里云刚发布的 AgentLoop 是什么？",
       "sourceUrl": "https://mp.weixin.qq.com/s/lkrOh-XDX2e_iOMdN6NUGQ"
+    },
+    {
+      "path": "raw/articles/aliyun-agentloop-audit-runtime-protection-sls-2026-12-09.md",
+      "title": "AI Agent 规模化应用后，企业的敏感数据还安全吗？",
+      "sourceUrl": "https://mp.weixin.qq.com/s/NWEwstKNHYCP8bxsA4P5FA"
     },
     {
       "path": "raw/articles/aliyun-agentloop-enterprise-agent-evolution-flywheel-pku.md",
@@ -4938,6 +4968,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/0iBP0zGJlHFhyiObsdXDVQ"
     },
     {
+      "path": "raw/articles/baidu-vertical-search-multi-agent-rsi-diagnosis-2026-12-10.md",
+      "title": "基于多智能体 RSI 自进化的百度垂类搜索智能诊断系统实践",
+      "sourceUrl": "https://mp.weixin.qq.com/s/g_Lop9Sn7sFw2Lc4Uyd5yQ"
+    },
+    {
       "path": "raw/articles/baidu-wenxin-post-training-evolution.md",
       "title": "ERNIE 3.0→5.0：百度文心大模型的后训练进化",
       "sourceUrl": "https://mp.weixin.qq.com/s/mU6w3HnTX6wU5Z6wfAFHwg"
@@ -5563,6 +5598,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s?__biz=MzA3MzI4MjgzMw==&mid=2651051744&idx=3&sn=2adfa49d951362117407be4da2b67d22"
     },
     {
+      "path": "raw/articles/challengehub-t3code-orca-ade-parallel-agents-2026-12-10.md",
+      "title": "最近很火的 T3 Code、Orca，到底好在哪",
+      "sourceUrl": "https://mp.weixin.qq.com/s/ZXmZLv-ephQQDpsYWVX5jw"
+    },
+    {
       "path": "raw/articles/challengehub-visual-guide-agent-harnesses-four-frameworks-2026-12-01.md",
       "title": "30 多张图拆透 4 大 Agent 框架，建议收藏反复看",
       "sourceUrl": "https://mp.weixin.qq.com/s/ceNQPpEuEcdhVVBte7GUFw"
@@ -5963,7 +6003,7 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/GZ1Czda3c3Bl1uqkLkzZbg"
     },
     {
-      "path": "raw/articles/claude-code-large-codebase-enterprise-deployment-anthropic-aihanshijì.md",
+      "path": "raw/articles/claude-code-large-codebase-enterprise-deployment-anthropic-aihanshijì.md",
       "title": "大厂代码库几百万行，Claude Code怎么跑起来的？Anthropic首次公开全套打法",
       "sourceUrl": "https://mp.weixin.qq.com/s/w38wMfQpOmcIJ53g5EfoVQ"
     },
@@ -7183,6 +7223,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/7dXczdxxrVWPKyIhKM_0zg"
     },
     {
+      "path": "raw/articles/cuixiaoming-harness2-eight-components-two-recursions-2026-10-25.md",
+      "title": "Google 开源Harness²两周20K Star ：让 AI Agent 在实战中自我进化",
+      "sourceUrl": "https://mp.weixin.qq.com/s/3KKPieU2f3vj7KyRVTcQZQ"
+    },
+    {
       "path": "raw/articles/currentworld-0-cross-embodiment-multimodal-physical-world-model.md",
       "title": "currentworld-0-cross-embodiment-multimodal-physical-world-model",
       "sourceUrl": "https://mp.weixin.qq.com/s?__biz=MzA3MzI4MjgzMw==&mid=2651050789&idx=2&sn=ad80098f33a57c6e63e5ea2fd0971bda"
@@ -7473,6 +7518,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/unigzj5099H4P8JSx4r4ZQ"
     },
     {
+      "path": "raw/articles/datawhale-nano-banana3-paper-figure-layer-editing-2026-12-10.md",
+      "title": "再也不担心论文了！Nano Banana 3 论文绘图最全教程发布",
+      "sourceUrl": "https://mp.weixin.qq.com/s/jHduzRph13DMxM7DKuJlxw"
+    },
+    {
       "path": "raw/articles/datawhale-openai-log-perplexity-safety-threshold-2026-11-25.md",
       "title": "重磅！OpenAI 首次公开内部核心指标！",
       "sourceUrl": "https://mp.weixin.qq.com/s/S4eUgwFd32PxiavXigiOXg"
@@ -7556,6 +7606,11 @@
       "path": "raw/articles/deepmind-securing-future-ai-agents.md",
       "title": "deepmind-securing-future-ai-agents",
       "sourceUrl": "https://deepmind.google/blog/securing-the-future-of-ai-agents/"
+    },
+    {
+      "path": "raw/articles/deepnomind-okf-beyond-rag-explicit-links-2026-11-07.md",
+      "title": "超越 RAG：谷歌 OKF 详解",
+      "sourceUrl": "https://mp.weixin.qq.com/s/wdKPmf5L6lq0nWD7U764jQ"
     },
     {
       "path": "raw/articles/deeppotential-alibabacloud-agentrun-scientific-ai.md",
@@ -11743,6 +11798,11 @@
       "sourceUrl": "https://aws.amazon.com/blogs/machine-learning/its-safe-to-close-your-laptop-now-hosting-coding-agents-on-amazon-bedrock-agentcore"
     },
     {
+      "path": "raw/articles/jagoux-gpt63-astra-persistent-mode-harness-shift-2026-12-12.md",
+      "title": "从 /goal 到 Persistent Mode，GPT-6.3 改变了 Agent 的哪些运行机制？",
+      "sourceUrl": "https://mp.weixin.qq.com/s/ROPrv8tJhPe63O23Uex8Nw"
+    },
+    {
       "path": "raw/articles/jagoux-harness-debt-lindy-raptor-2026-11-30.md",
       "title": "Harness Engineering 也会产生技术债：从 Lindy Raptor 重写看 Capability/Control Harness 分野",
       "sourceUrl": "https://mp.weixin.qq.com/s/Ai4B__HGojaxSak6m7Ce_Q"
@@ -11801,6 +11861,11 @@
       "path": "raw/articles/jd-health-opc-skill-full-process.md",
       "title": "jd-health-opc-skill-full-process",
       "sourceUrl": "http://mp.weixin.qq.com/s?__biz=MzU1MzE2NzIzMg==&mid=2247502365&idx=1&sn=939804524a4d29f68e4170beb134dd89&chksm=fbf47af2cc83f3e4b82aea476c7d386da1261f42e9c8f944947fe716b4592a976357454f6b5f"
+    },
+    {
+      "path": "raw/articles/jd-knowledge-base-code-anchored-build-practice-2026-12-10.md",
+      "title": "经验100%蒸馏和能力全覆盖 -- 知识库建设实践",
+      "sourceUrl": "https://mp.weixin.qq.com/s/Tc8B_CPurGdKR2Pre994PQ"
     },
     {
       "path": "raw/articles/jd-logistics-multica-ai-native-org-transformation-2026-11-05.md",
@@ -11891,6 +11956,11 @@
       "path": "raw/articles/jiazhuan-addy-osmani-agent-rd-pipeline-orchestration-tax-2026-12-04.md",
       "title": "Agent 越智能，团队越忙？Addy Osmani 谈 Agent 时代的研发流程",
       "sourceUrl": "https://mp.weixin.qq.com/s/hV9wAuWbtVjUWohuiWUp3w"
+    },
+    {
+      "path": "raw/articles/jiazhuan-five-harness-comparison-claude-codex-antigravity-dsh-workbuddy-2026-12-08.md",
+      "title": "一文搞懂 Agent Harness 技术架构：Claude Code、Codex、Antigravity、DeepSeek Harness、WorkBuddy",
+      "sourceUrl": "https://mp.weixin.qq.com/s/hgz0DxFgcfpF1KXOifhe4w"
     },
     {
       "path": "raw/articles/jiazhuan-ontology-four-layer-rdf-owl-llmwiki-graphrag-2026-12-01.md",
@@ -13513,6 +13583,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/HoiUxYnyJuh2_xdxmg8s8Q"
     },
     {
+      "path": "raw/articles/meituan-ontology-search-ops-agent-eval-2026-12-10.md",
+      "title": "让 Agent 看懂业务数据：本体（Ontology）在搜索运营中的探索与实践",
+      "sourceUrl": "https://mp.weixin.qq.com/s/SvlB7S5g4CHPgn5EADGwfg"
+    },
+    {
       "path": "raw/articles/meituan-poster-aigc-postercraft-posteromni-posterreward-meigen.md",
       "title": "美团海报生成 AIGC 技术创新与实践",
       "sourceUrl": null
@@ -14188,6 +14263,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/cSYW9zLcG3aMxp8a87GjiA"
     },
     {
+      "path": "raw/articles/mozhi-memrsi-meta-harness-memory-coevolution-2026-12-07.md",
+      "title": "Meta提出全新MemRSI框架，让Harness与记忆策略协同进化",
+      "sourceUrl": "https://mp.weixin.qq.com/s/BGWydrzmUpBVClSnUHsZRw"
+    },
+    {
       "path": "raw/articles/mozhi-rsi-illusion-cost-hidden-2026-11-18.md",
       "title": "智能体自进化的假象，一篇论文揭开 RSI 高分背后的代价",
       "sourceUrl": "https://mp.weixin.qq.com/s/uX4398Py8Mx9gujjol8GEw"
@@ -14211,6 +14291,11 @@
       "path": "raw/articles/mozhi-six-rag-architectures-colbert-2026-11-25.md",
       "title": "深度对比六种RAG架构：Agentic RAG为何效果不及传统RAG？",
       "sourceUrl": "https://mp.weixin.qq.com/s/EC0kBwPthgmkDsMilz327A"
+    },
+    {
+      "path": "raw/articles/mozhi-skillforge-skill-lifecycle-cas-2026-12-10.md",
+      "title": "Skill也会过期！中科院计算所提出Agent Skill新管理框架",
+      "sourceUrl": "https://mp.weixin.qq.com/s/il938ENwHTYAUEFveotG6w"
     },
     {
       "path": "raw/articles/mozilla-warns-uk-breaking-vpns-will-not-magically-fix-britai.md",
@@ -18633,6 +18718,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s/7A3QbSMM6gxG9d1LpYDIPQ"
     },
     {
+      "path": "raw/articles/taobao-double11-rehearsal-model-five-dim-95-2026-12-07.md",
+      "title": "95.1%的预测准确率，2026年双11大促功能预演模型的设计与实践",
+      "sourceUrl": "https://mp.weixin.qq.com/s/dF12HHg4cHnLE63cnsO7gA"
+    },
+    {
       "path": "raw/articles/taobao-e2e-requirement-expert-agent-four-layer-2026-11-25.md",
       "title": "如何搭建一个端到端业务需求专家 Agent",
       "sourceUrl": "https://mp.weixin.qq.com/s/9-KVLH2D5VYmyAzbI9nFmA"
@@ -18656,6 +18746,11 @@
       "path": "raw/articles/taobao-high-price-rate-ai-workbench-eval-optimization.md",
       "title": "taobao-high-price-rate-ai-workbench-eval-optimization",
       "sourceUrl": "https://mp.weixin.qq.com/s/MK7cqiAAeU6MMrehFhSiWw"
+    },
+    {
+      "path": "raw/articles/taobao-jev-graph-one-live-harness-15s-2026-12-09.md",
+      "title": "基于 Jev 的高性能自动化 Agent Harness：15秒操控真机从桌面进入淘宝直播",
+      "sourceUrl": "https://mp.weixin.qq.com/s/53UuNS6b6Jo7UuQj02rECg"
     },
     {
       "path": "raw/articles/taobao-live-anchor-agent-harness-engineering-chengfen-2026.md",
@@ -18956,6 +19051,11 @@
       "path": "raw/articles/tencent-skillhub-trace-skill-eval-discovery-2026-08-11.md",
       "title": "10万+ Skill 背后：腾讯SkillHub如何帮用户找到真正好用的那20%",
       "sourceUrl": "https://mp.weixin.qq.com/s/rSVXMwOMLSEhl7gC5KdBCg"
+    },
+    {
+      "path": "raw/articles/tencent-super-agent-five-traits-router-worker-architecture-2026-12-07.md",
+      "title": "Super Agent到底「超级」在哪？一文拆解核心能力与架构",
+      "sourceUrl": "https://mp.weixin.qq.com/s/IWC3DLw-g7UGRErPFYb3IA"
     },
     {
       "path": "raw/articles/tencent-teg-agent-skill-evaluation-tperf-martinskxu-2026-06-16.md",
@@ -20038,6 +20138,11 @@
       "sourceUrl": "https://mp.weixin.qq.com/s?__biz=Mzg4NTczNzg2OA==&mid=2247511474&idx=1&sn=6f3f3e26c57b0796571649939b295123"
     },
     {
+      "path": "raw/articles/vibe-antigravity-four-layer-orchestrator-dynamic-workflows-teamwork-2026-12-06.md",
+      "title": "Antigravity 的多Agent多模型编排器洞察",
+      "sourceUrl": "https://mp.weixin.qq.com/s/v-oiYgT-NfkaMMGtqpP_Yw"
+    },
+    {
       "path": "raw/articles/vibe-coding-agentic-engineering-convergence-simon-willison.md",
       "title": "vibe-coding-agentic-engineering-convergence-simon-willison",
       "sourceUrl": "https://mp.weixin.qq.com/s/ONABFuHsqZqZV1JP6prdfw"
@@ -20081,6 +20186,36 @@
       "path": "raw/articles/vibecoder-rsi-ten-papers-elvis-saravia-2026-11-28.md",
       "title": "最近的RSI十篇论文解读",
       "sourceUrl": "https://mp.weixin.qq.com/s/_ZRIMF1Wto30QaiS-W4zOA"
+    },
+    {
+      "path": "raw/articles/vibelife-ace-env-as-data-four-factor-quality-2026-12-09.md",
+      "title": "环境即数据系列总结：ACE综述与26论文速览",
+      "sourceUrl": "https://mp.weixin.qq.com/s/2CZZgjBOD7dsQp3bUvhWqg"
+    },
+    {
+      "path": "raw/articles/vibelife-cua-see-self-evolving-eval-env-2026-12-05.md",
+      "title": "阿里、浙大：让评测任务持续进化，找到智能体的能力边界",
+      "sourceUrl": "https://mp.weixin.qq.com/s/kAcgFUpyddEiAuBr-TKyAw"
+    },
+    {
+      "path": "raw/articles/vibelife-drtulu2-dr-anything-simulated-search-env-2026-12-09.md",
+      "title": "DR Tulu 2：构建模拟搜索环境，让Deep Research Agents训练更高效",
+      "sourceUrl": "https://mp.weixin.qq.com/s/yAzKG9jT46rUlL_twccLIw"
+    },
+    {
+      "path": "raw/articles/vibelife-env-scaling-gef-generator-verifier-asymmetry-2026-12-08.md",
+      "title": "智能体环境扩展综述：从任务生成、执行到反馈",
+      "sourceUrl": "https://mp.weixin.qq.com/s/YLJV90xH_qiezMvtUzirVA"
+    },
+    {
+      "path": "raw/articles/vibelife-langchain-persistent-agents-full-trans-2026-12-11.md",
+      "title": "LangChain：构建持久型智能体（Building Persistent Agents）【译文】",
+      "sourceUrl": "https://mp.weixin.qq.com/s/QS33aP7_UsI5Xs-Bd-uv5w"
+    },
+    {
+      "path": "raw/articles/vibelife-memrsi-sc-grpo-deep-read-2026-12-10.md",
+      "title": "Meta｜MemRSI：自我改进的记忆智能体",
+      "sourceUrl": "https://mp.weixin.qq.com/s/SmEzRRI9I28Uoaeye4_hHw"
     },
     {
       "path": "raw/articles/vibelife-nemotron3-ultra-posttraining-mopd-2026-11-26.md",
@@ -20206,6 +20341,11 @@
       "path": "raw/articles/vivo-pm-agent-harness-design-task-card-contract-2026-11-04.md",
       "title": "面向技术产品经理的 Agent Harness 设计：从任务编排到可验证交付",
       "sourceUrl": "https://mp.weixin.qq.com/s/xDcGpE-s_UefbJwPwbE6uQ"
+    },
+    {
+      "path": "raw/articles/vivo-warroom-emergency-response-ai-sre-2026-12-09.md",
+      "title": "基于 AI 赋能的应急响应中心实现：从告警风暴到故障快速闭环",
+      "sourceUrl": "https://mp.weixin.qq.com/s/ofbkiiZif1QQX7ZTar9_iQ"
     },
     {
       "path": "raw/articles/vla不够了触觉将改写具身智能新格局.md",
@@ -20931,6 +21071,11 @@
       "path": "raw/articles/yinwing-langfuse-agent-eval-observability-teardown-2026-11-20.md",
       "title": "Langfuse技术拆解：Agent评测的开源可观测底座",
       "sourceUrl": "https://mp.weixin.qq.com/s/6MBebCuC-EgAT6UQ0UKoOQ"
+    },
+    {
+      "path": "raw/articles/yinwing-openai-evals-agent-eval-textbook-2026-10-21.md",
+      "title": "OpenAI Evals技术拆解：Agent评测的入门教科书",
+      "sourceUrl": "https://mp.weixin.qq.com/s/_m7x5KPazF5jQX9z8ew9xg"
     },
     {
       "path": "raw/articles/yMBIpbWPhUOtWjqwBHNKqQ/article.md",

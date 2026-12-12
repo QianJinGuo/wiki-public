@@ -2,7 +2,7 @@
 
 title: Anthropic 内部 95% 数据分析自动化：分析 Agent 技术栈 + Skill 框架（21%→95% 准确率）
 created: 2026-06-04
-updated: 2026-09-07
+updated: 2026-12-06
 type: entity
 tags: [anthropic, data-analysis-agent, 95-accuracy, self-service-data, semantic-layer, trusted-data-source, unbook-skill, code-agent-vs-analysis-agent, 3-failure-modes, 4-trusted-sources, online-validation, offline-evaluation, ablation-experiment, silent-failure, business-context, data-lineage, query-corpus, semantic-layer, adversarial-review, claude-code, data-level-harness, jiagoux, 5-boundaries, context-layer]
 confidence: 0.97
@@ -32,14 +32,20 @@ review_category: practice
 
 ## 深度分析
 
-### 1. 数据分析的 95% 自动化目标
-Anthropic 提出数据分析 95% 可由 AI 自动完成的假设——但这 95% 是"标准分析"（描述统计、趋势分析、异常检测），剩余 5%（因果推断、实验设计、业务判断）是最有价值的。 ^[raw/articles/anthropic-95pct-data-analysis-skill-stack-architecture.md]
+### 1. 95% 的真实口径：收窄问题域后的稳态，不是冷启动能力
+95% 的准确含义是"95% 的业务数据分析请求由 Claude 自动完成，整体准确率约 95%"，而不是 95% 的数据科学判断被 AI 接管。架构师（JiaGouX）把这层边界说得很清楚：被自动化的是大量重复、日常、口径相对稳定的数据请求——从「人手工查数」转到「Agent 按流程查数」；人被释放出来做因果建模、预测和机器学习。 ^[raw/articles/anthropic-95pct-data-analysis-jiagoux-data-level-harness-20260606.md] Genloop 的评论更直接：这个 95% 更接近一套被资深数据团队持续维护后的稳态结果，不是新团队把 Claude 接上数据仓库后的冷启动表现。 ^[raw/articles/anthropic-95pct-data-analysis-jiagoux-data-level-harness-20260606.md] 另一个关键口径：21%→95% 的 4.5 倍提升完全归因于 Skill 层——不加 Skill，评测集准确率不超过 21%；加了 Skill 后稳定在 95% 以上，某些领域约 99%。 ^[raw/articles/anthropic-95pct-data-analysis-skill-stack-architecture.md]
 
-### 2. Skill Stack：AI 能力的分层架构
-Skill stack 将 AI 数据分析能力分为层次：基础层（数据读取/清洗）→ 分析层（统计/可视化）→ 推理层（因果/预测）→ 判断层（业务决策）。每一层的自动化程度不同。 ^[raw/articles/anthropic-95pct-data-analysis-skill-stack-architecture.md]
+### 2. 架构由失败模式倒推：每一层对症一类失败
+分析 Agent 与代码 Agent 的本质差异在于"没有任何确定性的方式来证明答案是对的"——失败不是测试变红，而是答案表面合理、实际有偏差。 ^[raw/articles/anthropic-95pct-data-analysis-skill-stack-architecture.md] Anthropic 总结的 3 大失败模式直接倒推出 4 层技术栈：数据基础（权威数据集 + 工具/CI/规定三重强制治理）对付数据过期；4 类可信数据源（语义层 / 血缘图 / 查询语料库 / 业务上下文）对付映射模糊；Skill 路由器对付检索失败——把数百万字段的仓库收窄到几十个整理过的文件；验证层（离线评测 + 消融 + 在线验证）兜住前三层防不住的部分。 ^[raw/articles/anthropic-95pct-data-analysis-skill-stack-architecture.md] 这解释了为什么传统数据工程最佳实践（维度建模、左移测试、新鲜度检查）没有过时：变的只是数据模型的最终用户——从数据专家换成了代表不同背景用户的 Agent，正确性无法再依赖用户自行验证。
 
-### 3. 与 Harness Engineering 的关系
-Skill stack 是 harness 的上层——harness 管理"AI 能做什么"（工具和权限），skill stack 管理"AI 做得有多好"（能力和质量）。 ^[raw/articles/anthropic-95pct-data-analysis-skill-stack-architecture.md]
+### 3. Skill 的真瓶颈是维护，不是编写
+21%→95% 证明 Skill 有效，但 95%→65% 的漂移事故（上线一个月后离线准确率跌掉 30 个百分点）证明 Skill 是易腐资产——Skill 描述的是每天都在变化的数据模型。 ^[raw/articles/anthropic-95pct-data-analysis-jiagoux-data-level-harness-20260606.md] Anthropic 的解法是把 Skill Markdown 与数据模型放进同一个代码库，代码审查 hook 标记"改了模型没改 Skill"的 PR，现在约 90% 的数据模型 PR 在同一 diff 里包含 Skill 变更，并自动同步到插件市场 / 云存储 / MCP 三个分发渠道。 ^[raw/articles/anthropic-95pct-data-analysis-skill-stack-architecture.md] 查询语料库的教训同样反直觉：直接给 Agent 数千条历史 SQL，准确率变化不到一个百分点——查询历史必须先提炼成结构化的按领域参考文档，才能写进 Skill。
+
+### 4. 消融实验的反直觉发现：信息存在 ≠ 结构可用
+Anthropic 最有用的一次消融实验结论是负面的：开放数千个看板/转换模型/Notebook 的 grep 直接访问，对话记录验证 Agent 每次都真读了这些文件，但准确率变化不到 1 个百分点；约 80% 的错误问题里正确答案就在语料库中，而"知道答案在语料库里"并不能预测它接下来会答对——瓶颈不在访问，在结构（能否把问题映射到正确的实体）。 ^[raw/articles/anthropic-95pct-data-analysis-skill-stack-architecture.md] 架构师的工程翻译是：RAG 解决"有没有材料可读"，数据 Agent 要补的是另一层判断——哪份材料才算权威、哪份已过期、哪份只适合某个团队；这正是"数据级 Harness"概念（权威数据集 / 语义层 / 血缘 / Skill / 离线评测 / 对抗性审查 / 来源页脚 / 纠错回流 8 元素）的出发点。 ^[raw/articles/anthropic-95pct-data-analysis-jiagoux-data-level-harness-20260606.md]
+
+### 5. 静默失败：整座架构唯一未闭合的环
+"错得很安静"（false sense of precision）是 Anthropic 与架构师共同承认的未解问题：答案错了但语气自然、数字完整、图表漂亮，直接进入周报、会议和决策材料，没有人提出异议。 ^[raw/articles/anthropic-95pct-data-analysis-jiagoux-data-level-harness-20260606.md] 在线验证 6 大机制中，对抗性审查（准确率 +6%，代价 Token +32%、延迟 +72%，需按场景算账）和来源标注页脚（"原始表，新鲜度未知"本身就是"向上汇报前先核实"的提醒）是仅有的针对性缓解；来源页脚也被明确称为"目前为数不多的针对静默失败问题的缓解手段之一"，Anthropic 自己承认还没有完善的解决方案。 ^[raw/articles/anthropic-95pct-data-analysis-skill-stack-architecture.md] 架构师的定调收束了全文：企业级 AI 数据分析的上限不取决于模型会不会写 SQL，而取决于企业有没有把口径、验证和刹车工程化地封装进 Agent 的运行环境——不然它越能干，错起来也越像真的。 ^[raw/articles/anthropic-95pct-data-analysis-jiagoux-data-level-harness-20260606.md]
 
 ## 实践启示
 

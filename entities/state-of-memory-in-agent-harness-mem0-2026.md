@@ -1,7 +1,7 @@
 ---
 title: "State of Memory in Agent Harness — mem0 视角的九大 harness 横评"
 created: 2026-06-12
-updated: 2026-09-10
+updated: 2026-12-11
 type: entity
 tags: [agent, harness, memory, mem0, comparison, landscape, survey, benchmark]
 sources: [raw/articles/state-of-memory-in-agent-harness-mem0-2026]
@@ -127,6 +127,13 @@ Mem0 把 memory 做成 **基础设施层**而非 harness 内部功能。混合�
 
 **五、Mem0 的跨 harness 定位是务实的，但壁垒是生态而非技术**。Mem0 把 memory 做成 portable + semantically searchable + cross-agent + production token volume 的基础设施层，逻辑上优雅。但这个定位要求所有 harness 都开放接口——这是行业协调问题，不是技术问题。Mem0 的成功不取决于它自己有多强，而取决于有多少 harness 愿意接入。 ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md]
 
+**六、写入策略是九家横评暴露出的最大设计分歧**。九个 harness 的写入策略排成一条从"人"到"模型"的连续光谱：Devin 完全依赖人工审核写入，质量上限最高但运营成本也最高；Claude Code 用后台 extraction agent 自动写笔记；Codex 让 LLM 自主决定写什么 markdown；OpenClaw 则在上下文快满时触发一次内部 turn，由模型单轮决定落盘内容——结果是长期记忆质量强依赖那一轮判断。AWS AgentCore 走第三条路：semantic facts / preferences / narrative 三路异步提取，配合 INVALID 标记保留 lineage。写入策略没有万能解：自动化吞吐高但噪声大，人工纯度高但不可扩展；横评的真正贡献是把这条光谱上的取舍摆到明面上。 ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md:72-80] ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md:105-110] ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md:90-98]
+
+**七、检索方式同样是一条光谱，keyword 与 semantic 不是二选一**。读取端九家分布是：Claude Code 靠小模型按文件名选文件、Codex 用 substring grep、Hermes 用 SQLite FTS5、OpenClaw 上到 embedding + hybrid retrieval、GitHub Copilot 在检索之上再加 just-in-time citation verification——检索之后还要验证"引用的上下文是否仍成立"，这是独一档的设计。值得注意的是 grep 这一路并没有被淘汰：它与 agent 直接操作文件系统的工作方式天然耦合，真正的风险是"grep-only + 静默 token 截断"的组合会让相关内容悄悄漏掉，而不是 grep 本身错了。这与 [[entities/is-grep-all-you-need-pwc-retrieval-harness-coupling|grep 与 harness 的耦合]]、[[concepts/working-set-vs-long-term-memory|working set 与长期记忆的划分]] 两条线互相印证。 ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md:45-47] ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md:58-65] ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md:82-88]
+
+**八、三层分类法的工程含义是：失败模式跟着"存在哪里"走**。Working memory 的瓶颈是压缩策略——窗口满了怎么取舍，与 [[concepts/harness-context-window-management|harness 上下文窗口管理]] 是同一问题；External memory 承载了 2026 年几乎全部 production memory，但它只是把 catastrophic forgetting 从 parametric 层继承下来换个位置；Parametric memory 靠 generalized rules 而非检索样例工作，至今基本没有 production 部署，与 [[entities/parametric-memory-survey-chenzikang-alitech-2026|parametric memory 专门综述]] 描述的"讨论多、落地少"现状一致。把"存什么"（semantic/episodic/procedural）与"存在哪里"正交起来看，才能解释同一内容类型在不同层上的失败方式为何完全不同——这正是该分类法比按内容划分更贴近工程决策的原因。 ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md:28-36]
+
+**九、"未解决的坑"比"共同短板"更值得长期跟踪**。共同短板（bounded local 存储、keyword 检索、不跨 harness、staleness 弱、isolation 弱）是工程欠账，会随产品成熟逐步还上；但文章点出的三个研究层问题不会自动消失：稳定性 vs 可塑性、选择性遗忘（删过时事实同时保住结构）、以及 memory 作为新攻击面的安全性。其中"选择性遗忘"与 [[entities/when-ai-agents-learn-to-forget-amazon-bedrock-agentcore-memory-philosophy|AgentCore 的遗忘哲学]]、[[concepts/memory-consolidation-decay|记忆巩固与衰减]] 直接同题；"安全性"与 [[concepts/agent-security-architecture|agent 安全架构]] 的 memory 攻击面分析互补。外部 memory 没有消掉任何问题，只是把它们从 weights 挪到了检索层——这些坑会在 external memory 层继续存在相当长时间。 ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md:136-143]
 ## 实践启示
 
 1. **用"存在哪里"的三层分类法评估 memory 架构**：Working memory（上下文窗口，会话结束即重置）、External memory（vector store/graph/文件，跨 session 持久化，是 2026 年 production 的主力）、Parametric memory（训练进 weights，基本无 production 部署）。先搞清楚需求属于哪层，再选对应技术方案。 ^[raw/articles/state-of-memory-in-agent-harness-mem0-2026.md]
@@ -152,3 +159,5 @@ Mem0 把 memory 做成 **基础设施层**而非 harness 内部功能。混合�
 
 - [[entities/self-harness-shanghai-ai-lab-agent-improves-harness|self-harness：上海ai lab 提出的 agent 自我改进 harness 范式]]
 
+
+→ [[raw/articles/state-of-memory-in-agent-harness-mem0-2026|原文存档]]

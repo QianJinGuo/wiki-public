@@ -2,7 +2,7 @@
 
 title: "GBrain — YC CEO Garry Tan 的 Postgres-native AI 第二大脑：5 大设计决策 + 零 LLM 知识图谱 + 8 阶段检索 + Brain⊥Source 正交维度"
 created: 2026-04-27
-updated: 2026-09-07
+updated: 2026-12-09
 type: entity
 tags: [open-source, agent, memory, tool, person, gbrain, garry-tan, knowledge-brain, knowledge-graph, agent-memory, rag, hybrid-search, zero-llm-graph, regex-extraction, postgres, pglite, type-safe-engine, four-pass-extraction, brain-source-orthogonal, engineering-reliability, source-analysis, shugex, shugex, 2026]
 sources: [raw/articles/gbrain-garry-tan-yanfa-zhili, raw/articles/gbrain-8layer-51cto, raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026]
@@ -80,31 +80,32 @@ Garry Tan 的观点：**Skill 文件就是代码**，是目前做知识工作最
 **性能基准**：P@5 49.1%、R@5 97.9%。关闭 KG 功能后 P@5 下降 31.4pp，优于纯 ripgrep-BM25+向量 RAG 。 ^[raw/articles/gbrain-garry-tan-yanfa-zhili.md]
 
 ## 深度分析
-### Thin Harness, Fat Skill 哲学的完整实现
-GBrain 是 Garry Tan `` 哲学在记忆与认知领域的完整实践。GStack 管编码执行，GBrain 管记忆与推理——两者共同构成一个轻 Harness 上长出胖 Skill 的 Agent 系统 。 ^[raw/articles/gbrain-garry-tan-yanfa-zhili.md]
-Runtime 极薄：只有 25 个 Skill 的加载器和调度器，所有智能逻辑都在 Skill 文件里。Skill 文件即代码，是目前知识工作最强的载体——这是 Garry Tan 的核心论点 。 ^[raw/articles/gbrain-garry-tan-yanfa-zhili.md]
+### Benchmark 深层结构：P@5 从 18 到 49.1，差距全在第四层
+v0.42.44.0 源码解析给出一张被多数 RAG 复述忽略的对照表：纯 BM25 约 18，纯向量约 18，混合检索+RRF 无图谱仍约 18，全栈默认配置跳到 49.1（R@5 97.9）。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:23-32]
+前三行正是大部分 RAG 系统的水平线——向量+BM25+RRF 在无图谱时并不比单路检索强多少，真正拉开差距的是类型化知识图谱。与第 2 来源的 8 层功能视角（[[entities/gbrain-8layer-51cto|8 层架构详解]]）对照：P@5 的承重墙不是 Reranking 而是图谱边。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:32]
 
-### Compiled Truth + Timeline 的认知价值
-传统笔记工具两难：覆盖式更新丢失历史，纯追加无法形成有效认知。GBrain 的双层设计破解了这一困境 ： ^[raw/articles/gbrain-garry-tan-yanfa-zhili.md]
+### 零 LLM 知识图谱：正则 + 60+ 动词如何撑起承重墙
+抽取逻辑在 `src/core/link-extraction.ts`（1229 行），全部纯函数、零 LLM 调用。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:66-68]
+**4 pass 提取链**按严格优先级：Markdown 链接 → 限定 wikilink（带 source 前缀锁定来源，如 `wiki:topics/ai`）→ 非限定 wikilink → 裸名（标记 `needsResolution` 交 SlugResolver）。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:72-86]
+三重防护让纯正则不误抽：`DIR_PATTERN` 白名单只放行 people/companies/meetings/concepts 等目录前缀；`stripCodeBlocks()` 先移除代码块防代码字符串误配为 slug；`maskRanges()` 遮蔽已匹配区间防跨 pass 重复计数。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:87-91]
+边类型由 `inferLinkType` 从上下文动词判定：meeting 页 → `attended`，再按 founded > invested > advises > works_at 硬编码优先级匹配 60+ 种表达，兜底 `mentions`。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:93-113]
+Frontmatter 派生边的方向语义经过设计：`company/stripe` 页上的 `key_people: [Pedro]` 生成 person→company 的 `works_at` 边——字段写在公司页，边却指向「谁在这家公司工作」。写入走 `addLinksBatch` 的 JSONB 批量绑定，绕过 Postgres 65535 参数上限，并规避 issue #1861 的 `unnest` crash。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:115-137]
+**代价与收益对称**：预设动词之外的关系描述会退化成 `mentions`，换来的是每次写页自动触发、17K 页全图秒级提取、近零 token 成本。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:139-143]
 
-- **Compiled Truth 层**：当前最佳理解，可被随时覆写——认知随新接触不断刷新
-- **Timeline 层**：只追加不删除，每条原始证据都有时间戳和来源
-这本质上是让 AI Agent 拥有了"进化中的记忆"，而非静态的文档库。 ^[raw/articles/gbrain-garry-tan-yanfa-zhili.md]
+### 四层检索缺一不可：8 阶段管线与 5 个硬编码常量
+管线在 `src/core/search/hybrid.ts`（1968 行）：intent classify → expansion → 混合搜索（vector HNSW / BM25 / 类型化边 / source-aware → RRF top30）→ graph augment → zerank-2 重排 → token 预算截断 → 同 slug 去重。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:147-170]
+**为什么四路缺一不可**：HNSW 捕捉零词重叠语义（「创业公司融资」↔「startup raised Series A」）；BM25 捕捉词法精确匹配（`Alice Chen` 与 `Bob Chen` 是不同的人，embedding 却可能很近）；关系层用递归 CTE 做 BFS 的 `traverseGraph` 沿 invested_in → works_at 找到投资人所投公司的创始人；RRF（K=60）只用排名位置融合，免掉多路打分尺度归一化。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:172-177]
+**5 个硬编码常量是「排序即认知」的具体化**：`COMPILED_TRUTH_BOOST=2.0`、`BACKLINK_BOOST_COEF=0.05`、`ADJACENCY_BOOST=1.05`（局部 hub）、`CROSS_SOURCE_BOOST=1.10`（跨 source 引用=交叉验证）、`SESSION_DEMOTE=0.95`。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:179-189]
+`DISTINCT ON (slug)` per-page max-pool 在用户 LIMIT 前把 chunk 级候选折叠为每页最优，防长页面占满结果集；evidence 与 create_safety（`exists`/`probable`/`unknown`）标签让下游拿到可信度而非裸分数。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:191-200]
+benchmark 边界：数据来自 GBrain 自家 VC/创业生态数据集，换到医疗或法律领域，动词正则覆盖率与图谱密度都会不同——特定分布下的工程解，非通用解。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:202-204]
 
-### 8 层架构的认知升维
-传统 RAG 只到"找得到"，GBrain 的 8 层架构实现了从检索到记忆再到认知的跃迁 ： ^[raw/articles/gbrain-garry-tan-yanfa-zhili.md]
-| 层 | 名称 | 本质 |
-|----|------|------|
-| 1-4 | 基础检索强化 | 让相关内容能被找到 |
-| 5 | Reranking | 92% 的第一名结果在此步变动——排序即认知 |
-| 6 | **Epistemology** | 记录来源/时间戳/置信度，知识的知识 |
-| 7 | Entity KG | 14 万+关联边，构成关系网络 |
-| 8 | Dreaming Loops | 闲时自主合并同类项、修补逻辑断层 |
-网友称第 6 层为"真正护城河"——因为它让整个系统可知可溯，而非黑箱生成 。 ^[raw/articles/gbrain-garry-tan-yanfa-zhili.md]
-
-### 实体自动升级的价值
-不需要人工标注重要性，系统通过提及频率自动判断：1 次生成 stub → 3 次联网补料 → 8 次或开会生成完整 dossier。这是一种基于涌现的被动学习机制 。 ^[raw/articles/gbrain-garry-tan-yanfa-zhili.md]
-fail-improve 循环让意图分类器从 40% 提升到 87%——系统在每次兜底中自我优化 。 ^[raw/articles/gbrain-garry-tan-yanfa-zhili.md]
+### Brain ⊥ Source 与工程可靠性：不性感但承重
+GBrain 用两个正交组织维度：Brain（数据库轴）× Source（仓库轴，每行 pages 携带 source_id）。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:214-226]
+**slug 在 source 范围内不重复而非全局不重复**——`people/alice` 可同时存在于 work 与 personal source。收益：多源联邦查询免 namespace 前缀拼接；代价：跨 source 引用必须显式写前缀，这正是 Pass 2a 限定 wikilink 存在的原因。Brain/Source 各有一条 6 层渐进增强解析链（CLI 参数 > env > dotfile > path > fallback），每层可缺失但总能落到合理默认值。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:226-238]
+**契约优先的双引擎**：47 个操作的 `BrainEngine` 接口（engine.ts，2145 行）+ `kind: 'postgres' | 'pglite'` 判别字段，避开 `instanceof` 跨模块动态导入的原型链断裂；discriminated union 编译期穷尽性检查让加第三个引擎时编译器兜底。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:41-64]
+**工程可靠性四件套**：batchRetry 用 decorrelated jitter 而非固定退避——固定退避会让失败请求同一时刻重试形成 thundering herd，把刚恢复的服务器再次打挂；background-work 5 个 sink 按 order 0-4 顺序 drain，防止 CLI 退出时 fire-and-forget 写入丢失；信任边界 fail-closed，`ctx.remote === false` 才可信，宁可拒绝合法请求也不放过可疑调用；PGLite advisory lock 用 PID liveness + heartbeat 双信号，同时防多进程并发写 WAL 损坏与崩溃后 PID 被复用导致旧锁误判。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:254-287]
+源码还标注三条 README 不会告诉你的边界：PGLite 单写者限制（大规模 sync 需停 serve）、frontmatter tag 无 provenance 列（reindex 只能 add-only）、图遍历 truncation 检测有 false positive/negative（已推迟）。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:289-295]
+`gbrain think` 在 search 之上做综合答案+显式引用+缺口分析（页面过期/声明无引用/两页矛盾/知识空洞）——搜索找页面，大脑读页面写出答案，并承认自己不知道什么。 ^[raw/articles/gbrain-v042-source-deep-dive-5-design-decisions-shugex-2026.md:297-302]
 
 ## 实践启示
 ### 对 Agent 开发者的启示

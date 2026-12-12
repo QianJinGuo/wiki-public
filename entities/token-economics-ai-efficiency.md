@@ -2,7 +2,7 @@
 
 title: "Token 经济学与 AI 效率"
 created: 2026-04-30
-updated: 2026-09-10
+updated: 2026-12-06
 type: entity
 tags: [token-economics, ai-productivity, model-routing, enterprise-ai, ai-pricing, harness, inference-optimization]
 sources:
@@ -14,8 +14,10 @@ review_verdict: keep
 review_category: practice
 ---
 
+# Token 经济学与 AI 效率
+
 ## 核心命题
-AI 上半场卷"能不能用"，下半场卷"用得值不值"。当模型可用性不再稀缺，焦点从智力上限转向 Token 效率（Token Efficiency = AI 时代的投入产出比）。Token 经济学的核心问题：每消耗一个 Token 能创造多大的价值？ ^[raw/articles/token-economics-ai-efficiency.md]
+AI 上半场卷"能不能用"，下半场卷"用得值不值"。当模型可用性不再稀缺，焦点从智力上限转向 Token 效率（Token Efficiency = AI 时代的投入产出比）。Token 经济学的核心问题：每消耗一个 Token 能创造多大的价值？ ^[raw/articles/token-economics-ai-efficiency.md:48-53]
 ## Token 形式主义的陷阱
 | 现象 | 本质 |
 |------|------|
@@ -28,12 +30,12 @@ AI 上半场卷"能不能用"，下半场卷"用得值不值"。当模型可用�
 
 ## Token 效率三种工程方案
 ### 1. 任务分级
-不同任务天然适合不同规格的模型。一句翻译和一次医疗诊断不应使用同一档模型。做好任务分级，即可带来投入产出效率提升。 ^[raw/articles/token-economics-ai-efficiency.md]
+不同任务天然适合不同规格的模型。一句翻译和一次医疗诊断不应使用同一档模型。做好任务分级，即可带来投入产出效率提升。 ^[raw/articles/token-economics-ai-efficiency.md:56-57]
 
 ### 2. 积分价格信号
 **痛点**：模型输入/输出价格不同、缓存命中/未命中价格不同，多币种复杂性高。^[raw/articles/tencent-token-economics-ai-productivity.md]
 
-**解决**：积分制（Credits/Points）作为内部结算货币——用户购买的不是 Token 量，而是一套标准化积分。不同模型对应不同积分；复杂任务消耗更多，简单任务消耗更少。 ^[raw/articles/token-economics-ai-efficiency.md]
+**解决**：积分制（Credits/Points）作为内部结算货币——用户购买的不是 Token 量，而是一套标准化积分。不同模型对应不同积分；复杂任务消耗更多，简单任务消耗更少。 ^[raw/articles/token-economics-ai-efficiency.md:58-61]
 **类产品**：CodeBuddy、WorkBuddy、Cursor、Manus、Lovart^[raw/articles/tencent-token-economics-ai-productivity.md]
 
 **价值**：
@@ -51,7 +53,7 @@ AI 上半场卷"能不能用"，下半场卷"用得值不值"。当模型可用�
 - 代码补全 → 小模型
 - 解释和生成 → 中等模型
 - 复杂规划、疑难问题 → 前沿模型
-**经济基础**：不同模型定价分化明显（前沿模型贵 vs 擅长执行的模型价格低至接近免费），路由节约空间大。 ^[raw/articles/token-economics-ai-efficiency.md]
+**经济基础**：不同模型定价分化明显（前沿模型贵 vs 擅长执行的模型价格低至接近免费），路由节约空间大。 ^[raw/articles/token-economics-ai-efficiency.md:65-65]
 
 ## 前置条件：使用者 AI 素养
 | 机制 | 依赖方 |
@@ -64,7 +66,7 @@ AI 产品和用户能力必须共同成长，才能让 Token 效率真正落地�
 
 ## AI 普惠三层路径
 ### 个人层
-十亿用户级产品不可能用最贵 AI。国民级产品接入 AI 自然走向小尺寸模型——这是普惠和智能的最优解。 ^[raw/articles/token-economics-ai-efficiency.md]
+十亿用户级产品不可能用最贵 AI。国民级产品接入 AI 自然走向小尺寸模型——这是普惠和智能的最优解。 ^[raw/articles/token-economics-ai-efficiency.md:76-77]
 
 ### 组织层（中小企业）
 中小企业是 Token 经济学最值得关注的主体：^[raw/articles/tencent-token-economics-ai-productivity.md]
@@ -83,19 +85,18 @@ Token 成为新的社会资源（类似电力、带宽、公路），需要：^[
 - 从个人咨询 → 组织业务闭环 → 社会算力资源调配的完整链条
 
 ## 深度分析
-### Token 经济学本质：用投入产出重新定义 AI 价值
-Token 经济学的核心命题是 AI 下半场的价值衡量标准转移：从"智力上限"转向"投入产出比"。当模型可用性不再稀缺，焦点从"能不能用"变为"用得值不值"。这与工业革命时期从"机器能不能工作"到"机器用起来贵不贵"的转变如出一辙。Token Efficiency = AI 时代的 ROI，每消耗一个 Token 创造多大的价值成为新的度量衡。 ^[raw/articles/token-economics-ai-efficiency.md]
-### 形式主义陷阱的制度根源
-Token 形式主义（烧 Token 越多越受尊敬）并非个体理性选择，而是制度错位的必然结果。当 Token 成本由公司承担、产出归个人享有时，免费食堂效应必然导致过度消耗。这与 KPI 驱动的代码行数竞赛、客服中心的接线量指标没有本质区别——指标被当作目标本身，工具变成表演。 ^[raw/articles/token-economics-ai-efficiency.md]
 
-### 三层方案的互补逻辑
-任务分级、价格信号、模型路由三者构成一个完整的效率优化体系：任务分级建立认知，价格信号提供评估，路由实现认知落地的工程支撑。积分制作为中间层，屏蔽了多币种复杂性，让差异化的分层定价变成用户可感知的产品机制。 ^[raw/articles/token-economics-ai-efficiency.md]
+### Token：AI 经济价值的基本计量单位
+Token 经济学的第一块基石，是把 Token 确立为衡量 AI 投入与产出的基本计量单位。黄仁勋在 GTC 上的说法——年薪 50 万美元的工程师若用不掉 25 万美元的 Token 会深感不安——第一次把 Token 消耗与人力成本放进同一张账单，暗示 AI 投入应像人力成本一样被严肃核算。Meta 则把这种逻辑推到极端：内部 Token 消耗排行榜让"烧得多"变成荣誉，Token Maxing 一度成为员工竞逐的非官方头衔。消耗崇拜有其阶段合理性——企业早期需要员工尽快建立与 AI 的协作习惯、找到真正产生价值的场景——但当激进转型的大企业从"放开用"退回成本核算桌前，真正的问题随之暴露：这么多 Token 烧下去，到底有多少转化成了真实的生产力？Token 经济学要补上的正是这张账单的右栏：一个 Token 值多少钱、该怎么花、由谁付、付了值不值。它同时把评判尺度从消耗量扭回产出侧——工作真正辅助人办成了多少事，才是衡量 Token 效率的尺度，而不是 Token 的消耗量。 ^[raw/articles/token-economics-ai-efficiency.md:18-25] ^[raw/articles/token-economics-ai-efficiency.md:39-40]
 
-### AI 普惠的结构性路径
-Token 效率提升带来的 AI 普惠在三个层次同时发生：个人层（小尺寸模型适配国民级产品）、组织层（中小企业可承担、可预期、可控制的 AI 投入）、社会层（Token 成为新的社会资源，形成计量评估基础设施）。 ^[raw/articles/token-economics-ai-efficiency.md]
+### 效率门槛：AI 普惠的临界条件
+AI 能否从少数人的高端工具扩散为人人可用的生产力，不取决于最强模型的智力上限，而取决于单位智能成本能否降到具体场景的可承受线以下。个人层的门槛最直观：十亿用户量级的产品每天承接数以百亿计的简单请求，若交给最贵的前沿模型，账面成本会膨胀到任何一家公司都承担不起的量级；因此国民级产品接入 AI 时自然走向小尺寸模型构成的完整谱系——这不是能力上的妥协，而是普惠与智能的最优解。组织层的门槛是账单可预期：中小企业没有海量 Token 预算，每一次账单跳涨都直接侵蚀经营利润，它们需要的是"月月算得过账、事事能办到位"的可靠助手，而非一夜写完五千行代码的英雄主义工具。社会层的门槛则是计量基础设施：当 Token 像电力、带宽、公路一样成为被分层调度的社会资源，必须先建立投入产出的计价评估体系，AI 才可能从前沿技术变成真正的社会生产力。 ^[raw/articles/token-economics-ai-efficiency.md:76-82]
 
-### 使用者 AI 素养的瓶颈效应
-Token 效率工程体系的瓶颈不在技术层，而在人的认知层。模型路由可以由产品侧的 Harness Engineering 支撑，但任务分级依赖用户对模型能力边界的理解，上下文质量依赖用户提供的任务相关信息是否相关。AI 产品和用户能力必须共同成长。 ^[raw/articles/token-economics-ai-efficiency.md]
+### 三种工程方案：认知、评估与执行的一体化
+工程圈提升 Token 效率的实践可以归纳为认知、评估、执行三个互补环节。任务分级是认知层：一句翻译和一次医疗诊断不应使用同一档模型，承认"不同任务天然适合不同规格的模型"本身就是效率的起点。积分制是评估层：模型输入/输出价格不同、缓存命中与否价格不同，让普通用户逐一理解多币种成本的心智负担过高；积分作为标准化内部结算货币，像欧元区统一货币免去逐次比较汇率那样屏蔽复杂性，把差异化的分层定价变成用户可感知的产品机制——其更大的意义在于让用户感受到智能是有层次的，省钱只是附带结果。模型路由是执行层：用户不该被逼着在每次提问前判断这题值不值得动用前沿模型，AI 应用应按任务特征自动分发——代码补全交给小模型，解释和生成用中等模型，复杂规划和疑难问题才动用前沿模型。路由之所以有巨大节约空间，是因为模型定价分化明显：前沿模型贵，而擅长执行的模型价格低到接近免费。三者构成闭环，缺一环 Token 效率都难以落地。 ^[raw/articles/token-economics-ai-efficiency.md:55-66]
+
+### AI 素养：效率体系的人类前提
+三种方案解决的是供给侧的工程问题，而这套体系真正的瓶颈在需求侧的人。任务分级无法完全由产品代劳——哪些任务该交给哪一档模型，依赖用户自己对模型能力边界的理解；上下文质量同样取决于使用者：只提供与当前任务相关的信息，还是让模型在系统里自行搜索拼凑，不仅影响产出质量，还直接放大积分消耗。更深一层，当下市场仍存在巨大认知鸿沟：前沿用户已经在指挥多个智能体协同干活，多数人还停留在和 AI 聊天的阶段，此时一刀切压缩消耗反而有害——市场教育阶段各方都要承担烧 Token 的学习成本，关键是烧完之后能否沉淀出一套可复用的效率方案。因此 AI 产品和用户能力必须共同成长：路由工程降低执行门槛，素养积累补齐判断门槛，两者同步推进，Token 效率才能从账面优化变成真实的生产力跃迁。 ^[raw/articles/token-economics-ai-efficiency.md:54-67]
 
 ## 实践启示
 ### 对企业的建议
@@ -146,3 +147,5 @@ Steve Yegge 为游戏项目开 12 个订阅，按真实 token 价格折算每月
 - [[entities/github-token-efficiency-agentic-workflows|Improving token efficiency in GitHub Agentic Workflows]]
 - [[entities/github-agentic-token-efficiency|Token Efficiency]]
 - [[entities/yumanju-ai-full-flow-efficiency|柚漫剧 AI 全流程提效拆解]]
+
+→ [[raw/articles/token-economics-ai-efficiency.md|原文存档]]

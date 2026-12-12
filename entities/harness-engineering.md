@@ -4,7 +4,7 @@
 description: "Harness Engineering：5种制品 + 三大阵营 + 5条共识原则 + Harness衰减与Build to Delete + Context-vs-Harness 分层诊断与四类能力组合 + Can.ac/LangChain/OpenAI 实证"
 title: 'Harness Engineering：AI 从"聪明"到"可靠"的第三代工程范式'
 created: 2026-05-14
-updated: 2026-09-07
+updated: 2026-12-09
 type: entity
 tags: [ai-agent, harness-engineering, reliability, llm, context-engineering, guardrails, evaluation, software-engineering, five-artifacts, three-camps, five-principles, build-to-delete, harness-decay, guides-sensors, context-vs-harness, feedback-loop, coding-agent]
 sources:
@@ -108,11 +108,28 @@ Harness Engineering 是 AI Skill 测评体系的**上位工程框架**： ^[raw/
 **关系**：Harness Engineering 回答"如何构建可靠的 AI 系统"，AI Skill 测评体系回答"如何验证 AI 系统的输出质量"。两者是"控制系统"与"验证手段"的关系。 ^[raw/articles/harness-engineering-第三代工程范式.md]
 
 ## 深度分析
-1. **Harness 是 AI 可靠性的决定性因素** — 原文提出 `Agent = Model + Harness`，Model 决定 AI 有多聪明，Harness 决定 AI 有多可靠。这与 Martin Fowler 的"非确定性引入研发链路"观点形成呼应：Harness 才是真正承重的部分。 → 见 [[entities/martin-fowler-的-ai-研发提醒非确定性进了研发链路harness-才真正开始承重|Martin Fowler AI 研发提醒]] ^[raw/articles/harness-engineering-第三代工程范式.md]
-2. **六层架构的信息层核心洞察：上下文窗口不是数据库** — LLM 的上下文窗口天然会"忘记"，必须通过外部状态管理（短期用 Context 直接注入、长期用 Pinecone/pgvector 向量库、情节记忆用 Redis/DynamoDB、过程记录用 PostgreSQL）来补足。 → 见 [[entities/ai-agent-memory-systems|AI Agent 记忆系统]] ^[raw/articles/harness-engineering-第三代工程范式.md]
-3. **MCP（Model Context Protocol）是动态知识实时注入的关键基础设施** — 静态知识通过 Git+向量库版本控制，动态知识通过 MCP 实时注入，这是信息层区分"慢知识"与"快知识"的核心能力。 → 见 [[entities/anthropic-官方生产级-agent-最佳实践12-个可复用的-mcp-设计模式|Anthropic MCP 设计模式]] ^[raw/articles/harness-engineering-第三代工程范式.md]
-4. **"用错误喂养规则库"是 Harness 最核心的运营哲学** — AI 每次犯错不仅仅修正这一次输出，而是转化为规则/测试/约束更新约束库，形成"AI 永不再犯、系统自我进化"的正循环。这使得 Harness 与 Fine-tuning 相比具有可解释性和迭代速度优势。 → 见 [[entities/agent-self-improvement-six-mechanisms|Agent 自我改进六机制]] ^[raw/articles/harness-engineering-第三代工程范式.md]
-5. **七大反模式揭示了 Harness 工程中的高频失败路径** — 层级混淆（把 Harness 逻辑写进 Prompt）、过早自治（跳过验证回路）、无状态设计（每次对话重新开始）、忽视熵管理（Agent 无限制产生副作用）都是实践中极易犯的错误。 → 见 [[entities/harness-engineering-systematic-framework|Harness Engineering 系统化框架]] ^[raw/articles/harness-engineering-第三代工程范式.md]
+### Harness vs Model：可靠性工程里的两个独立变量
+
+`Agent = Model + Harness` 把 Agent 拆成两个可以独立优化的变量：Model 决定"有多聪明"，Harness 决定"有多可靠"。Philipp Schmid 的类比给出了精确分工——模型是 CPU（原始算力），上下文是 RAM（有限、易失），Harness 是 OS（管理 CPU 看到什么、什么时候看到）。^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:24-28] 这个 OS 定位意味着 Harness 不生产智能，只负责把概率性的智能约束成确定性的交付。
+
+实证上两者高度可分。LangChain 在 Terminal Bench 2.0 上用同一个模型跑两次，唯一变量是 Harness：旧 52.8 分、新 66.5 分；Vercel 砍掉 80% 工具后性能反而更好——说明 Harness 的贡献主要来自"管住"而非"给足"。^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:18-30] 叠加 OpenAI 靠这套系统交付 100 万行零手写生产代码的案例，可得本 wiki 六来源共享的底层判断：**Agent 从来不是难点，Harness 才是**——换模型是采购决策，修 Harness 才是工程决策。这与第 1 来源七大反模式中的"工具堆砌"、第 6 来源"不要把所有 Agent 问题都当 Prompt 问题"的诊断口诀完全同构。
+
+### Loop 与 Harness：车辆类比下的控制分解
+
+第 5 来源的车辆比喻（Loop=发动机、Harness=方向盘+刹车+安全带+护栏）可以逐条映射到本综述：本综述对 Harness 的定义恰好是四件事——约束不跑偏的规则、捕捉错误的反馈回路、告知当前处境的文档、被允许使用的工具，^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:22-30] 正是四件套（工具/上下文/权限/反馈回路）的另一种表述；而"反馈回路不可商量——没有反馈的 Harness 只是一个带了额外步骤的 prompt"这条共识原则，^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:57-69] 就是"Loop 是心脏"论断的原则化版本：发动机（模型+Loop）决定能不能跑，其余部件决定敢不敢开上路。
+
+更细一层，ThoughtWorks 的 2×2 框架把车辆的控制面拆成前馈×反馈、计算型×推理型四个象限：类型系统/linter 是前馈-计算型（机械拦截）、规格文档是前馈-推理型（语义约束）、测试套件是反馈-计算型、LLM 审查器是反馈-推理型。^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:46-55] 这解释了第 5 来源"hook 优于说明文档"为何成立：hook 属于前馈-计算型象限，执行不依赖模型"听话"，天然免疫花言巧语；文档属于前馈-推理型，效力必须经过模型理解这个不可靠中介。ETH Zurich 138 任务实测（文档只提 4% 成功率）正是这条象限边界的实证。
+
+### 跨六来源的可靠性工程：分层、衰减与删除
+
+把本综述放到 wiki 已有的六个来源中，可靠性工程呈现出"分层—实体化—衰减—删除"的完整生命周期：
+
+- **分层（第 1、6 来源）**：本综述的 5 种制品是六层架构/四类能力组合的物理形态——AGENT.md 引导文件对应信息层，JSON 特性列表与会话初始化例程对应执行层的可验证循环，Sprint 契约对应 Generator-Evaluator 强制分离。^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:34-42]
+- **共识（第 2、7 来源）**：5 条共识原则与"主权线"、阿里云三层约束金字塔互为印证："上下文胜过指令"对应"环境供给永远由 Harness 构建者决定"；"一次只做一件事"对应渐进式推进与 CP 检查点；"代码库本身就是文档"把仓库定为唯一事实源——没写进代码库的规范，Agent 就不会知道。^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:57-69]
+- **衰减（第 3、4 来源量化）**：Harness 衰减的机制是"每个组件都编码了一个关于模型做不到什么的假设"，模型升级即假设过期——Opus 4.5→4.6 删掉 Sprint 分解省 38% 成本，Opus 4.7 自验证后 Evaluator 角色进一步缩小。^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:71-77] 这为第 2 来源"被取代的工作"提供了实证时间线：被取代的恰是那些只补能力短板的组件。
+- **删除与成本（第 4、5 来源）**：Build to delete 要求设计每个组件时就考虑它可移除，并定期关掉看质量是否变化；^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:79-81] A/B 数据给出了"删"的底气——无 Harness $9/20min 但核心功能有缺陷，完整 Harness $200/6h 才可交付，22 倍差距买的是"可交付性"而非性能。^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:79-81] 趋势线"更好模型=更简单 Harness=更便宜运行=更快产出"^[raw/articles/harness-engineering-everything-2026-ai-tech-article.md:83-93] 与第 5 来源"模型越强 Harness 设计空间越大"并不矛盾：前者说单任务成本下降，后者说允许承担的任务风险上限上升。
+
+由此，六来源收敛为一个可靠性工程闭环：**先分层构建（第 1 来源）→ 落地为可删制品（第 3、4 来源）→ 用反馈回路把错误喂养进规则库（第 1 来源运营逻辑）→ 模型升级后审计并删除失效约束（第 2、8 来源）**。Harness 工程师的产出不是规则的数量，而是"约束持续成立"的那条证据链——参见 [[concepts/harness-loop-architecture]] 与 [[concepts/when-not-to-harness-engineering]]。
 
 ## 实践启示
 1. **从最小可行 Harness（MVH）起步，先跑通反馈闭环** — 按"定义边界（harness_config.yaml）→ 建立验证回路 → 设计错误捕获管道"三步走，用 YAML 声明式管理约束而非硬编码，快速验证核心假设后再逐步叠加复杂度。 → 见 [[entities/agent-harness-12-components-7-decisions|Agent Harness 12 组件 7 决策]] ^[raw/articles/harness-engineering-第三代工程范式.md]

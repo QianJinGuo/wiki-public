@@ -1,7 +1,7 @@
 ---
 title: "长文档视觉问答：把「读懂了」重述为「证据够不够」"
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-12-12
 type: entity
 tags: [long-document-vqa, document-understanding, visual-retrieval, colpali, evidence-sufficiency, citation, budget-aware, survey, zju, eval]
 sources:
@@ -70,25 +70,25 @@ review_confidence: 7
 
 ## 深度分析
 
-### 这篇的价值在于把"RAG 直觉"逐条证伪
+### 任务重述：把「预算」与「证据」写进问题定义
 
-"更多页面、更强生成器、更高检索分数，都不自动保证可靠"——三个常见直觉被逐一拆掉：整页保留背景却带噪声（粒度问题）、单元格缺表头就"相关但不充分"（上下文问题）、检索分高但被后续误读抵消（链路问题）。**它给出的不是新模型，而是一套判断"哪里可能坏"的坐标系。**^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md]
+这篇综述真正的杠杆不是提出新模型，而是改写任务定义：输入是问题加候选视觉文档，系统在上下文、计算和工具调用等预算约束下输出答案，并可返回证据来源；封闭域由问题指定文档，开放域要从共享库中识别来源，两者的搜索规模不可混同。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:52-54] 一旦预算成为任务的一部分，「多喂页面、换更大模型、刷高检索分」就不再自动等价于可靠——开篇即点明更多页面、更强生成器、更高检索分数都不自动保证链条可靠。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:20-22] 同样关键的是分解的立场：四个组件是功能分解，不要求系统按固定顺序执行，直接阅读与显式检索两条路线都被容纳——直接阅读不等于毫无选择，显式检索也不一定只返回原始页面。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:56-60]
 
-### "三个易混边界"应成为文档处理的通用词汇
+### 解析两轴：保留图像不等于深度解析
 
-多智能体 / 多步推理 / 迭代获取这三者被大量产品文档混用，导致"我们做了多 Agent 循环"被当成"系统会持续补证据"。这篇给出可操作的判据：**看中间结果是否修订判断（多步推理），看是否取得当前集合之外的新证据（迭代获取）**。有了这两条，架构评审时就能问出"你这套循环到底在补证据还是在重读"。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md]
+文档解析一节划出一条容易被产品宣传掩盖的界线：外部文字提取（OCR、PDF 文字抽取、VLM 转录或描述）与深度解析（摘要、章节树、关系图等语义概览与显式结构）是两条独立轴，仅把图表转写成文字并不自动构成深度解析。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:68-70] 由此得出一个反直觉结论：混合方案同时使用提取文字与页面图像，不能因为保留图像就被归为「不依赖提取」。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:70-70] 作者还给出衡量解析价值的标准——以证据完整度、答案质量与总成本判断，而非转录准确率或结构复杂度；并指出两面代价：预建全文图谱有离线成本，按需解析也可能误判重要区域。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:78-78] 演进主线从可读内容加版式视觉，到原页面保真、可导航结构，再到问题与过程指导的按需解析，阶段代表研究重点的增加，旧方法依然可与新机制共存。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:72-76]
 
-### 证据记忆的"错误固化"是最容易被忽视的失效模式
+### 检索的终点：从最高相似度到「支持足够」
 
-压缩摘要让长程推理可行，但也把早期误读变成后续所有推理的前提。作者的办法很硬：**必要时回到源页**，并让记忆记录"读到什么/缺什么/判断来自哪"。这与 agent 记忆系统的通行教训一致——**摘要是有损压缩，检索是纠错手段，两者不能相互替代**。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md]
+检索一节的四维比较（模态、粒度、机制、获取方式）是常规框架，真正的增量在停止条件。粒度层面，整页保留背景却引入噪声，细粒度区域突出细节却切断语义；表格单元格缺表头、单位与统计时期时「相关但不充分」——检索命中不等于证据可用。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:84-84] 时序层面，固定多阶段检索、重排与已有区域细化不因步骤多就成为迭代获取，必须有生成或控制反馈推动新增证据。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:86-86] 2026 年方向是维护页面信念与问题记忆（DocMemo 类方法）、按子问题估计继续获取的收益；理由是检索更多不保证覆盖必要依赖，还可能增加重复与干扰——终点是问题所需支持足够，而非固定页数或最高相似度。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:90-92]
 
-### 评估设计比指标更重要
+### 评估的分解力：一个分数拆成三种检查
 
-"正确答案可能来自先验、猜测或不完整证据"这句话，直接否定了单一准确率的解释力。它给出的替代方案是**受控对照**（已知正确证据 / 缺失证据 / 干扰页面）与**分层基准**（页→区域→事实→答案），本质上是把"答案对不对"换成"支持够不够"。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md]
+评估部分把「答案对不对」拆开：正确答案可能来自先验、猜测或不完整证据，良好检索也可能被后续误读抵消，因此要联合报告答案与证据，并用已知正确证据、缺失证据、干扰页面等对照隔离解析、检索和推理瓶颈。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:114-114] 跨方法比较须固定候选文档、输入条件、预算与口径——开放域全库页数与指定单文档平均页数不在同一尺度。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:116-116] 未来方向二把该思路推到极致：来源引用准确、事实读取准确、证据足以支持结论是三种不同检查；受控删除或替换关键证据检验系统是否识别支持缺失或事实改变，改变无关证据则应保持答案稳定。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:140-140] 对要建文档问答评测的团队，这三条检查比单一平均分更有工程指导意义。
 
-### 边界声明值得学习
+### 失败链条：前端错误不会被更大的后端修复
 
-作者反复标注"原文为综述，没有新增统一性能实验""图表分类与阶段是分析框架，不代表所有方法沿同一条路线替代演进""显式检索 80% 是综述样本比例，不是行业部署份额""这个失败例子用于解释组件依赖，不是新增实验"。**该说的不确定都说了**，读者才能正确使用这套框架。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md]
+跨组件演进一节的失败链条值得贴进任何长文档系统的设计文档：局部转录漏掉单位，摘要把数值写入记忆，后续检索依据错误摘要选页，生成器最终给出貌似合理的比较——仅把检索器或回答模型换大，未必能修复前端错误。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:126-128] 作者同时声明边界：该例子用于解释组件依赖，不是新增实验；显式检索约 80% 是综述样本比例而非行业部署份额；分类与时间分析不构成受控因果证明。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:48-48]^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:128-128]^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:160-160] 全文注脚是结论那句：长文档问答的目标不是尽量多读，也不是尽量少检索，而是以可核验的证据和合理成本支持答案。^[raw/articles/long-document-visual-qa-task-centric-survey-zju-2026-11-01.md:158-158]
 
 ## 实践启示
 

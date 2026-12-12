@@ -1,7 +1,7 @@
 ---
 title: "Client-Side Load Balancing at a Million Requests Per Second"
 created: 2026-06-25
-updated: 2026-09-10
+updated: 2026-12-11
 type: entity
 tags: ["load-balancing", "distributed-systems", "performance", "engineering", "infrastructure"]
 provenance_state: inferred
@@ -82,25 +82,33 @@ We wrote it as a standalone, framework-free JVM module with the long-term intent
 
 ## 深度分析
 
-### 共享基础设施的"扇出放大"问题
+### 扇出放大的尾部数学
 
-Zalando 的案例揭示了一个普遍性架构问题：当高扇出请求经过共享基础设施时，延迟不是由典型响应时间决定，而是由最慢的那个扇出请求决定。对于 PRAPI 的 batch-of-100 请求，单次 Skipper 跳转仅增加数百微秒延迟，但 100 个并行跳转的累积延迟由 P99 决定而非 P50。^[raw/articles/zalando-client-side-load-balancing-million-rps.md] 这种"扇出放大效应"使得共享基础设施的尾部延迟问题在高扇出场景中被指数级放大。
+低扇出下单跳几百微秒几乎不可见；扇出却把尾部延迟变成结构性成本。product-sets 把一个 batch 请求拆成最多 100 个并行调用，每路都过 Skipper，batch 的完成时间由最慢一路而非典型一路决定。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:21-21] 一阶估算：单跳 1% 概率踩尾时，100 路并行至少一路踩尾的概率为 1−0.99¹⁰⁰≈63.4%；即便完全独立，batch 完成时间中位数也落在单跳分布约 99.3 分位。共享基础设施进一步击穿独立性——Skipper 的抖动同时作用于全部 100 跳，尾部相关性把 63% 推向必然。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:13-13] 优化铁律：压单跳均值的收益被扇出稀释，有效杠杆只有消除共享跳本身。
 
-### 客户端负载均衡的哈希一致性挑战
+### 设计空间的排除法
 
-从 Skipper 迁移到 CSLB 最关键的技术约束是**哈希环一致性**——两个系统必须对同一组 pod 产生完全相同的路由决策。^[raw/articles/zalando-client-side-load-balancing-million-rps.md] Zalando 使用相同的 xxHash64 算法和相同数量的虚拟节点（100 个）来确保一致性，并通过单元测试固化这一约束。这种"算法对等"迁移模式在分布式系统中非常有价值——它允许渐进式迁移而不需要大爆炸切换。
+PRAPI 的低延迟依赖一致哈希缓存亲和：同一 product ID 稳定落到同一 pod。传统方案逐一被排除：DNS/VIP 只工作在实例级，无法以请求内容为哈希键，TTL 惰性跟不上 pod 级拓扑；而一致哈希环要求 pod 增减只重映射约 1/N 的键，缓存搅动才最小。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:41-41] 共享 L7 代理能做 per-key 哈希但代价是扇出放大；设计空间只剩一个合法点——把环放进调用进程：per-key 路由、无共享跳、pod 级实时发现（watch 而非轮询、2 秒去抖）三约束同时满足。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:47-49] 排除法论证更有解释力：CSLB 不是更快的负载均衡器，而是唯一同时满足三约束的放置位置。
 
-### 从"共享命运"到"可观测性"的架构收益
+### 过滤链模式的移植
 
-迁移到 CSLB 的收益不仅是延迟改善，更重要的是**故障隔离和可观测性**。当延迟异常发生时，团队可以立即确定是路由层还是应用层的问题，而非在 Skipper 和 PRAPI 之间互相排查。^[raw/articles/zalando-client-side-load-balancing-million-rps.md] 这种"拥有路由决策权"带来的诊断能力提升，往往比直接的性能收益更具长期价值。
+Skipper 的能力来自过滤链架构，一致哈希、bounded load、fade-in 都是链上可组合的过滤器。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:19-19] 团队没有抛弃这套机制，而是把每个过滤器重写为库内组件。代表是 fade-in：Skipper 的概率预过滤器会把新 pod 预热成 fade 完成后未必服务的商品；N-ring 方案让每次扩容生成旧环的超集环，按 t^2.5 曲线 30 秒内独立淡入，pod 在所有环中位置相同，淡入期收到的流量恰好等于稳态将服务的流量，缓存只预热"对"的商品。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:112-131] 可复用判断：迁移共享基础设施要迁移的是机制语义而非部署位置。
 
-### 边缘流量与内部流量的分层治理
+### 负载信号的三次迭代
 
-Zalando 的架构决策体现了清晰的分层治理原则：边缘流量继续使用 Skipper（擅长 consistent-hash routing、bounded load protection、fade-in），内部高扇出流量迁移到 CSLB。^[raw/articles/zalando-client-side-load-balancing-million-rps.md] 这不是对 Skipper 的否定，而是对不同流量特征采用不同路由策略的工程判断。
+in-flight 是瞬时快照：分不清每秒跑完一千次 1ms 缓存命中的热缓存 pod 与堆着慢缺失的卡顿 pod，只能把 balance factor 压在 1.10。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:141-141] 第一次重试用吞吐量修正，却在缓存命中主导的负载下系统性高估：每秒一千次各 1ms 的请求实际并发只有约 1，walk 持续触发、命中率崩塌。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:155-157] 最终解引用 Little's Law：累计服务时长除以窗口得到占用率，首次画出就暴露 0.40-1.30 极差。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:143-145] 配合 150ms 滑窗、max(inflight, occupancy) 信号、延迟权重（5 倍封顶），占用率收紧到 0.60-0.90，balance factor 放松到 1.25，HPA 阈值 50%→65% CPU，pod 数减少超 25%。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:175-185] 信号正确性是分阶段杠杆：先看见真实分布，才谈得上放松保护。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:219-223]
 
-### 框架无关的 JVM 模块设计
+### 基线相对控制的类缺陷
 
-Zalando 将 CSLB 实现为独立的、无框架依赖的 JVM 模块，唯一依赖是一个零分配哈希库。^[raw/articles/zalando-client-side-load-balancing-million-rps.md] 这种设计使得模块可以在不同服务间复用，避免了框架耦合带来的版本锁定问题。对于基础设施组件，"最小依赖"原则是长期可维护性的关键。
+zone-affinity 试验中 DynamoDB 读从约 5 万暴涨到 40 万，肇事者恰是 bounded load，分母错了：全区域路由的合理基准是全局 pod 数，纯本地路由是本地 pod 数，淡入期两者都不是，本地 pod 合法地服务两个环的份额，用全局平均做分母时都"显得过载"。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:251-263] 这是一类可命名的缺陷："相对均值触发"的控制机制在系统被有意推离对称状态时会系统性误判——不对称是特性而非异常时，阈值必须跟随结构模型。同试验还暴露机制接缝问题：zone 淡入与扩容淡入叠加处的细微 bug 每次都以生产告警现形，团队最终暂停该特性。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:271-275] 两个各自正确的机制，接缝往往比机制本身更难。
+
+### 归属权的双向账本
+
+迁移把重试、超时、过载决策的所有权交还团队。最平庸的改变最有说服力：在出站错误日志记录目标 pod IP 与所在节点后，团队发现此前被当作噪声的节点级网络冻结——一个节点 2 秒产生 1909 个超时，入站出站同时中断、数秒自愈，既不是 Skipper 也不是应用层。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:287-293] 架构不再依赖这个答案：延迟加权信号让流量自动绕开冻结节点，FIFO 缓冲与 in-flight 硬顶防止冻结放大为重试风暴。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:295-297] 代价面：环可能过期、数百 pod 常驻 watch、读取需要独立 RBAC、lock-free 热路径的 CPU 成本归自己。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:305-309] 共享基础设施隐藏的是等价交换：用别人的运维换自己的不可见性。
+
+### 向高扇出 Agent 系统的迁移
+
+编排 agent 并行发起数十个工具/子代理调用时，完成时间同样由最慢一路决定，与 [[concepts/agentic-workflow-patterns|Agentic 工作流模式]] 的扇出编排是同一数学。可迁移点按强度排序：(1) 拥有路由决策权=拥有 telemetry：给每次工具调用记录目标端点与实例，把"模型慢还是工具慢"变成可判定问题，即 [[concepts/llm-observability-4-layer-model|LLM 可观测性四层模型]] 的基础设施层对应物，同源于"有些事故既不是 Skipper 也不是 PRAPI"的教训；^[raw/articles/zalando-client-side-load-balancing-million-rps.md:15-15] (2) 负载信号选占用率：Little's Law 与负载类型无关，适合延迟差异大的工具端点；(3) 十跳上限对应工具路由的"有界改道"，防止限流演变为全局重试风暴；(4) MoE 专家路由是同一问题的另一实例（[[entities/ultaep-moe-expert-load-balancing-300us]]）；(5) 最弱的是自建冲动：除非真处在单路径百万 RPS、共享跳百倍放大的边缘，否则不要自建。^[raw/articles/zalando-client-side-load-balancing-million-rps.md:321-323] 对多数编排场景，成熟网关加每调用 telemetry 是更优第一步；这与 [[entities/agent-as-distributed-system-three-stage-evolution-2026|Agent 即分布式系统]] 框架互相印证。
 
 ## 实践启示
 

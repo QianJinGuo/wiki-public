@@ -3,7 +3,7 @@
 
 title: "Kimi K2.6背后的Agent Database：Agent-native 时代的数据Infra竞争，跟过去30年有何不同"
 created: 2026-05-13
-updated: 2026-09-07
+updated: 2026-12-06
 type: entity
 tags: [agent, ai]
 sources:
@@ -92,6 +92,22 @@ Kimi 和 TiDB 的合作是模型厂商通过好的基础设施服务、快速高
 **核心洞察二：虚拟数据库界面是架构关键创新**。TiDB 没有试图优化单实例性能或增强多租户隔离，而是在逻辑层面引入"虚拟数据库"抽象，让 Agent 以为自己在用一个独立数据库，实际上底层是共享的分布式 KV 存储。这本质上是一个**软件定义的数据层**，通过逻辑隔离代替物理隔离，实现了成本数量级的下降。 ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md]
 **核心洞察三："one agent, one sandbox, one storage, one database"正在成为行业标准范式**。这与传统的"一个产品服务亿级用户"模式形成鲜明对比——Agent 时代的计算单元从"产品/应用"变成了"Agent + 配套的数据空间"。这意味着基础设施提供商需要重新思考他们的多租户模型、资源调度和计费模式。 ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md]
 **核心洞察四：上半场（模型能力）和下半场（Infra 稳定性）的竞争维度不同**。模型能力可以用 Scaling Laws 预测，但 Agent 交付结果的稳定性取决于 Infra——这篇文章实际上在说：**下半场的基础设施竞争，才刚刚开始**，而传统的数据库厂商（PingCAP）反而可能比纯云厂商更有优势，因为他们的分布式架构更容易演进到 Agent-native 场景。 ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md]
+
+### 虚拟数据库界面 vs "一沙箱一真实实例"：两种成本模型的正面交锋
+
+The architecture contrast is a clash of two cost models. The traditional serverless pattern binds every sandbox to a real database instance: instances get recycled on cool-down, 7×24 availability is structurally impossible — the article's reductio is "imagine tens of millions of Supabase instances" at Kimi-scale creation rates ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:51-54]. Supabase's per-agent Postgres and PostgreSQL multi-schema sharing fail from opposite ends: the first is O(agents) in instance count; the second saturates near the 10k-tenant mark without flow control, blast-radius control, or data isolation ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:25-27]. TiDB's answer severs the logical-database/physical-instance binding: a virtual database interface lets agents behave as if they own an independent database while the physical layer is an object-storage-backed distributed KV store handling visibility isolation and hot/cold tiering automatically ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:45-48]. In the extreme case the whole platform needs only one resident DB Session Gateway; every other resource turns elastic ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:46]. The cost curve stops being instance-count-bound and becomes storage-bound — the only shape that survives this creation rate ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:23].
+
+### 占位符式架构的产品含义：状态连续性本身就是特性
+
+A subtle but consequential claim: agents never experience instance recycling, sleep, or connection interruption ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:48,59]. In the sandbox-per-instance world, cool-down recycling is a lifecycle event agent code must anticipate — if provisioning takes minutes, the agent writes its own retry/poll/wait loops, a burden that belongs in infra ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:40]. The virtual interface inverts this: the "database" an agent holds never goes away because it never physically existed — only KV data plus a session gateway persist. Reliability becomes a property of the abstraction rather than of the instances beneath it. This is what the four simultaneous stress conditions demand: perpetual-online long-tail tenants, branching multi-version schema changes, unpredictable bursts, and second-scale create/destroy with agent-generated SQL ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:30-35]. Warm Pool + Scale-To-Zero is the provisioning half of the same philosophy: a fully prepared instance in one second ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:39].
+
+### Agent-native 存储的收敛：one agent, one sandbox, one storage, one database
+
+From twelve months advising AI agent teams on infra selection, the author reports commercial agent teams — Kimi included — converged on one paradigm: one agent, one sandbox, one storage, one database ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:61-65]. The unit of computation shifts from one product serving hundreds of millions of users to one user running tens or hundreds of agents, each with its own state and data ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:62-63]. The wider wiki corpus corroborates this: Alibaba Cloud's OpenSandbox, Tencent's CubeSandbox, and TiDB Cloud's agent-database ([[entities/tidb-cloud-agent-database]]) are tracked here, and the sandbox layer ([[concepts/agent-sandbox]]) is emerging as the standard execution unit — sandbox-plus-dedicated-state is a cross-vendor default, not a TiDB-specific bet. The economic consequence is a billing-unit change: providers must re-derive multi-tenant models, scheduling, and billing around per-agent data spaces.
+
+### 竞争位置重排：下半场属于谁
+
+The article closes with a competitive re-ordering ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:66-69]. The first half raced on model intelligence and reasoning length; the second is whether agent-delivered results run stably in front of real users — a property of infra, not scaling laws. First, the Kimi × TiDB partnership templates how model vendors buy infra capability instead of building it ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:69]. Second, the thirty-year single-point-performance race (TPS, latency, single-database capacity) ^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md:29] left distributed-KV vendors holding what the new track requires — shared elastic storage, scale-to-zero, logical isolation — while pure-cloud vendors' instance-per-tenant defaults fit the old track. If the four-condition track is where the market converges, incumbent advantage inverts: distributed-KV firms, not the largest clouds, start closest to the finish line.
 
 ## 实践启示
 1. **Agent-native 场景需要重新设计数据 Infra**：如果你正在构建 Agent 应用或平台，需要从一开始就假设每个 Agent（或每个用户- Agent 组合）需要独立的存储空间，而不是共享数据库。传统的多租户方案在租户规模上达不到 Agent 场景的要求。^[raw/articles/kimi-k2-tidb-agent-database-huangdongxu-20260513.md]

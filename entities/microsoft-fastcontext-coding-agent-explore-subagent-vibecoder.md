@@ -1,7 +1,7 @@
 ---
 title: "FastContext（微软开源 Coding Agent 仓库探索子代理）"
 created: 2026-06-18
-updated: 2026-09-10
+updated: 2026-12-10
 description: "微软开源的 Explore 子 Agent：Read/Glob/Grep 只读工具 + SFT/RL 训练，文件+行号 citation bundle，resolution +5.5/token -60.3%；开源 CLI 工程不成熟（串行 await、rg 硬编码、6/1 测试失败）"
 type: entity
 source: "[[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder]]"
@@ -108,15 +108,25 @@ review_category: practice
 
 ## 深度分析
 
-**"探索层单独建模"是编码 Agent 架构的关键分工**：FastContext 的核心洞察不是"更好的搜索工具"，而是将编码 Agent 的仓库探索能力从主 Agent 中分离出来，作为独立的、可训练的、可替换的组件。论文数据显示读文件+搜索占主 Agent 工具轮次的 56.2%、token 的 46.5%——这意味着主 Agent 近一半的计算资源花在了"找代码"上，而非"改代码"。将探索层分离后，主 Agent 可以专注于任务理解和代码修改 ^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]。
+### 探索成本的结构性占比：为什么"找代码"值得单独建模
 
-**只读工具边界的工程智慧**：FastContext 只暴露 Read、Glob、Grep 三个只读工具——不写代码、不跑测试。这种极端的功能约束有三个好处：(1) 安全性——子 Agent 不可能破坏代码库；(2) 可评估性——输出是结构化的 citation bundle（文件+行号），评估指标清晰；(3) 可替换性——任何能达到相同 citation 质量的模型都可以替换 FastContext ^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]。
+论文在 Mini-SWE-Agent 轨迹上的拆解值得认真对待：读文件与搜索合计占 56.2% 的工具轮次、46.5% 的主 Agent token；首次编辑前中位数还要经历 6 轮顺序探索、15.5 次探索工具调用。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md:21-23] 这组数字的含义不是"探索有点慢"，而是主 Agent 的算力分配严重失衡——近一半预算花在定位代码上，真正用于理解任务和修改代码的部分反而不是大头。更隐蔽的代价是历史污染：早期读进来的无关文件留在主 Agent 上下文里，之后每轮推理都背着这些噪声，错误定位会被放大成错误编辑。FastContext 的解法不是把搜索做得更快，而是把这段过程整段移出主 Agent 的历史，主 Agent 只接收最终证据。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]
 
-**"首次编辑前中位 6 轮顺序探索"揭示了当前编码 Agent 的效率瓶颈**：在首次编辑前，主 Agent 平均需要 6 轮顺序探索、15.5 次工具调用。FastContext 的 citation bundle 可以将这个过程压缩到 1-2 轮——主 Agent 直接获得"哪些文件、哪些行"的答案，而不是自己逐个探索 ^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]。
+### 只读三工具边界：安全、可评估、可替换的三重性质
 
-**工程成熟度不足是最大风险**：实体描述中提到的"串行 await、rg 硬编码、6/1 测试失败"暴露了开源项目的工程不成熟。这意味着 FastContext 目前更适合作为研究参考和架构灵感，而非直接用于生产环境。"上生产前必修 P0"清单（并发调度、路径沙箱、环境无关化、测试基线）是正确的工程优先级 ^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]。
+工具面收敛到 Read、Glob、Grep 三个只读操作，链路也极短：CLI 解析 `--query`，Agent loop 把系统提示词、查询、工具 schema 发给模型，有工具调用就执行，没有就输出含文件路径+行号范围的 `<final_answer>`。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md:29-33] 这种极端约束带来三重工程性质：其一，子 Agent 物理上不可能破坏代码库，写入风险被工具白名单直接消掉；其二，输出是结构化 citation，评估可以脱离端到端任务独立进行——文件级/行级 F1 正是为此设计的中间指标；其三，探索层成为可替换组件，任何能达到同等 citation 质量的模型都能顶上，不被某个具体模型锁定。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]
 
-**Resolution +5.5 / Token -60.3% 的数据含义**：这两个指标揭示了 FastContext 的核心价值——用更少的 token（-60.3%）获得更高的代码定位准确率（+5.5%）。这说明"专注的子 Agent + 结构化输出"比"通用主 Agent + 自由探索"更高效 ^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]。
+### 奖励设计的经济学：为什么"范围过宽"要被惩罚
+
+RL 阶段把参考 patch 解析成目标文件+行号集合，让模型真实进入工具环境探索，再按 citation 的文件级 F1 与行级 F1 给奖励；格式错、空输出、范围过宽都会被惩罚。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md:46-48] 这回应的是一个很实际的消费端问题：主 Agent 要的是"能直接窄读"的证据。citation 范围太宽，主 Agent 等于把探索噪声原样读回来，token 节省归零；范围太窄，则可能漏掉测试文件或调用点，把错误推迟到编辑阶段才暴露。文件级+行级双指标恰好对应两种失败模式——找错文件，以及找对文件但截错行。这不是学术化的奖励函数，而是把下游消费方的真实权衡（窄读成本 vs 召回率）直接编译进了训练信号。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]
+
+### SFT→RL 的能力分层：探索是可训练任务，且 RL 有真实增量
+
+SFT 用强参考模型生成探索轨迹，过滤后 2,954 条样本，覆盖三种能力：首轮广搜、多轮收敛、精确行号引用——先多方向撒网，看到观察后收敛，最终只交文件和行号。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md:39-44] 结果上 4B-RL 在多个设置优于或持平 4B-SFT，说明 RL 在 SFT 蒸馏出的行为先验之上仍有增量。这比数字本身更重要：仓库探索由此被证明不是只能靠 prompt 工程约束的涌现行为，而是一个输入输出明确、可用轨迹数据 SFT、可用 citation F1 做 RL 的标准可训练任务。照这个范式，团队可以把探索层换成专门训练的小模型，而不必重训主 Agent。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]
+
+### 研究骨架与生产现实：论文收益的上限取决于工程损耗
+
+端到端 resolution 最多 +5.5、主 Agent token 最多 -60.3%，但作者实测 commit `936c0052` 后的判断很清醒：开源 CLI 的 `ToolSet.call()` 对同一轮 tool calls 是 for 循环逐个 await（parallel 的 `create_task` 被注释掉），ripgrep 硬编码 `/usr/bin/rg`，测试 6 failed / 1 passed，README 提到的 `training/`、`serving/` 目录在 clone 里并不存在。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md:54-62] 这意味着论文数据是理想接入下的上限，实际收益取决于接入质量：作者建议包一层服务接口（输入 `repo_root`/`task`/`known_terms`/`budget`，输出结构化 citation bundle），而不是让主 Agent 随手 shell 调裸 CLI。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md:64-68] 同时适用一条明确的止损规则：先选 15–30 个任务描述不点名文件的真实 issue，只看首次编辑前 token、首次编辑命中率、最终通过率三个指标；前 15 个样本看不到改善，就停下来修 citation 质量或工程接入——继续穷举模型/prompt/benchmark 信息增益不高。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md:70-75] 换言之，这个项目当前最大的不确定性不在模型能力，而在工程损耗会不会吃掉论文收益——P0 清单（并发调度、路径沙箱、rg 环境无关化、测试基线）正是为压掉这部分损耗而列。^[raw/articles/microsoft-fastcontext-coding-agent-explore-subagent-vibecoder.md]
 
 ## 实践启示
 

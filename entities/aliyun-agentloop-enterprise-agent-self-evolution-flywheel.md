@@ -479,3 +479,10 @@ AgentLoop 离线实验平台直接部署在客户内网，解决云端平台无�
 **AgentCore 五条评估**：编排对不对、上下文有没有断、全程能不能回溯、高风险有没有人批、Token 花得值不值（三个落地场景：运维工单、GridAds 跨业务线、zMaticoo 多业务线编排）。**成效**：AI 覆盖核心执行类工作约一半、运营人均效率提升 40% 以上；目标任务执行闭环率 80%、运营提效覆盖 50% 以上。**经验**：智能体规模化的关键不只是模型强不强，而是**业务流程可协作、运行过程可观测、能力效果可评估、高风险动作可治理**。与本文档既有来源的关系：此前 15 个来源多为 AgentLoop 产品机制与能力侧（飞轮四环/Trace2Dataset/Agent-as-a-Judge/经验库），本来源补的是**客户侧中台组织形态与"AdClaw + AgentLoop"的分工**这一落地视角。^[raw/articles/yidian-ai-middle-platform-agentloop-case-aliyun-2026-10-23]
 
 → [[raw/articles/yidian-ai-middle-platform-agentloop-case-aliyun-2026-10-23|原文存档]]
+## SUPP 追加（2026-12-09 文同日入库）：AgentLoop 审计工程机制篇——三检查点+观察期纪律+脱敏保留标识
+
+[[raw/articles/aliyun-agentloop-audit-runtime-protection-sls-2026-12-09|企业敏感数据安全与 AgentLoop 审计]]（阿里云云原生 12-09，本实体/首来源 10-28 篇的同产品线姊妹篇：概念闭环→工程机制）补齐**可复用的工程纪律**：①**运行时防护三重约束**（时效性/证据完整性/准确性——"运行时暂时无法确认的影响，可以在审计中继续追查"）；②三检查点（UserPromptSubmit 拒误贴 Key/PreToolUse 拒调用——"同一工具也用于获准任务时，要看参数能否区分用途，否则一律拦截影响正常任务"/PostToolUse 替换返回再交模型）；③**规则上线四阶段**（历史回放预发布核"该拦的命中、获准的不误判"→观察期只记录不拦→启用→按误拦漏拦调整——与高德 Safe Autofix 权限阶梯、Anthropic 三态门禁 off/observe/enforce 同构）；④**脱敏保留定位标识**（[ACCESSKEY_MASKED] 替换值但保留会话调用关联；"两处记录只保留同类脱敏标记还需其他证据确认是同一份凭据"——脱敏与溯源的张力如实披露）；⑤双引擎研判（规则字段核对+语义理解任务经过；"用户明确要求违规且无例外，未执行也可判违规"）；⑥九 Agent 接入统一 GenAI 事件格式+子 Agent 委派关系关联主会话+部门视图组织维表。^[raw/articles/aliyun-agentloop-audit-runtime-protection-sls-2026-12-09.md]
+
+## SUPP 追加（2026-12-10 文同日入库）：AgentCore 纳管模式——三方式决策树与 Skill/MCP 资源治理
+
+[[raw/articles/aliyun-agentcore-agentmate-managed-attach-2026-12-10|Agent 纳管实践]]（阿里云云原生 12-10，同产品线 AgentCore+LoongSuite Pilot）补三点：①**三种运行方式决策树**（纳管=改任务接入不改运行位置["不必为接入协作先改造业务依赖"]/托管 Harness/**"若必须保留固定顺序的规则校验或定制状态管理，则看自定义代码而不是强行改写成提示词"**——把"不要用提示词承载确定性逻辑"原则写成产品选型规则）；②**Skill/MCP 公共资源治理**（Skill 正式版本=不可修改快照，固定版本/latest/自定义别名控制升级回退——**排查方法有明确版本依据**；MCP 按用户或 Agent 授权到工具粒度——"让诊断角色只使用查询能力，不开放变更类工具，平台授权不替代底层访问控制"；团队能说清"改了什么、谁在使用、何时切换"）；③**知识-记忆-会话三分复用**（"知识库回答规范是什么，记忆回答以前确认了什么，实时指标回答现在发生了什么——**三者要一起核对**，历史判断也要结合当前证据重新验证"）。AgentMate 值守三模块的克制（"告警关闭仍处预演阶段未上线"；"人工修正状态后规则不会改回去"）是本实体价值主线（过程可信/保留业务判断）的产品化表达。^[raw/articles/aliyun-agentcore-agentmate-managed-attach-2026-12-10.md]

@@ -1,7 +1,7 @@
 ---
 title: "Kitta：领域定制的 Code Review Agent（阿里云 × 龙蜥社区）"
 created: 2026-10-09
-updated: 2026-10-12
+updated: 2026-12-09
 type: entity
 tags: [code-review, agent, agentic-ci, domain-customization, kernel, harness-engineering, alibaba, openanolis]
 sources: [raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09]
@@ -41,21 +41,25 @@ AI 辅助编程普及后代码产出指数级增长但审查人力未同步扩�
 
 ## 深度分析
 
-### 定位：从"模型能力竞争"转向"组织能力竞争"
+### 从"模型内卷"到"组织资产"：质量增长函数的重新定位
 
-主流 Code Review 路线靠提升模型通用审查能力（更大上下文、更强误报治理）内卷，Kitta 把质量增长函数绑定在**项目级专家资产**上，解在模型之外。隔离复现一步是资产可信的关键：每条缺陷模式都要在真实评审历史中复现、经得起追问，使资产具备"证据"属性而非"启发式"属性——这也解释了为什么同一管线能跨六领域迁移：可复现的**提炼流程**比资产内容本身更通用。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md]
+主流 Code Review 路线的竞争维度是模型本身——更大的上下文窗口、更强的误报治理、更精细的提示词工程。Kitta 把质量增长函数绑定在**项目级专家资产**上，等于承认一个前提：通用模型的审查能力已接近边际收益递减，而项目语义（该仓库历史上的真实缺陷模式、社区流程约定）恰恰位于模型预训练分布之外。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:29-35] 管线中"隔离复现"一步是资产可信性的分水岭：每条缺陷模式必须在真实评审历史中复现、经得起追问，才能从"启发式猜测"升级为具有证据属性的资产。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:35] 六领域 17.0%–31.6% 的稳定提升进一步说明：真正可迁移的不是资产内容本身（内核锁语义无法用于云原生），而是**可复现的提炼流程**——同一管线把新领域的真实历史重新蒸馏成新资产。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:68-79] 这正是"让懂行从个人经验变成组织能力"的机制化表达，与 [[concepts/skill-engineering-principles]] 的资产化思路同构。
 
-### 回合补丁是领域特异性的试金石
+### 回合补丁：领域特异性的试金石
 
-把内核场景的攻坚点选在回合补丁完整性/一致性上，是把"领域性"落到通用模型无法自动解决的具体检查：上游依赖链追踪、Fixes 排查、基础/上下文/语义三层对比都依赖领域知识的组织方式，而非更强的基座模型。这为其他领域提供了方法论模板——先找到该领域"通用工具结构做不了"的高频审查动作，再围绕它沉淀流程与资产，而非泛泛接入通用 Agent。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md]
+把攻坚点选在回合（backport）补丁上，是方法论的关键落子。回合是下游内核社区的高频操作，其审查问题——适配是否正确、回合是否完整、有无遗漏上游后续修复——不是靠更强基座模型能自动解决的，而依赖领域知识的组织方式：上游依赖链追踪、Fixes 补丁排查、基础/上下文/语义三层对比。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:43-57] 值得注意的还有流水线第一阶段就做补丁分类：纯自研补丁不执行回合检查以避免不必要开销，检查范围跟随补丁性质收放——领域化不等于给所有补丁套上全套检查，成本意识内建在流程设计里。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:54] 对其他领域的模板意义因此很明确：先找到该领域"通用工具结构做不了"的高频审查动作，再围绕它沉淀流程与资产，而非泛泛接入通用 Agent。
 
-### 分层输出：自动化审查是在重新分配人的注意力
+### 注意力再分配：自动化审查的真实价值函数
 
-五阶段流水线的产出设计（结果分层输出、无问题不报告、仅 Critical 内联定位）表明其真实价值不是"替代审查"，而是**重新分配 Maintainer 注意力**——从逐行确认转向关键争议裁决。97% 门禁准确率与 62% 稳定合入率的组合暗示：衡量自动化审查的标准应是人的时间结构变化与合入节奏可预期性，而非拦截问题数量。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md]
+五阶段流水线的产出设计暴露了真实意图：规范检查无问题不报告，回合一致性结果分层输出，仅 Critical 问题内联定位到具体代码行——自动化审查不是"替代人审查"，而是**重新分配 Maintainer 注意力**：从逐行确认变更，转向关键争议裁决。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:55-58] 7 万+ 补丁、97% 门禁准确率、62% 稳定合入率的组合印证这一点：Kitta 给出意见后开发者直接依建议补依赖补丁或调整实现，Maintainer 反复追问回合的轮次被大幅压缩，开发者获得更快反馈与更可预期的合入节奏。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:60] 由此推出的度量标准是：评估审查 Agent 应看人的时间结构变化（追问轮次、采纳率、合入节奏可预期性），而非拦截问题数量——以单一召回率为优化目标会系统性误导迭代方向。
 
-### 数据飞轮的双重反馈回路
+### 双层反馈回路：审查系统同时是数据系统
 
-四类沉淀数据（Benchmark 数据集、思维链轨迹、偏好对齐、后续 Coding 动作）分别反哺基座模型的漏洞发现、指令跟随、对话与 Coding 能力——审查系统同时是一个数据系统，把"审计副产品"转化为训练资产。叠加在线离线协同进化，形成两层反馈：短期靠采纳率监控与阈值调整越用越准，长期靠基座模型升级抬升能力天花板。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md]
+数据飞轮给出第二层洞察：审查服务的四类副产品（专家标注 Benchmark 数据集、Agent 思维链轨迹、用户偏好对齐、用户后续 Coding 动作）分别反哺千问基座的漏洞发现、指令跟随、用户对话与跨语言 Coding/Debug 能力。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:83-88] 叠加在线离线协同进化——离线用验证样本做隔离评测、校准判断标准，在线基于意见有效性与采纳率监控做知识更新与阈值调整——形成双层回路：短期靠阈值与知识更新"越用越准"，长期靠基座模型升级抬升能力天花板。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:47-48] 这与 [[concepts/knowledge-base-output-flywheel]] 的"业务使用产生数据、数据反哺能力"结构一致：凡是长期运行的 Agent 服务，都应同时被设计为数据系统，审计副产品即是训练资产。
+
+### Benchmark 差距作为迭代信号：评测闭环而非直觉驱动
+
+评估体系的设计同样值得注意：LKML（真实 Reviewer 评审过程、问题分布均匀）、sashiko（单 commit—单 issue 精确对应）、龙蜥 Gitee 社区数据三类来源互补，再与 sashiko、review-prompts、qoder 等 SOTA 方案横向对比，把"特定缺陷类型/特定子系统"的差距直接转化为 Skill 迭代优先级。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:64] 六领域实测（内核 20.4%、编译器 24.4%、云原生 31.6%、AI 计算框架 21.7%、网络 19.8%、文件系统 17.0%）既是方法论通用性的证据，也是后续接入新 Skills/Benchmark 时持续回归的基线。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md:68-79] 这种"差距→优先级"的闭环与 [[concepts/agent-evaluation-benchmark-frameworks]] 的评测驱动开发一致；同属阿里体系的 [[entities/harness-skill-engineering-alibaba-practice]] 展示的 Skill 沉淀实践，可视为同一组织能力在通用 Agent 层的平行实现。
 
 ## 实践启示
 
@@ -69,3 +73,5 @@ AI 辅助编程普及后代码产出指数级增长但审查人力未同步扩�
 ## 与库内 Code Review 实践的关系
 
 与 [[entities/baidu-aicr-ai-code-review-ci-cd|百度网盘 FE AICR]]（通用 LLM 审查 + 误报治理，CI 准入视角）不同，Kitta 的核心增量是**领域化三步走**（专家资产 → 双轮定制 → 在线离线进化）与回合补丁完整性/一致性检查这一内核下游维护特有问题；与 [[entities/agentic-code-review-addyosmani|Agentic Code Review]]（Addy Osmani 趋势论：审查成为最高杠杆工程活动）互补——本文提供了生产级落地路径与量化验证。领域定制沉淀专家资产的组织化思路，与 [[entities/knowledge-base-construction|知识库构建方法论]] 的"入库质量决定上限"及 [[entities/jd-haibo-ai-knowledge-base-construction-jdtech-2026-09-24|京东海博知识库建设]] 的"知识编译前移到维护期"同构。^[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09.md]
+
+→ [[raw/articles/kitta-domain-customized-code-review-agent-aliyun-2026-10-09|原文存档]]

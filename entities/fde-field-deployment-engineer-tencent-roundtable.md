@@ -250,3 +250,7 @@ B 端 AI 产品采用"边交付边生长"模式：先基于理解最深的业务
 ## SUPP 追加（2026-12-04 文同日入库）：一文搞懂企业 AI 架构：Ontology + LLM Wiki + Markd
 
 [[raw/articles/jiazhuan-ontology-llmwiki-markdown-harness-fde-stack-2026-12-04|一文搞懂企业 AI 架构：Ontology + LLM Wiki + Markdown-first + AI Agent + Harness + FDE]]（架构师带你玩转AI，c=6）：FDE 域（FDE 职责五件+产品化检验'第二客户复用率'与六件套定位——FDE 是交付方式非软件组件）。v×c=48。
+
+## SUPP 追加（2026-12-08 文同日入库）：Anthropic FDE 官方 5 阶段 13 步——从想法到生产的完整方法论
+
+[[raw/articles/agihunt-anthropic-fde-13-steps-idea-to-production-2026-12-07|Anthropic FDE 企业 Agent 落地 13 步]]（AGI Hunt 全文翻译 Anthropic Notes from the Field，Abby Sticha 执笔）是本实体 FDE 方法论主线的**官方完整版**——本实体首来源（腾讯圆桌）从一线视角谈 FDE 角色，此篇给整套可复制流程。与首来源互补的**九个机制级增量**：①agent-shaped 两道检查点四去向（Build/Delay/Redirect/Backlog；技术五问+商业五问含**补偿性控制**——分层控制使漏一道检查错误也不进最终输出；"团队做了个 Agent 等规则写下来才发现工作完全是确定性的"=最常见失败）；②准备度清单即进度风险清单（"第一天就启动权限申请/环境开通/安全架构评审——耗时可能比构建还长"）；③**ARD 第一天就写**（草稿空白=会议议程，"比开放式访谈更能用好专家一小时"）；④验收标准在构建前与签批方书面商定后**锁定**（"一条不断移动的验收线正是上线延期的常见原因"；"验收线是门槛并非天花板"）；⑤**生产快照+一一对应 mock MCP server 做评测集**（"评测数据离生产越近越好"；SME 精力留给标错与反馈——反馈再由一个 Agent 转成提示词/skill 修改建议，**每次纠正变成一条新评测案例**）；⑥评测集六规则（冻结输入/匹配生产比例/**保留理由不只保留标签**/版本化锁定/**留出集防适配评测集而非任务**/敏感数据约定）；⑦hillclimb 四步的**先聚类再打补丁**（"先修最常见失败模式而非最新个别案例"）与"修 Agent 同时也修正标准答案"（政策更新案例）；⑧生产影子模式=hillclimb 的延续（"尽早进影子模式，减少甚至不再需要在快照上 hillclimb"）；⑨上线两种失败模式（**没有唯一决策人**/运营没准备好）与维护双职责（衡量+与 SOP 同步——SME 决定写回 SOP"对员工和对 Agent 都更清晰"；**"有了评测套件，模型升级就是例行改动"**）。收尾：**"可重复的流程和 Agent 一样有价值"**。^[raw/articles/agihunt-anthropic-fde-13-steps-idea-to-production-2026-12-07.md]

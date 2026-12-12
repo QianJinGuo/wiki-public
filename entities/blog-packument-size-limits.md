@@ -2,7 +2,7 @@
 
 title: "Why Drizzle ORM couldn't publish new releases on NPM for a month | vlt /vōlt/"
 created: 2026-06-26
-updated: 2026-11-25
+updated: 2026-12-12
 type: entity
 tags: [article]
 source: "[[raw/articles/blog-packument-size-limits]]"
@@ -102,17 +102,26 @@ So, running that same curl command on our mirror only has Drizzle at **1.7 MiB**
 
 ## 深度分析
 
-### Packument 的累积式设计
-NPM 早期构建于 CouchDB 文档存储之上，为了让 CLI 一次拿到包的全部版本元数据，设计出 packument——一个聚合了每个已发布版本 manifest 的巨型 JSON 文档^[raw/articles/blog-packument-size-limits.md:40-48]。所有非 lockfile 的全新安装都要完整下载它^[raw/articles/blog-packument-size-limits.md:52]，包的历史越"重"，全体用户的安装成本越高。Drizzle 单版本 manifest 因大量 ESM exports 达到 131 KB^[raw/articles/blog-packument-size-limits.md:32-36]，按此规模约 763 个版本即触顶 100 MB。
+### An append-only aggregate inherited from CouchDB
 
-### 100 MB 限制的合理性与刚性
-上限本身有正当理由：packument 会被各类工具 JSON.parse()，也需要防滥用^[raw/articles/blog-packument-size-limits.md:52]。问题在刚性：NPM 的 72 小时 unpublish 政策禁止删除旧版本，作者失去自我清理能力^[raw/articles/blog-packument-size-limits.md:56-58]；而 Drizzle 从 git commit 自动发布 snapshot 的做法进一步加速触顶^[raw/articles/blog-packument-size-limits.md:52-54]，最终只能求助人手不足的 NPM 团队人工删除^[raw/articles/blog-packument-size-limits.md:58-60]。
+npm was originally built on CouchDB, a document store without the query machinery of a relational database, so the CLI needed a single document holding metadata for every published version of a package — the packument^[raw/articles/blog-packument-size-limits.md:40-42]. The registry keeps one such aggregate JSON document per package and appends each new version's manifest to it, permanently^[raw/articles/blog-packument-size-limits.md:44]. The design buys client simplicity (one GET resolves the full version list, dist-tags and deprecation state) at the cost of a document that grows monotonically with the package's history, and the cost is not paid by the publisher who created it: every fresh install — anything not served from a lockfile — downloads the entire packument, forever, for every consumer^[raw/articles/blog-packument-size-limits.md:52]. React, with 2,841 versions, sits at a tolerable 6 MB only because the registry strips some fields before aggregation while keeping every exports entry^[raw/articles/blog-packument-size-limits.md:48]. Drizzle sits at the other extreme: a 131 KB per-release manifest, among the largest the author had seen, because of its unusually fine-grained ESM exports^[raw/articles/blog-packument-size-limits.md:36]. Packument growth is therefore multiplicative in two independent levers — per-version manifest size and per-history version count — and Drizzle pushed both at once.
 
-### 治理路径的三层分解
-文章给出的对策可分三层：发布方自律（不发布 dev build，它们永久推高每次全新安装的体积^[raw/articles/blog-packument-size-limits.md:70-72]）；监控（用 curl+wc 定期检测 packument 大小，触顶前主动干预^[raw/articles/blog-packument-size-limits.md:62-66]）；注册表侧重构（vlt 镜像用 allow-list 只保留安装所需条目，把 Drizzle packument 从 61 MiB 压到 1.7 MiB^[raw/articles/blog-packument-size-limits.md:88-90]）。最根本的是第三层：客户端声明所需版本范围、服务端按需返回，可经向后兼容的 query parameter 实现^[raw/articles/blog-packument-size-limits.md:80-84]。
+### The arithmetic of a slow-burn outage
 
-### 自动化发布的放大效应
-当版本发布从人工决策变成 CI 默认动作，累积速率就脱离人的直觉——这正是 [[concepts/harness-engineering-framework|Harness Engineering]] 所说"自动化管道必须为系统性资源上限设预算"的典型案例。它与 [[entities/npm-supply-chain-compromise-postmortem|npm 供应链事故]] 同属 npm 注册表生态的系统性风险，只是表现形式从安全转向容量^[raw/articles/blog-packument-size-limits.md:52-54]。
+The 100 MB cap (measured pre-compression) converts directly into a hard release budget: at 131 KB per release, roughly 763 versions exhaust the account^[raw/articles/blog-packument-size-limits.md:54]. What made Drizzle burn through it quickly was not one bad decision but a rate change: it had started publishing snapshot releases straight from git commits, so version issuance decoupled from human release judgment and ran at CI speed^[raw/articles/blog-packument-size-limits.md:54]. Failures of this class are easy to miss because the signal arrives late and far from the cause: the refusal surfaces at `npm publish`, months after the decisions that set the burn rate (export granularity, snapshot policy), and reads as a registry outage rather than a self-inflicted budget overrun. The article's own numbers make the budget legible in advance — packument size is a one-line `curl | wc -c` away^[raw/articles/blog-packument-size-limits.md:64-66] — so the real failure mode was not ignorance of the limit but the absence of any monitoring or budgeting for it.
+
+### Irreversibility by policy, remediation by favor
+
+The historical escape hatch was deletion: prune old or uninteresting versions and keep publishing. npm's unpublish policy now forbids deleting versions more than 72 hours after publication, a rule adopted for security and ecosystem stability^[raw/articles/blog-packument-size-limits.md:58]. Combined with the append-only packument, this turns a package into a strictly append-only structure: authors can add versions but can never subtract, so packument size is not merely monotonically increasing but unmanageable — no self-service path to shrink it exists. The only remaining lever was asking the npm team at GitHub — described in the article as small and understaffed — to delete versions on Drizzle's behalf, and that human-in-the-loop remediation took a while^[raw/articles/blog-packument-size-limits.md:60]; the publish freeze announced on June 4th ended only when npm support purged the unused older versions^[raw/articles/blog-packument-size-limits.md:18], roughly a month later by the article's own framing. The structural lesson: the unpublish policy, justified at the ecosystem level, silently centralized remediation into a single bottleneck team, so recovery latency scaled with npm's support capacity rather than with the affected project's urgency.
+
+### The limit is legitimate; the protocol is the defect
+
+Nothing in the article argues against the cap itself: packuments get passed to JSON.parse by all kinds of tooling, are downloaded constantly, and a ceiling is a reasonable abuse guard^[raw/articles/blog-packument-size-limits.md:52]. The defect sits one level up, in the protocol: the registry API offers no way for a client to say which versions it actually needs, so the server must ship the entire history to satisfy even a single-pin install. The proposed fix is a backwards-compatible query parameter letting clients declare stable-only or a version range, so the server returns only eligible versions and fresh-install bandwidth collapses accordingly^[raw/articles/blog-packument-size-limits.md:80-82]. vlt's own mirror quantifies how much fat a smarter server can cut: by allow-listing only fields known to be needed for installs, Drizzle's packument drops from 61 MiB on npmjs to 1.7 MiB^[raw/articles/blog-packument-size-limits.md:88-90] — a ~97% reduction suggesting most of the aggregate is dead weight from the install path's point of view.
+
+### Automation multiplies; budgets must be explicit
+
+The generalizable failure: once publishing becomes a default CI action rather than a deliberate release decision, the accumulation rate escapes human intuition while the resource it consumes — registry storage that every future install must re-download — remains finite and fixed. This is the [[concepts/harness-engineering-framework|Harness Engineering]] position that automated pipelines must budget systemic resource ceilings, not only execution time, and it sits in the same family as the [[entities/npm-supply-chain-compromise-postmortem|npm supply chain compromise postmortem]]: both are failures of npm's centralized registry infrastructure that propagate ecosystem-wide, differing only in class — capacity here, security there. The preventive posture follows from the arithmetic: keep dev and snapshot builds out of the main registry, since they tax every future fresh install permanently^[raw/articles/blog-packument-size-limits.md:70-72] and belong on alternative registries instead^[raw/articles/blog-packument-size-limits.md:74]; watch total packument size proactively so intervention happens before maxing out^[raw/articles/blog-packument-size-limits.md:76]; and treat headroom (100 MB minus current size, divided by per-release cost) as an explicit budget whose burn rate is alertable in the release pipeline, exactly like CI minutes or disk quota.
+
 
 ## 实践启示
 1. 不要把 dev/snapshot build 发布到主 registry——它们永久计入每次全新安装的下载量^[raw/articles/blog-packument-size-limits.md:70-72]。

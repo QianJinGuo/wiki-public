@@ -1,7 +1,7 @@
 ---
 title: "PluginRSI：把 harness 拆成插件，让自进化能「攒零件」"
 created: 2026-11-03
-updated: 2026-11-03
+updated: 2026-12-13
 type: entity
 tags: [pluginrsi, harness-evolution, plugins, plugin-library, recombination, swa-bench, terminal-bench, cross-model-transfer, ustc, meituan]
 sources:
@@ -9,7 +9,8 @@ sources:
 confidence: 0.85
 provenance_state: extracted
 review_value: 8
-review_confidence: 6
+review_confidence: 8
+score_validated: 2026-12-13
 ---
 
 # PluginRSI：把 harness 拆成插件，让自进化能「攒零件」

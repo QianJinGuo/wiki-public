@@ -3,7 +3,7 @@
 title: "ICML 2026 | PRISM: Parallel Residual Iterative Sequence Model"
 description: "腾讯广告+北大提出 PRISM：在线性 O(n) 下实现 TTT 级别多步 rank-L 深度写入，吞吐量比 TTT 快 174 倍，匹配 TTT 质量且超越 GDN/Transformer"
 created: 2026-06-11
-updated: 2026-09-07
+updated: 2026-12-10
 type: entity
 tags: [icml-2026, linear-attention, gdn, ttt, parallel-scan, sequence-model, memory-writing, mixed-architecture, recommendation, tencent-ad-tech, peka, residual-iteration, rank-l]
 sources: [raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model]
@@ -129,21 +129,29 @@ PRISM 结构"基础迭代 + low rank 旁路"与 LoRA 形式相似——启发了
 
 ## 深度分析
 
-**1. 高表达力与串行是同一根因的两面——PRISM 找到了解耦路径** ^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md]
+### 1. 同根诊断的工程化：三重串行，逐项破解
 
-TTT-MLP 的"步长 × 残差 × 方向"多步迭代带来高表达力，但方向与残差的同步耦合使 step 间必须串行执行。PRISM 的核心贡献是发现：方向和残差可以解耦——方向通过 anchor 预计算（可并行），残差通过 GELU preconditioner 线性化（闭合式单步计算）。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:77-78] 这将同一算法的表达力与并行性分离，为 SSM/线性注意力的深度迭代开辟了新方向。
+TTT-MLP 的表达力来自「步长 × 残差 × 方向」的多步迭代结构，而这份表达力的每一分都以权重逐步更新为代价：方向每步变化、残差逐步递减，恰恰也是它们把计算锁死在串行里。原文据此把笼统的「TTT 慢」拆解为三层串行——遗忘/写入耦合（A）、残差需要读取前一 token 的精确状态（B）、以及最核心的步内方向-残差耦合（C），问题由此从单体性能难题变成三个可分别攻击的子问题。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:47-54]
 
-**2. 174 倍吞吐量提升验证了"串行是瓶颈根源"的诊断** ^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md]
+PRISM 的应对是对症下药而非整体加速：对 A，遗忘项保持与 GDN 完全一致，把全部非线性关进写入项内；对 B，用 ShortConv 计算的局部历史状态充当 anchor 替代全局 S，所有 token 的迭代得以同时启动，并直接复用 Mamba 现成的 scan kernel；对 C，anchor 是预先给定的统计量，L 个方向一次并行算出，GELU 非线性被吸收进 preconditioner，残差迭代退化为存在闭合式的 element-wise 线性递推。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:71-73] ^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:77-78] 解耦的实质，是把「必须读最新状态」的依赖替换成「读一个预先算好的近似」——串行随之消失，而迭代结构本身原样保留。
 
-TTT 慢 174 倍的根本原因不是 FLOPs，而是 HBM↔SRAM 搬运次数从 O(n) 退化到 O(n²)。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:43-43] PRISM 在消除 step 间串行的同时保持 TTT 级别的 rank-L 表达力，吞吐量与 GDN 同级——这验证了"串行是 TTT 速度瓶颈"这一诊断的准确性。
+### 2. 174 倍差距的本质是访存而非算力
 
-**3. 混合架构不是过渡方案，而是长序列模型的终态架构** ^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md]
+Parallel scan 有明确前提：递推系数只依赖当前输入、不依赖累积状态。满足前提时，N 步串行可改写为结合律运算，以 O(log N) 深度并行完成；TTT 的每步梯度却依赖当前权重，前提被打破，每个 token 只能串行跑完整个梯度内循环。代价并不体现在 FLOPs，而在 HBM↔SRAM 搬运次数从 O(n) 恶化到 O(n²)。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:33-33] ^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:43-43] 由此得到一个判断改进是否有意义的先验：序列模型在 GPU 上的真实成本由访存主导，先看方案是否恢复或保持了 scan 可用性，再谈算力。
 
-PRISM 用 ShortConv 计算局部 anchor，短卷积窗口只覆盖 3-4 token，跨数千步长程依赖近似质量必然下降。穿插 Transformer 层后，后者充当"全局精确历史状态计算器"补偿 anchor 误差。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:113-115] 这不是工程妥协，而是有限背包（O(n) 高速 + 压缩）与无限背包（精确长程检索）在架构层面的自然互补。
+吞吐量表是这一诊断的干净验证：PRISM 57.3K tok/s 与 GDN 57.2K 同级，TTT 仅 0.34K，快 174 倍；同时在 Amazon 三个数据集的 H@200 上匹配乃至超过 TTT，并领先 GDN 1-2 个百分点。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:90-98] 恢复 scan 资格即换回 GDN 级速度，rank-L 表达力并未折损——在该框架内，速度与表达力不再是对立选项。
 
-**4. LoRA 形式类比揭示了参数高效微调的新方向** ^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md]
+### 3. 消融揭示 rank-L 的真实价值：精确长程检索
 
-PRISM 的"基础迭代 + low rank 旁路"结构与 LoRA 形式完全对应：冻结基础迭代叠加 PRISM 残差旁路，第一步退化为原模型标准写入（不破坏预训练知识），且闭合式计算不增加训练时间。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:119-119] 这为线性注意力/SSM 模型的参数高效微调提供了新的理论基础。
+信息量最大的是消融：L=1 单步 solver 的训练 PPL 几乎追平完整版，Avg ACC 却下跌 2.9 个百分点——多步深写对 next-token prediction 几乎没有贡献，其价值集中在精确长程检索上。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:106-106] 这为实践者提供了评估口径：判断是否值得引入深写机制，应看检索/回忆型指标而非困惑度。Shared-K 消融则显示 solver 若复用 GDN 的 base key 会退化 1.5 个百分点，说明 L 个 learned 方向构成独立的方向空间，并非基础方向的精修微调。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:107-107]
+
+深写收益同样外溢到推荐域之外：在 SlimPajama 2B、130M 参数的语言建模设定下，PRISM 于 WikiText PPL、LAMBADA PPL 与 9 项 Zero-Shot 平均准确率上全部最优，领先 GDN 3.2 个百分点。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:100-102] 「写入前思考」是架构级增益，不依赖推荐场景的特殊性。
+
+### 4. 终态是混合架构，LoRA 是顺带得到的微调接口
+
+ShortConv anchor 的窗口只覆盖最近 3-4 个 token，跨数千步的长程依赖近似质量必然衰减——有限背包终究有限。穿插少量 Transformer 层后，attention（见 [[concepts/transformer-architecture|Transformer 架构]]）充当全局、非线性、精确的历史状态计算器，补偿 anchor 的长程误差；换言之，此处的 Transformer 不是遗留组件，而是局部 anchor 的全局升级版。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:113-113] ^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:115-115] 这也为 Jamba、Zamba、Griffin 等最强长序列模型集体收敛到混合架构给出了解释：O(n) 高速处理与精确长程检索在架构层面互补，与 [[entities/olmo-hybrid-gdn-wave-2026|Olmo Hybrid 与 GDN 混合浪潮]] 记录的工业趋势相互印证。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:117-117]
+
+「基础迭代 + low rank 旁路」的形式与 LoRA 同构，顺带得到一个面向存量模型的微调接口：冻结基础迭代，只在写入支路挂 PRISM 式残差旁路——第一步退化为原模型的标准写入（不破坏预训练知识），计算保持闭合式（不增加训练时间），恰好满足参数高效与不损害原模型能力这两个 LoRA 关键要求。^[raw/articles/icml-2026-prism-parallel-residual-iterative-sequence-model.md:121-121] PRISM 因此不只是新架构，也是已有线性注意力/SSM 检查点的参数高效改造路径。
 
 ## 实践启示
 

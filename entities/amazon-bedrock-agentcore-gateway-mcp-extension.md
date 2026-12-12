@@ -2,7 +2,7 @@
 
 title: "Extending MCP support for Amazon Bedrock AgentCore Gateway"
 created: 2026-06-02
-updated: 2026-09-07
+updated: 2026-12-06
 type: entity
 tags: [agent, aws, bedrock, mcp, agentcore, tool-schema]
 sources: [raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway, raw/articles/how-agentcore-gateway-supports-the-mcp-2026-07-28-spec]
@@ -171,20 +171,20 @@ MCP 2026-07-28 对 Agent 系统架构的影响：无状态化使 MCP 服务器�
 
 ## 深度分析
 
-### 1. AgentCore Gateway：AWS 的 Agent 通信基础设施
-Amazon Bedrock AgentCore Gateway 是 AWS 为 AI agent 提供的统一通信层——解决的核心问题是"agent 如何安全、可靠地调用外部工具和数据源"。MCP（Model Context Protocol）扩展使 Gateway 成为 agent 的标准工具总线。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md]
+### 1. 列表模式的双轨治理:缓存应答与按身份实时转发
+AgentCore Gateway 把「目录从哪里来」从固定实现变成一对治理选项。默认列表(default)模式下,网关在 CreateGatewayTarget / UpdateGatewayTarget 时调用后端 MCP server 完成发现并写入缓存,SynchronizeGatewayTargets 提供显式刷新;此后 tools/list、prompts/list、resources/list 一律由缓存直接应答,真正落到后端的只有 tools/call、prompts/get、resources/read 三类 invoke 操作。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:34]动态列表(dynamic)模式则把发现推迟到请求时:list 调用带着终端用户的身份实时转发,让权限感知的服务器——只向经理暴露 approve_expense、只向医疗客户暴露 HIPAA 合规工具——保留服务端访问控制,同时仍经由统一网关入口。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:42-44]这一分工有明确代价:动态目标的能力不进网关索引,list 响应被分页拆散,语义工具搜索(semantic tool search)也因此不可用。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:46]因此这是治理架构决策而非功能开关:集中缓存换取统一视图与集中式 FGAC(经 AgentCore Policy 或 Lambda 响应拦截器按租户身份过滤能力,例如把租户限制在只读工具),实时转发换取服务端自主的个性化目录。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:48]
 
-### 2. MCP 作为 Agent 工具标准的价值
-MCP 正在成为 AI agent 工具调用的事实标准——Anthropic 提出、OpenAI 采纳、AWS 集成。AgentCore Gateway 的 MCP 扩展意味着 AWS 生态的 agent 可以通过统一协议访问任何 MCP 兼容工具。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md]
+### 2. 有状态能力栈的三层依赖:流式 → 会话 → 人工介入
+流式、会话、人工介入不是平级的功能清单,而是一条依赖链:流式是会话的传输层前提,会话是人工介入(elicitation)的注册前提。流式侧,客户端发送 Accept: text/event-stream 时网关打开 SSE 流,实时转发进度通知、日志消息与最终结果;只发 Accept: application/json 的旧客户端继续收到单一 JSON 响应,完全向后兼容。启用 enableResponseStreaming 后响应拦截器行为改变:必须用 gatewayResponse 的 isStreamingResponse 字段区分两种响应,且拦截器不再被 notifications/progress、notifications/message 与 ping 事件触发。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:56-58]HTTP 状态码由流中第一个事件决定,中途错误只能以 SSE 帧内的 JSON-RPC 错误对象送达;认证失败、限流这类流前错误仍是标准 JSON-RPC 错误响应。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:69]会话侧,首个 initialize 请求签发 Mcp-Session-Id 响应头,超时可在 15 分钟到 8 小时之间配置(默认 1 小时);会话绑定到从授权上下文推导的用户身份——OAuth 入口取 JWT、AWS_IAM 入口取 IAM 凭证——同一会话内所有请求必须同源,缺失会话头的请求返回 HTTP 400,过期或不存在的会话返回 HTTP 404。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:73-75] ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:86]实现上,会话 ID 持久化在托管存储;同一会话内首次调用某目标时才建立连接、代客户端协商能力并保存目标侧会话标识,后续调用复用该映射,避免重复初始化开销。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:88]elicitation 在此之上提供 form、URL、URL 异常三种模式,并以能力协商收口:只有客户端在初始化时声明支持,网关才向下游声明支持,单会话还允许多人介入请求并发挂起。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:96] ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:100]运维约束同样具体:人工介入超时受网关连接超时约束;连接中断后不支持续接该次工具调用,只能重试原始 tools/call;pass-through 仅对 MCP 目标生效。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:102]
 
-### 3. Gateway 模式的安全优势
-Gateway 模式（所有工具调用通过统一网关）比直连模式（agent 直接调用工具）有显著安全优势：集中式认证、审计、限流、策略执行。与 [[agent-security-three-step-sequence-harness-governance-identity-crewai]] 的治理层对齐。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md]
+### 3. OAuth 2.0 OBO 三跳令牌交换:零信任链的令牌经济学
+委托认证的关键设计是「逐跳收窄受众、全程保留用户」。MCP 客户端以 aud: gw 的 JWT A 认证到网关;网关调用下游 MCP server 时,经 AgentCore Identity 把 JWT A 换成 aud: mcp 的 JWT B;后者再访问更下游 API 时,用 GetResourceOAuth2Token 取 aud: api 的 JWT C。每一跳都携带原始用户身份(sub: X),下游服务可做逐用户细粒度授权而不触发新的同意流。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:106-108]AgentCore Identity 是整条链的中央令牌代理:OAuth 凭证与客户端密钥存入安全令牌库,网关与 MCP server 都不直接持有;服务间认证用 AWS 工作负载身份替代长期密钥;协议上同时支持标准令牌交换 RFC 8693 与 JWT 授权许可 RFC 7523。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:110]这与 [[entities/aws-bedrock-agentcore-identity-security|AgentCore Identity 安全机制]]描述的身份平面互为表里:网关把「谁能调用工具」的策略判定与「以谁的身份调用」的凭证判定分离到两个中心化平面。
 
-### 4. 多 agent 系统的工具共享
-Gateway 使多个 agent 可以安全共享工具集——不同 agent 有不同权限，但工具注册和发现通过统一网关。这解决了多 agent 系统中"工具发现和权限管理"的规模化问题。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md]
+### 4. 安全边界的两面性:治理收口与未校验资源 URI 的新攻击面
+中心化既是护栏也是放大器。收口侧,资源型策略(RBP)控制谁能调用网关(例如限制在 VPC 内),服务控制策略(SCP)约束网关在组织内的维护方式,PrivateLink 让控制面与数据面流量都留在 VPC 边界内,集中化应用与身份日志承载审计合规;Lambda 拦截器承载细粒度访问控制、清洗与自定义授权,AgentCore Policy(Preview)则在中心平面提供围绕工具的确定性策略强制。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:22-26]但同一份原文明确警告了反向攻击面:tools 与 prompts 以 targetName___ 前缀隔离命名空间,资源 URI 却不带前缀、由下游目标原样透传,网关既不校验也不清洗——被攻陷的 MCP server 可以返回指向内网端点或本地文件路径的 URI;调用方必须在跟进之前自行校验与清洗,且不得自动抓取或渲染不可信目标的 URI。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:36] ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:38]这正是企业 MCP 安全讨论(参见 [[entities/ai-gateways-vs-mcp-gateways-what-security-teams-need-to-know|AI 网关与 MCP 网关安全对比]])把「网关内能力一致性」列为一级风险的原因:前缀约定覆盖工具与提示词、独独漏掉资源,是协议集成层最典型的缝隙。
 
-### 5. 厂商锁定风险
-AgentCore Gateway 深度绑定 AWS 生态（IAM 认证、Lambda 执行、S3 存储）——迁移成本高。组织需要评估"统一管理的便利性"vs"多云/本地部署的灵活性"。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md]
+### 5. 生态位:从工具目录到企业 MCP 总线,与 2026-07-28 规范的衔接
+把六项新能力放回实体正文第二来源(MCP 2026-07-28 规范更新,细节来自该独立来源)的脉络,网关的演进方向清晰:工具、提示词、资源三类原语全部成为一等公民,经完整方法集(tools/list、prompts/get、resources/read、resources/templates/list 等)在统一端点暴露;流式、会话、elicitation 补齐无状态 RPC 之上的有状态交互层;令牌交换补齐跨系统信任层——一条可增量采纳的企业 MCP 总线形态成形。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:32]原文结论把定位说得直白:无自定义会话存储、无手搓流式基础设施、无共享服务账号凭证,MCP server 专注业务逻辑,发现、流式、状态、身份与策略由网关集中治理。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:114]已把 MCP server 跑在网关之后的企业,不改既有 Gateway 与目标配置即可增量采纳这些能力。 ^[raw/articles/extending-mcp-support-for-amazon-bedrock-agentcore-gateway.md:116]在 wiki 语境中,它与 [[concepts/model-context-protocol-mcp|MCP 协议概念页]]、规范侧的 [[entities/mcp-2026-07-28-stateless-extensions-ema|MCP 2026-07-28 无状态扩展]]与 [[entities/extending-mcp-support-for-amazon-bedrock-agentcore-gateway|同源实体]]构成「协议演进 → 网关承载」的完整链路;对 [[entities/agentcore-harness|AgentCore Harness]] 这类执行框架,这些能力意味着工具调用循环可把重试、审批与身份传递下沉到基础设施层。
 
 ## 实践启示
 

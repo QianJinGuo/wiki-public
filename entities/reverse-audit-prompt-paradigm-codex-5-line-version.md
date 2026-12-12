@@ -1,7 +1,7 @@
 ---
 title: "反向审计 Prompt 范式 — 从 VB 50 行 Codex 自我蒸馏到 5 行核心"
 created: 2026-06-11
-updated: 2026-09-10
+updated: 2026-12-12
 type: entity
 tags: [prompt-engineering, reverse-audit, codex, vaibhav-srivastav, openai, codex-skills, codex-subagent, codex-chronicle, codex-memories, agents.md, skill-description, trigger-words, producer-receipts, worker-boundary, paradigm-shift, agent-self-evaluation, xiaohei, ai-native-software-engineering]
 sources: [raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt]
@@ -13,6 +13,8 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+
+# 反向审计 Prompt 范式 — 从 VB 50 行 Codex 自我蒸馏到 5 行核心
 
 ## 概述
 
@@ -221,24 +223,27 @@ PARTIAL_SUCCESS - 5 个公司榜单已加证据，2 个图表未答业务问题
 4. **跑出来的 patch 文案必须人类筛一道**——作者实测 60% 直接可用 / 30% 改 1-2 词 / 10% 完全 agent 脑补的触发词（"我从来没说过这种话，但它觉得我会说"）^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md]
 
 ## 深度分析
+### 范式判别：跑空不是 prompt 失效，是"激活对象"缺位
 
-### 核心观点：反向审计是范式转换，不是 prompt 优化
+作者实测的跑空里有个细节：Codex 回答并不敷衍——每条候选都配了证据描述和置信度评分，但推荐的全是他已有的 skill，Codex 只字未提它们的存在，只是把 30 天里的高频关键词用 skill / subagent / automation 三种框架重新打包了一遍。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:19-21] 这说明跑空不是模型能力问题——大模型不会拒绝任何看似合理的 prompt，无论前置如何，它总能产出一份"看起来在审计，其实只是关键词重新分类"的清单。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:29-33] 真正缺的是被激活的对象：VB prompt 在 OpenAI 圈能打，是因为 skills、sessions、memories、Chronicle、AGENTS.md 五件套已在 Codex 内部建好；^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:149] 中文圈复制的是字面，没复制"agent 应该会反过来看自己"这个潜在假设。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:224] 这与 CoT 的教训同构：prompt 只是激活器不是能力源，repo 里没有的链路，喊破喉咙也喊不出来。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:151]
 
-传统 prompt 工程的有效性建立在"我对自己要什么很清楚"这个假设上；当 agent 链路足够长（有 worker/skill/reviewer/validator），你就不再清楚每一层"应该要什么"了。**反向审计 prompt 激活的不是模型的新能力，而是 repo 里已经存在但长期被忽视的能力链路**——VB prompt 在 OpenAI 圈子能跑通，是因为他们的 Codex 已经把 skills/sessions/memories/Chronicle/AGENTS.md 五件套建好；中文圈复制 prompt 但没复制链路，自然跑空。 ^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md]
+### 三条前置的递进结构：坐标系 → 触发信号 → 证据流
 
-### 技术要点：3 条前置缺失是架构问题，不是配置问题
+三条前置缺失不是并列的 checklist，而是一条证据链的三个层级。第一层是坐标系：AGENTS.md 的 worker 边界给 agent 提供"角色"维度——有它，Codex 才能看出"47 次任务里 12 次本应 reviewer 介入但没介入"这种结构性缺位；没有它，蒸馏结果只剩"都是写文档""都是改测试"这类表面相似性。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:58-60] 第二层是触发信号：Codex 初始只读 skill 的 name、description 和路径，且初始列表有约 8000 字符的上下文预算，skill 一多 description 会被压缩甚至省略——触发完全押在它上面。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:66] 这直接架空了"extend existing instead of duplicating"的假设：一半 skill 长着"A skill for X tasks"式废话 description 时，Codex 根本看不见它们，只能当作不存在地开一份新候选。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:92-94] 第三层是证据流：sessions、Memories、Chronicle 是 Codex 自动写的，"证据默认存在"只在纯 Codex 语境里成立；自定义 worker/reviewer/validator/handoff 链路 Codex 一概看不见，而很多人手里这套链路根本没在写结构化回执。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:100-104] 没有回执，agent 只能看到"这件事发生过几次"，看不到"这件事每次都有同样的瑕疵"。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:135]
 
-worker 边界、skill description 触发词、producer 链路回执——这三条缺失任何一条都会让 prompt 退化成"关键词分类器"，而且它们是**递进依赖关系**： ^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md]
+修复成本也不对称：AGENTS.md 和 skill description 是一次性投入，producer 链路写回执却要求执行链路每次任务都坚持写，是三条里最难补的——应最早动工。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:137]
 
-- AGENTS.md 没有 worker 边界 → Codex 做蒸馏时没有"角色"维度可用，只能看到任务表面的相似性，看不到结构性的缺位
-- skill description 没有触发词 → Codex 根本看不见这些 skill 的存在，给出的"重复工作流候选"里会大量出现已有 skill 在跑但 Codex 不知道的项目
-- producer 链路没写结构化回执 → 只能看到"这件事发生过几次"，看不到"这件事每次都有同样的瑕疵"
+### 砍三留一的蒸馏逻辑：5 行版本为什么是"另一个 prompt"
 
-这三条里最难补的是第 3 条——前两条是一次性投入，**producer 链路写回执是每一次任务都要做的事**。 ^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md]
+把 50 行砍到 5 行，本质是逐段识别"哪些指令依赖作者语境的默认前置"。前 1/3 证据来源声明在 VB 语境里必要，因为 Codex 不知道你有 Chronicle；在你自己的 repo 里路径是你直接指的，冗余。中 1/3 判断标准的功能是让 Codex 自主决定什么值得 package——而反向审计里"要不要建"是读者看完报告后自己做的决定权，不该外包给 agent。后 1/3 产出格式把创建动作交给 agent 收口，5 行版本则把"创建"交还人类、agent 只负责诊断。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:173-177] 三段全删后留下的是唯一不依赖内部前置的东西：反向扫描产物、回执、validator 记录并回答三个问题。所以 5 行版本不是简化版，是另一个 prompt——专门解决"我手里有一堆 skill 但我不知道哪些在裸跑"。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:179] 蒸馏方法论：压缩 prompt 的单位不是字数而是语境假设——每删一段，先问"这段依赖的默认前置在我 repo 里存在吗"。
 
-### 实践价值：5 行骨架版的核心价值是暴露问题而不是生成方案
+### 失败模式的不对称性：响亮失败优于静默失败
 
-5 行反向审计版本和 VB 50 行版本的**失败模式完全不同**：VB 是"看起来跑了，其实是凑数"；5 行版本是"直接跑不出来，agent 会明确告诉你没有证据可看"。**后者其实更友好**——它主动暴露 producer 链路问题，而不是用一份漂亮的清单帮你盖住。patch 文案 60% 直接可用 / 30% 改 1-2 词 / 10% 完全 agent 脑补（"我从来没说过这种话，但它觉得我会说"）这一经验值，是人类必须参与 review 的根本原因。 ^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md]
+两个 prompt 最关键的差异在失败方式。VB 50 行版的失败是静默的："看起来跑了，其实是凑数"——形式完整的清单掩盖了前置缺失。5 行版的失败是响亮的："直接跑不出来，agent 会明确告诉你没有证据可看"——后者更友好，因为它主动暴露 producer 链路有问题，而不是帮你盖住。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:192] 硬约束同源：30 天任务里只有 README 和 git log 时，没有任何 validator 评分、status 字段或失败标记，agent 能看到的最多是 commit 信息。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:208] 跑通后的质量分布：实测 patch 文案约 60% 直接可用、30% 改 1-2 词、10% 是 agent 脑补的触发词——人类筛一道不能省，否则只是把一个不准的 description 换成另一个不准的。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:212] 与 reviewer 的分工：reviewer 是单任务实时检查站，5 行版本是跨任务事后诊断，判断永远晚一拍；但当成"reviewer 规则是否覆盖所有该覆盖失败模式"的体检工具刚好对位。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:210]
+
+### 边界与开放问题：agent 自评还剩什么没解决
+
+作者给范式转换画了界线："prompt 写得越好 agent 越聪明"在单轮交互里非常有效，但 agent 链路长起来后边际收益快速衰减——更精巧的 prompt 补救不了没有 worker 边界的 AGENTS.md、description 稀烂的 skill 库，更不能从不写回执的 producer 链路里凭空读出问题。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:218] 5 行版本的定位因此是过渡工具：等 skill、AGENTS.md、回执链路都齐了，VB 的 50 行才真正发挥威力；在那之前 5 行够用。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:226] agent 自评还有三个未解问题：自评频率多高、自评和 reviewer 怎么切割职责、自评产出的 patch 要不要再过一层人类 review。^[raw/articles/ai-native-software-engineering-codex-reverse-audit-5-line-prompt.md:228] 结合 60/30/10 的实测比例，本文的立场是"半自动化"——诊断交给 agent，判断和落盘留在人类手里。
 
 ---
 

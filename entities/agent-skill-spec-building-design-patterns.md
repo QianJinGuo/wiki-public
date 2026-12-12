@@ -2,7 +2,7 @@
 title: "Agent Skill 规范、构建与设计模式"
 type: entity
 created: 2026-07-02
-updated: 2026-09-29
+updated: 2026-12-10
 tags: [agent, skill, specification, design-patterns, anthropic, google-adk, skill-creator]
 rating: v7c7
 sources:
@@ -89,8 +89,6 @@ Vercel 发布的开放、厂商中立标准，为 Skill + MCP server 提供统�
 - **小而有意**：v1 只聚焦两种组件类型（Agent Skills + MCP servers），其余由 Technical Steering Committee 后续扩展^[raw/articles/vercel-agent-plugins-skill-mcp-packaging-2026.md]
 - **与 SKILL.md 标准的关系**：本文档 21-25 行的 Anthropic SKILL.md 格式（scripts/references/assets）与 Agent Plugins 的 `skills/summarize/{SKILL.md,scripts,references}` 目录结构直接兼容——打包标准复用而非替换 Skill 规范^[raw/articles/vercel-agent-plugins-skill-mcp-packaging-2026.md]
 
-→ [[raw/articles/vercel-agent-plugins-skill-mcp-packaging-2026|第 2 来源原文存档]]
-
 → [[raw/articles/agent-skill-spec-building-design-patterns|原文存档]]
 
 ---
@@ -105,6 +103,24 @@ Vercel 发布的开放、厂商中立标准，为 Skill + MCP server 提供统�
 **第三层：评估链是把 Skill 当软件工程做的关键。** Skill-Creator 的 Grader→Comparator→Analyzer 三 Agent 链，本质是把 ML 的"泛化而非过拟合"纪律迁移到 Prompt Engineering：不为测试用例针对性改 Skill、双盲比较、事后揭盲归因。这与 [[entities/agent-skill-writing-advanced|Skill 高级写作]]、[[entities/agent-skill-writing-evaluation|Skill 评估]] 形成方法闭环——写作产出 Skill，评估链决定 Skill 是否值得保留。
 
 跨来源的张力点也值得记录：Anthropic 路线假设单客户端内的最佳实践（Skill-Creator、评估链都是客户端内工具），而 Agent Plugins 路线假设组件要在五个以上客户端间流转（ChatGPT/Codex、Cursor、Copilot、Kiro、VS Code）。前者优化深度，后者优化可移植性；v1 明确"小而有意"，把 commands/hooks/agents 留在客户端侧，就是在两种张力之间划的最小可行边界^[raw/articles/vercel-agent-plugins-skill-mcp-packaging-2026.md]。
+
+### 规范结构：必需面最小化，复杂度下沉到可选目录
+
+摘要给 Skill 的定义是一条边界声明而非功能罗列：Skill ≠ Prompt，它是围绕任务、工具、流程和输出边界的结构化行为设计，是可复用的 Prompt 增强包。落盘形态上只有 SKILL.md（YAML 元数据 + Markdown 指令）是必需件，scripts/、references/、assets/ 三个目录全部可选，分别承接可执行脚本、按需参考文档与模板资源。这个切法本身就是设计决策：一个 Skill 的最低合法形态只是带元数据的单个 Markdown 文件，用不到的能力不产生结构成本，复杂度由需要它的 Skill 自行下沉进可选目录——规范用"必需/可选"的分界替安装方守住了最小负担。 ^[raw/articles/agent-skill-spec-building-design-patterns.md:15-24]
+
+### 渐进式披露：加载经济学是设计空间的约束函数
+
+三层加载机制把 UI/UX 的渐进式信息披露搬进上下文管理，按时间点切分 Token 成本：L1 目录层（name + description）会话启动时常驻，每个约 50-100 tokens；L2 指令层（完整 SKILL.md body）激活时才加载，建议压在 5000 tokens 以内；L3 资源层（scripts/references/assets）由指令按需引用。收益可线性累积：装 20 个 Skill，初始加载仅 1000-2000 tokens，上下文占用约降九成。 ^[raw/articles/agent-skill-spec-building-design-patterns.md:26-32]
+
+触发机制与加载机制互为因果：是否激活完全由模型自行判断任务与 description 是否匹配，没有关键词硬编码。由此推出全文最关键的一条工程纪律——description 只描述触发条件，绝不总结工作流程；一旦把流程写进 description，Agent 会照着它直接执行，L2 正文永远不会被读到，整个按需加载的经济学随之失效。 ^[raw/articles/agent-skill-spec-building-design-patterns.md:34-36]
+
+### 构建方法论：泛化、解释、抽取三条反过拟合纪律
+
+Skill-Creator 把 ML 纪律迁移进 Prompt Engineering，三句话各有明确的反模式指向：泛化而非过拟合，不为测试用例做针对性修改，防止 Skill 退化成 case 库；解释"为什么"而非堆砌"必须"，LLM 有足够好的心智理论，理由比命令更可迁移；Agent 反复写同类辅助脚本时立即抽取进 scripts/ 直接调用——重复是抽取的信号，不是容忍的理由。生命周期从需求捕获、编写、并行 A/B 测试，经评估评审到迭代改进与优化发布构成闭环；评估环节由 Grader（评分）、Comparator（盲比较）、Analyzer（揭盲归因）三个专职 Agent 链式完成，把"这个 Skill 是否值得保留"变成可测量、可归因的判断。 ^[raw/articles/agent-skill-spec-building-design-patterns.md:38-47]
+
+### 设计模式：五种交互形状与一条组合逻辑
+
+Google ADK 的五个模式回答的是"Skill 与任务之间的交互形状"：Tool Wrapper 让 SKILL.md 保持最薄、只指向 references/ 按需加载；Generator 用模板加风格指南并主动提问；Reviewer 把"查什么"与"怎么查"分离、解释 WHY 而非 WHAT；Inversion 翻转交互、先采访用户收集需求再动手；Pipeline 强制多步顺序、明确输入输出与通过条件、禁止跳步。摘要末尾的三条总结——Skill 是结构化行为设计、渐进式加载解决上下文膨胀、description 是触发关键——恰好把规范结构、加载机制、触发机制三条主线压成一个最小完备集：整份规范给自己写的总结，用的正是它要求 Skill 作者用的同一种压缩手法。 ^[raw/articles/agent-skill-spec-building-design-patterns.md:49-54] ^[raw/articles/agent-skill-spec-building-design-patterns.md:56-59]
 
 ## 实践启示
 

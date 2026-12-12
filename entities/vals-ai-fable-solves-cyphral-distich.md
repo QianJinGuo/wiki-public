@@ -1,7 +1,7 @@
 ---
 title: "Claude Fable 5.1 Solves the Cyphral Distich"
 created: 2026-09-22
-updated: 2026-11-14
+updated: 2026-12-10
 type: entity
 tags: [agent, case-study, cryptography]
 sources: [raw/articles/vals-ai-fable-solves-cyphral-distich]
@@ -28,19 +28,27 @@ vals.ai 发布的开放任务实验：给 Claude Fable 5.1 一个开放式目标
 
 ### 密钥藏在语境里：外部映射假设的集体盲区
 
-几百年的人类破解史都卡在同一个隐含假设上：密钥必须是某种独立于文本的映射表（数字→字母/词）。而 Urquhart 的设计恰恰相反——密钥是载体文本自身，数字只是坐标。模型胜出的关键动作不是更强的密码分析，而是回到原始文献语境：注意到密码紧挨着 32 篇 Proquiritations 印刷，且作者本人刻意强调"32"这个数。这提示 agent 式解题的优势之一是不带先入之见，能对"线索就在现场"保持开放，而不是套用领域内的标准工具箱。
+几百年的人类破解史都卡在同一个隐含假设上。密码自 1899 年在《Notes and Queries》上被列为公开难题起^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:17]，历代尝试者用的都是频率分析、替换、同音替换这类标准工具^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:18]，而所有这些方法背后共享一个前提：密钥必须是某种独立于文本的映射表（数字→字母/词），需要从文本之外重建。作者点破了这一集体盲区——"大多数历史尝试假设密钥是外部的……但密钥根本不是外部密码字母表，密钥就是这本书本身"^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:24]。
+
+而 Urquhart 的设计恰恰相反：密钥是载体文本自身，数字只是坐标——第 i 个数字指向第 i 篇 Proquiritation，用作词索引取首字母^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:25]。模型胜出的关键动作不是更强的密码分析，而是回到原始文献语境：注意到密码紧挨着 32 篇 Proquiritations 印刷^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:20]，且 Urquhart 本人刻意强调"没有哪个数比三十二更合适"^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:21]，再叠加密码附诗对"honest reader"许诺"心之所愿"^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:22]。32 篇祷文、第一行 32 个数字、第二行 32 个数字、"wishes"——四个信号在印刷页面上互相咬合^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:23]。这提示 agent 式解题的优势之一是不带先入之见：它没有继承密码学社区几百年积累的"密钥必在外部"的范式惯性，能对"线索就在现场"保持开放，而不是套用领域内的标准工具箱。
 
 ### 自验证设计是长程任务的隐形脚手架
 
-解出的结果自带多重校验：行数、字母数、押韵结构都符合"distich"的承诺，明文是皇家祈祷文，历史人物设定完全自洽。这意味着 agent 无需外部裁判就能确认自己对了——这与 [[concepts/verifier-paradox|Verifier Paradox]] 描述的"可验证性决定 agent 任务可行性"高度一致。作者刻意筛选"能快速验证答案"的密码，正是把验证器内建进了任务本身；Octastich 的 231/275 精确命中率统计也是同样的思路——用分布证据而非单点直觉来支撑结论。
+解出的结果自带多重校验，几乎不需要外部裁判：44 分钟、176k tokens、零人工干预^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:19]之后，得到的明文每行恰好 32 个字母、以 "and / land" 押韵成联，与"distich"（两行诗）的承诺一致；内容是写给 Charles II 的保王党祈祷文，与 Urquhart 的政治立场完全自洽^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:26]。这与 [[concepts/verifier-paradox|Verifier Paradox]] 描述的"可验证性决定 agent 任务可行性"高度一致——真正的验证器被 Urquhart 内建进了 370 年前的任务本身。
+
+更大的 Octastich 战果同样靠分布证据而非单点直觉支撑：《The Jewel》(1652) 全书恰好 284 个编号页，密码含 285 个数字，第 k 个数字索引第 k 页^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:29]；275 个可读位置中 231 个是精确首现命中，其余 44 个偏差 1–3 词且可归因于页首连字符词、转录差异、希腊语短语等已识别原因^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:29]。"绝大多数位置精确命中 + 少数偏差有系统性解释"这种统计形态，比任何单点断言都更接近科学论证。作者在任务约束里刻意排除"可能支持多个合理答案、无法快速验证"的密码^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:40]，正是把这一逻辑前置于选题阶段。
 
 ### 开放任务中的问题选择能力
 
-作者给出的是目标而非路径，模型花时间浏览候选问题库，"知道问题何时不动、该止损"。作者明确表示其他前沿模型未必解不开，差距在于快速识别出哪个问题异常可解。这种"选题嗅觉"是长程自主 agent 与求解器式 agent 的分水岭：价值不在单点智力，而在把有限的 token 预算押在可解的问题上，与 [[entities/ai-agent-rli-benchmark-fable5-gpt55-comparison-2026|RLI 基准中 Fable 5.1 的评测表现]]反映的能力画像相互印证。
+作者的引导方式极简：只给一个目标（解开未解密码）、一些鼓励（让模型去看 Fable 解过的数学难题，暗示这类问题应该更容易）、以及"创造性思考"的提醒^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:39]。两条约束都是排除性的：避开已有解法或多解的密码，避开 Kryptos K4 这类 CIA 级人力已重注投入、当前模型短期无望的难题^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:41]。值得注意的是作者此前数月里试遍了各家前沿模型，没有一家产出经过验证的解答^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:38]——但作者同时明确表示，线索其实极简单，其他前沿模型未必解不开，Fable 5.1 的过人之处在于**快速识别出这个问题异常可解**^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:43]。
 
-### 子任务委托与外部资源核查
+模型花时间浏览候选问题库，"知道何时该停、知道问题何时不动"，一旦找到这个问题，几乎立刻注意到那条关键线索^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:42]。这种"选题嗅觉"是长程自主 agent 与求解器式 agent 的分水岭：价值不在单点智力，而在把有限的 token 预算押在可解的问题上——线索简单与否和"能否意识到它简单"是两回事，与 [[entities/ai-agent-rli-benchmark-fable5-gpt55-comparison-2026|RLI 基准中 Fable 5.1 的评测表现]]反映的能力画像相互印证。作者由此把结论外推：模型能解的不只是数学，还有历史悬案、被遗忘的猜想、档案谜题^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:44]。
 
-Octastich 阶段的一个细节：需要确认 1652 年《The Jewel》是否存在无版权页图时，作者提到"a subagent checked Google Books, HathiTrust, IA, NLS"——agent 主动派出子 agent 并行核查多个档案库，并得出"该贴缺页、需实物或 1983 年 Jack & Lyall  edition 确认"的诚实结论。这种"无法即时验证就明确标注边界"的行为，是 [[concepts/subagent-spawning-pattern|子 agent 委托模式]]在真实研究任务中的自然运用，也展示了 [[concepts/long-running-agent-architecture|长程 agent 架构]]中保留不确定性记录的价值。
+### 子任务委托、边界诚实与验证工件
+
+Octastich 阶段有一个最能说明 agent 工作方式的细节：解码中出现 ±1 页偏移和 9 个无法还原的字母，需要确认 1652 年《The Jewel》是否存在免费页面图像时，"一个 subagent 检查了 Google Books、HathiTrust、IA、NLS"——agent 主动派出子 agent 并行核查多个档案库，确认 octastick 所在的末帖 TCP 藏本恰好缺页，于是诚实地下结论：确认这些位置需要实物或 1983 年 Jack & Lyall 版本^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:35]。这是 [[concepts/subagent-spawning-pattern|子 agent 委托模式]]在真实研究任务中的自然运用。
+
+同样值得注意的是不确定性的处置方式：第 5 行解出 CONERTHTO，9 个字母中 8 个是精确命中、确实就是 TCP 文本给出的结果，但作者试遍页移、掉字、误印、字典格等假设后仍得不出英文，最终标注为"要么 Urquhart 笔误要么该行数字误印"，而同行的其余部分确定可读^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:33]。这种"无法即时验证就明确标注边界、不强行圆谎"的行为，展示了 [[concepts/long-running-agent-architecture|长程 agent 架构]]中保留不确定性记录的价值。最后，交付物不是一段叙述而是可复现的证据链：逐位置对照脚本、页码解析器、分析工具、状态文档全部随解附上^[raw/articles/vals-ai-fable-solves-cyphral-distich.md:36]，让后人（或未来的 agent）可以独立重跑验证。
 
 ## 实践启示
 

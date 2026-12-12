@@ -2,7 +2,7 @@
 
 title: "Claude Code 七种自定义方法：官方全景指南"
 created: 2026-06-26
-updated: 2026-09-07
+updated: 2026-12-11
 type: entity
 tags: [claude-code, customization, claude-md, rules, skills, subagents, hooks, output-styles, system-prompt, anthropic, harness]
 sources: [raw/articles/claude-code-seven-customization-methods-anthropic-official]
@@ -107,25 +107,27 @@ All API handlers must validate input with Zod before processing.
 
 ## 深度分析
 
-### 上下文成本是自定义方法选择的核心约束
+### 自定义强度是一道逐级升迁的阶梯，而非并列的选项单
 
-Claude Code 七种自定义方法的本质区别在于**上下文成本模型**：CLAUDE.md 根目录每行都消耗 token，技能按需加载，钩子完全绕过压缩，输出风格永不压缩。这意味着选择自定义方法不仅是"功能匹配"问题，更是"token 预算分配"问题。在长会话中，根目录 CLAUDE.md 过长会挤占实际编码所需的上下文空间^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:24-33]。
+七种方法表面上平铺罗列，实际构成一条按介入深度逐级上升的阶梯：CLAUDE.md 是零门槛的默认层，一行静态文本就常驻生效；当纯文本不够用时，规则引入了触发条件和匹配机制；当指令膨胀成多步流程时，技能提供按需加载的封装单元；当中间过程本身会污染主对话时，子智能体提供整个上下文窗口的隔离；当需要不依赖模型自觉的硬保证时，钩子在生命周期事件上强制执行。官方"快速建议"一节其实就是这张阶梯的使用说明——每条建议的句式都是"你在低层做了高层该做的事，请上移一级" ^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:65-69]。
 
-### "事实 vs 流程 vs 护栏"的三层分类法
+升迁时机的判据也藏在同一节里：CLAUDE.md 中出现"每次 X 都要 Y"，说明需要的是自动化而不是记忆；出现几十行流程，说明需要的是封装而不是常驻；出现"绝不要做 X"，说明需要的是护栏而不是提示。阶梯每上一级都多付一种代价——配置复杂度、维护成本、调试难度——也都多换回一种保证。停在低层不是省事，而是用最贵的载体承载最不适合它的内容。
 
-官方给出的核心原则——"CLAUDE.md 保存事实，不保存流程和护栏"——实际上定义了自定义方法的三层分类法：事实（构建命令、目录布局）放 CLAUDE.md，流程（部署、发布检查清单）放技能，护栏（绝不要做的事）放钩子+权限。这个分类法解决了开发者最常见的困惑："这段指令应该放在哪里？"^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md]。
+### 作用域是贯穿七种方法的语义与安全轴线
 
-### 子智能体的隔离价值不仅是上下文卫生
+对比表里最容易被当作细节忽略的列是作用域，但它同时决定语义与权限两个正交问题。规则的价值几乎完全由 paths 决定：未限定作用域的规则在机制上等同 CLAUDE.md，始终加载、始终计费；限定到路径后，规则变成"相关文件被触碰时才注入"的语义化约束，精确性和上下文效率同时达标。文件级约束（"migrations 只能追加"这类）天然适合带 paths 的规则形式 ^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:13-14]。
 
-子智能体在独立上下文窗口中运行，只返回最终摘要。这不仅是上下文卫生（避免污染主会话），更是**认知隔离**——子智能体可以大胆探索、试错、回滚，不影响主会话的决策状态。深度搜索、日志分析、依赖审计等"侧任务"天然适合子智能体，因为它们的中间过程对主任务没有价值^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:65-69]。
+另一条轴线是项目级与用户级的分野：所有基于文件的方法都有用户级对应物。项目级文件只应保存团队共识和特定代码库的偏好，个人口味必须下沉到用户级本地文件，否则一个成员的格式习惯会通过仓库强加给所有人 ^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:71-73]。这已经进入安全语义：护栏类配置由管理员通过托管设置部署、不能被用户本地配置覆盖，作用域因此不只是"指令何时生效"的问题，更是"谁有权决定指令"的问题。这与 [[entities/claude-code-governance-soft-rules|软规则与硬约束的治理框架]] 形成直接呼应。
 
-### 钩子是"确定性自动化"的唯一可靠路径
+### 确定性是一个梯度，硬保证与软权重各有其位
 
-Claude Code 中，钩子是唯一能保证"确定性触发、确定性执行"的自定义方法。CLAUDE.md 中的"每次 X，都要 Y"依赖 LLM 的指令遵循能力，而钩子通过退出码 2 拒绝工具调用是硬性的。对于安全护栏（阻止危险命令）和质量门控（lint 检查），钩子比 CLAUDE.md 中的软规则可靠得多^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md]。
+"钩子=确定性"并不精确。钩子确实都被确定性触发，但五类之中只有 command、HTTP、mcp_tool 三类确定性执行，prompt 和 agent 两类仍借助 Claude 的判断 ^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:37-43]。真正不可协商的是执行端的硬约束：PreToolUse 钩子能用退出码 2 直接拒绝工具调用，这是全系统唯一不依赖模型同意的否决机制。
 
-### 输出风格的"权重最高"是双刃剑
+与硬端相对，输出风格占据软端的最大权重：它注入系统提示词、指令遵循度最高，却仍是概率性影响，且自定义会整体替换默认风格、静默丢弃变更范围界定与安全问题处理等默认行为——杠杆越长，误用的爆炸半径越大 ^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:45-53]。追加系统提示词则是最温和的旋钮，即便如此，指令越多、相互冲突越多，遵循度越低 ^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:55-61]。由此得出一条分配原则：要求"必须发生"的规则应尽量放到梯度硬端，允许"大体如此"的偏好放在软端；把护栏写成软指令，等于把确定性外包给概率。
 
-输出风格位于系统提示词中，指令遵循权重最高——但自定义输出风格会替换默认输出风格，丢弃所有默认指令。这意味着开发者在自定义输出风格时，必须手动重新包含变更范围界定、代码注释规范、安全问题处理等默认行为，否则会意外丢失这些保护。 ^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md]
+### 200 行预算是上下文经济学的边际约束
+
+七种方法各自持有不同的成本模型：根目录 CLAUDE.md 每一轮都付租金；子目录文件按触碰计费；规则按匹配计费；技能按调用计费，压缩时在共享预算内重注入、最早调用的先被逐出 ^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:17-23]；子智能体在独立窗口里花钱，主会话只接收最终摘要 ^[raw/articles/claude-code-seven-customization-methods-anthropic-official.md:24-33]；钩子的配置位于主上下文之外，几乎是零租客。200 行预算因此不是经验主义的迷信，而是边际成本纪律——根目录文件是系统里最昂贵的地段，它的每一行都全程常驻；升迁阶梯的存在意义，正是把内容从这块 premium 地段搬到按需付费的低层。底层注入机制的差异在 [[entities/claude-code-skills-mcp-rules-source-analysis|源码级对比]] 中有更细的刻画。
 
 ## 实践启示
 

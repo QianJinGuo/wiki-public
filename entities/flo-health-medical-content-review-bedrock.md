@@ -1,7 +1,7 @@
 ---
 title: Scaling medical content review at Flo Health with Amazon Bedrock
 created: 2026-07-24
-updated: 2026-09-07
+updated: 2026-12-10
 type: entity
 tags: [ai, llm, aws, bedrock, health, content-review]
 sources: [raw/articles/flo-health-medical-content-review-bedrock]
@@ -50,31 +50,21 @@ Flo Health 的内容管道采用 MACROS 模式——将长文本拆分为可管�
 
 ## 深度分析
 
-### AI 在高信任度领域的边界设计哲学
+### 三层验证的机制拆解：AI 负责预标注，人类握有终审权
 
-Flo Health 案例展示了一个关键洞察：在医疗等高信任度领域，AI 系统设计的核心不是"实现自动化"，而是"设计人机协作的接口"。三层验证体系（内部指南 → 外部来源 → 人类终审）实际上构建了一个**递进式信任链**——AI 在前两层提供效率和覆盖面，人类在最后一层掌握最终决策权。这种设计比端到端自动化更能适应医疗场景的复杂性，因为医学知识本身就在不断演进，任何静态规则集都无法覆盖所有边缘情况。^[raw/articles/flo-health-medical-content-review-bedrock.md]
+生产实现的三层验证不是三个并列的检查器，而是一条逐层降低人力成本的流水线：第一层用内部医疗指南的既定规则扫描内容、标记潜在问题并给出修正建议；第二层与可信外部医学来源交叉验证——循证临床决策工具、同行评审期刊、监管机构出版物；第三层医疗专家在流线化界面中终审，界面高亮每处内容应用了哪些规则、并直接链接相关来源。两个容易被忽略的机制细节：其一，AI 预筛查把专家的起点从"空白页"变成"预标注文档"，需要专家注意的段落已被圈出、初步合规检查已经跑完；其二，系统把每次生成实际引用的来源清单持久化在内容旁边，专家可以直接验证引用而无需手动检索。审核时间缩短 60% 的真正来源，是"找证据"这个最耗时环节被前置自动化，而不是 AI 替专家做了判断。^[raw/articles/flo-health-medical-content-review-bedrock.md:29-33] 沿工作流拆开看，这套设计覆盖三个阶段：起草前的智能预筛（标记待验证的医疗声明）、写作中的实时反馈（医疗准确性、风格合规、引用要求在送达专家前就被发现）、以及增强版专家评审——专家聚焦于验证 AI 洞察和需要人类判断的复杂医学细节。^[raw/articles/flo-health-medical-content-review-bedrock.md:115-121]
 
+### 失败模式与工程对策：幻觉、规则冲突、格式漂移
 
-### 多 Judge 架构的模块化价值
+医疗内容场景对通用 LLM 暴露三类典型失败模式，Flo 对每一类都给出了工程化对策。幻觉——模型生成没有任何事实依据的医疗信息——用 RAG 加来源强制来防御：推理时只从 S3 知识库语义检索相关指南、规则和医学知识注入上下文，叠加第三方可信医学来源，使每个论断都可回溯（参见 [[concepts/rag-retrieval-augmented-generation|RAG]]）。^[raw/articles/flo-health-medical-content-review-bedrock.md:25-25] ^[raw/articles/flo-health-medical-content-review-bedrock.md:77-79] 规则冲突随项目规模出现：规则集膨胀后规则之间互相矛盾，模型难以正确排序优先级；团队实测结论是用具体示例（few-shot）展示"我们实际的意思"，比陈述"要做什么、避免什么"更能显著减少错误——这是 [[concepts/prompt-engineering-fundamentals|prompt 工程]] 中"示例优于规则"的一次生产级验证。^[raw/articles/flo-health-medical-content-review-bedrock.md:109-111] 格式漂移表现为 JSON 括号结构容易产生无效输出，YAML 的缩进式结构容错性更好、调试更容易；Bedrock 后来推出的结构化输出把格式约束从 prompt 层上移到 API 层，成为第三种选择。^[raw/articles/flo-health-medical-content-review-bedrock.md:105-107] 三类对策共同指向一个原则：不指望模型"更聪明"，而是用检索、示例和结构约束系统性收窄出错空间；生成管道末端的验证步骤还构成闭环——医学准确性与品牌合规校验发现问题时自动触发重处理，创作者只会拿到通过校验的输出。^[raw/articles/flo-health-medical-content-review-bedrock.md:97-97]
 
-独立 AI Judge 的设计比单一庞大 prompt 更符合软件工程中的单一职责原则（Single Responsibility Principle）。每个 Judge 可以：^[raw/articles/flo-health-medical-content-review-bedrock.md]
+### 评测方法：每个 Judge 一套测试集，首遍准确率是核心指标
 
-- 独立使用最合适的模型（成本/质量权衡）
-- 独立迭代 prompt 和测试集
-- 独立进行 A/B 测试而不影响其他维度
+系统的可信度不是靠人工抽查维持的，而是靠可测量的评测体系（与通用 [[concepts/evaluation-harness-design|评测 harness 设计]] 同构）。每个 AI Judge 拥有独立的 prompt 和独立的训练/测试示例集，用合成数据与真实匿名案例混合构建；每个 Judge 用不同模型实测后，按质量阈值、风险等级、延迟、运营成本四要素选型。^[raw/articles/flo-health-medical-content-review-bedrock.md:43-45] ^[raw/articles/flo-health-medical-content-review-bedrock.md:127-129] 这个设计的关键推论是：衡量单位是每个 Judge 的首遍准确率（first-pass accuracy），而非整条管道的笼统准确率——首遍准确率持续提升直接转化为"对 AI 输出做全面复核"的需求下降，这正是人力节省的可计量来源。风险分级嵌入选型逻辑：医疗安全等高风险检查优先保证准确性与可靠性，简单低风险检查用更轻的模型达标即可。^[raw/articles/flo-health-medical-content-review-bedrock.md:45-45] 规划中的置信度评分将把评测从事后度量推进为路由依据：与医疗专家共同定义，基于合规历史、指南优先级和内容复杂度打分，让低风险内容走快速审核通道、高风险内容接受额外审查。^[raw/articles/flo-health-medical-content-review-bedrock.md:131-133]
 
-这种架构使系统能够渐进式提升质量，而非大爆炸式重构。从运维角度看，一个 Judge 的回归不会级联到其他维度，降低了生产风险。^[raw/articles/flo-health-medical-content-review-bedrock.md]
+### 成本/延迟权衡与人类终审的经济学
 
-
-### 结构化反馈循环作为系统级学习机制
-
-将专家修正转化为可复用规则和示例，本质上是构建了一个**系统级的持续学习回路**。每次人工审核不再是一次性事件，而是对系统知识库的增量更新。这类似于机器学习中的在线学习（online learning），但在 prompt 工程语境下表现为规则库和示例集的演化。70% 的重复错误减少说明了这种机制的有效性——它打破了传统 AI 辅助系统中"错误反复出现、专家反复修正"的死循环。^[raw/articles/flo-health-medical-content-review-bedrock.md]
-
-
-### YAML 胜于 JSON 的工程启示
-
-在 LLM 输出格式选型上，YAML 因其缩进式结构的容错性优于 JSON，这一经验不仅适用于医疗内容审核场景，也推广到其他需要结构化输出的 agent 系统中。随着 Bedrock 引入结构化输出功能，团队有了额外的选择——可以将格式强制统一在 API 层面，而不是依赖 prompt 约束。^[raw/articles/flo-health-medical-content-review-bedrock.md]
-
+分层模型策略支撑整个系统的经济性：轻量分类与例行分析（如判断用户想生成几步内容）用更快、更便宜的 Haiku；高保真生成与复杂推理（起草细微的医学解释、以特定共情语气改写段落）才调用 Sonnet。^[raw/articles/flo-health-medical-content-review-bedrock.md:69-73] MACROS 的预分块策略与 Contentful 中按 graph steps 预分块存储的内容模型天然契合，审核粒度进一步下探到 button text、title、description 级片段，每段运行一列专项 Judge 而非单个大 prompt；Judge 回复直接作为生成修订的输入，修改建议以高亮形式呈现在编辑熟悉的 Contentful 界面中，人类评审逐行决策。^[raw/articles/flo-health-medical-content-review-bedrock.md:47-55] 这个粒度选择同时改善两端：AI 判断更聚焦，人类终审从通读全文变成逐行确认。底层经济学是硬约束——医疗专家平均每篇内容花 7 个工作日，合格人才稀缺、招聘困难、扩编成本高昂，"招更多审核者"在医疗场景不可持续，因此系统目标是放大（amplify）既有专家的时间而非替代他们。^[raw/articles/flo-health-medical-content-review-bedrock.md:21-23] 最终结果——审核时间 -60%、例行合规修正 -80%、重复错误 -70%、吞吐量 ×3 而医疗团队不扩编——验证了"AI 提供覆盖面与效率、人类保留最终决策权"这一分工；成功关键不是全自动，而是专项 Judge、结构化反馈循环与分层模型选型的组合。^[raw/articles/flo-health-medical-content-review-bedrock.md:123-125] ^[raw/articles/flo-health-medical-content-review-bedrock.md:151-151]
 
 ## 实践启示
 

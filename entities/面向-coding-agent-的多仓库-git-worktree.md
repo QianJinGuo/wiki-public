@@ -1,7 +1,7 @@
 ---
 title: "面向 Coding Agent 的多仓库 Git Worktree"
 created: 2026-08-05
-updated: 2026-11-11
+updated: 2026-12-07
 type: entity
 tags: [ai-coding, coding-agent, git, worktree, parallel-development, harness, multi-agent]
 sources: [raw/articles/面向-coding-agent-的多仓库-git-worktree]
@@ -88,23 +88,33 @@ Coding Agent 提升代码生成和任务执行速度，却不会让并发竞争�
 
 ## 深度分析
 
-这篇文章的真正议题不是 worktree 命令，而是多 Agent 并行共享一套工程资源时，经典并发问题如何被吸收进工作流设计。
+这篇文章的真正议题不是 worktree 命令本身，而是多 Agent 并行共享一套工程资源时，经典并发问题如何被吸收进工作流设计。
+
+### 问题结构：worktree 只解决隔离，多仓库补的是环境完整性
+
+单仓库场景下一条 `git worktree add` 即可得到可开发目录；多仓库架构下这条路只走了一半^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:42-50]。父仓库的 worktree 具备独立工作目录、独立索引和当前分支，共享父仓库 Git 对象库，可由不同 Coding Agent 并行操作——但子模块目录可能还是空的或尚未初始化^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:75-81]。worktree 的隔离语义天然作用于父仓库，而 Submodule 的初始化状态属于「环境完整性」，需额外执行 `git submodule sync --recursive` 与 `git submodule update --init --recursive` 才能按父仓库的 Gitlink 检出对应 commit^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:89-90]。wt.sh、worktree-manager、REQ-ID 预占这一整套设计都围绕这个缺口展开：隔离是 Git 白送的，完整环境要靠工程流程补齐。Git 官方文档也提醒：多 worktree 下 Submodule 支持仍不完整、不推荐对 superproject 多重检出，须按实际 Git 版本验证^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:94-98]。
 
 ### 复用 Git 互斥：把编号预占挂在现成的原子操作上
 
-REQ-ID 冲突是多进程读到相同状态、各自算出相同下一编号的竞争，与数据库「丢失更新」同构^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:142-150]。作者没有自建锁，而是把创建 `feat/<REQ-ID>` 分支作为编号预占：`git worktree add -b` 遇同名分支默认失败，Git 又禁止同一分支被多个 worktree 检出，两者叠加即单机互斥^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:152-158]。`.wt` 注册表只加速查询，分支创建才是最终裁决^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:160]。这与 [[entities/claude-code-agentic-harness-design-patterns|Claude Code Harness 设计模式]] 同取向：平台已有的失败语义往往就是最可靠的锁。
+REQ-ID 冲突是典型的读-算-写竞争：两个 Session 都读到 `REQ-30` 为最新，都算出 `REQ-31`，合并回父仓库时需求目录与文件路径必然冲突^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:142-146]，结构与数据库「丢失更新」问题同构^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:150]。作者没有自建锁，而是枚举 Git 已有的三重互斥：所有 worktree 共享同一引用空间；`git worktree add -b` 遇同名分支默认失败；Git 默认禁止同一本地分支被多个 worktree 同时检出^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:152-156]。让 REQ-ID 参与分支命名，创建 `feat/<REQ-ID>` 分支即是编号预占——两进程算出相同编号时只有一个能成功，失败方重新扫描再分配^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:158]。
+
+两个细节：`.wt` 注册表（.gitignore 已忽略）只加速查询、缩小重试窗口，分支创建才是最终裁决^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:160]——缓存可乐观，裁决必须原子。错误也分类处理：同名分支冲突则上层 Agent 重分配编号重试，其他错误直接上报避免无意义重试^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:169]；实跑中两个并行 Agent 获得 REQ-42、REQ-43，无冲突^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:178]。这套「用平台现成的失败语义当锁」的做法与 [[entities/claude-code-agentic-harness-design-patterns|Claude Code Harness 设计模式]] 取向一致：最可靠的锁往往已内建在基础设施里。
 
 ### 确定性脚本与 Agent 推理的分工边界
 
-让 Agent 现场推理「如何初始化子模块」不仅耗 token，还因上下文差异产生不稳定行为^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:92]。wt.sh 把创建、初始化、端口分配固化为确定性流程，worktree-manager 只做意图理解与步骤编排——凡结果必须一致的操作都应降级为脚本调用，这是可复现系统与碰运气系统的分界。
+让 Coding Agent 临时推理「如何初始化子模块」有两个代价：消耗额外 token，且因上下文差异产生不稳定行为^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:92]。wt.sh 把 worktree 创建、子模块初始化、端口分配和环境配置整体固化为确定性流程，设计目标连资源粒度都写死：每 worktree 独立端口（后端 9000+N / 前端 4000+N）使接口测试可并行，数据库共享 dev 不隔离、E2E 手动顺序执行，不改入库业务代码——端口与代理只在 worktree 内本地改配 `assume-unchanged`，提交复用 commit.sh 走百度 iCode Gerrit 评审^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:104]。worktree-manager 被明确定义为 wt.sh 的 Agent 化封装：Agent 理解意图、编排步骤，脚本执行确定性底层操作^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:132]。这条边界可推广：凡结果必须一致的步骤都降级为脚本调用，Agent 只保留意图理解与编排——可复现系统与碰运气系统的分界。
 
 ### 方案边界写进方案本身
 
-这套互斥依赖同一份本地 Git 引用空间，跨机器并行即失效，作者把适用前提直接写进方案^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:193-195]。并行度越高，声明适用前提的价值越大：边界是防止机制被误用的契约。
+这套互斥依赖同一份本地 Git 引用空间，只能解决同一台机器、同一父仓库内的并发分配；多名工程师跨机器并行时本地分支无法形成全局互斥，仍可能撞号^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:193]。作者同时给出升级路径——中心化服务、数据库唯一约束或远程原子引用^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:195]，并把「单机多 Agent 已满足需求」的前提写进正文。并行度越高，声明适用前提的价值越大：边界不是免责声明，而是防止机制被误用的契约。
 
 ### Skill 编排：把流程从人脑搬进仓库
 
-七个 Sub-Agent 的编排规则原本在 CLAUDE.md 中，迁移到 Skill 后，触发方式、状态流转、异常恢复集中管理，外部状态文件承担断点恢复，与 [[concepts/agent-orchestration-patterns|Agent 编排模式]] 的分层一致。稳定入口与可恢复状态比更聪明的模型更能保证流水线成功率。
+七个 Sub-Agent 的编排规则原本都写在 `versus/CLAUDE.md` 中，每次启动都要人工重复输入同一条指令^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:226-228]。受 7 月 14 日 Google Antigravity Agent Teams 的 `/teamwork-preview` 演示启发^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:230]，作者把编排规则迁移到同名 Skill，触发方式、执行顺序、状态流转、异常恢复集中管理^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:239]，外部状态文件记录进度、管理类 Skill 编排工作流、能力类 Skill 增强各 Sub-Agent^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:243-245]。流水线上 worktree-manager 居 [0] 号位，在 requirement-designer 之前完成隔离创建，主会话再切入 worktree^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:224]——隔离是第一道工序。稳定入口 + 可恢复状态 + 分层 Skill，比更聪明的模型更能保证流水线成功率，与 [[concepts/agent-orchestration-patterns|Agent 编排模式]] 的分层一致，也呼应 [[concepts/agent-harness-engineering-paradigm|Harness Engineering 范式]] 的母题。
+
+### 收束：并行度是经典工程问题的放大器
+
+作者的结论：Coding Agent 提升了代码生成和执行速度，却不会让并发竞争、状态一致性和资源隔离自动消失，Agent 越多、并行度越高，问题反而越容易暴露^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:253]。三个原则^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:255-259]由此不是 worktree 专用技巧，而是把经典并发工程经验接入 Agent 工作流的桥接件——AI 可以替我们完成更多操作，但不能替我们理解系统^[raw/articles/面向-coding-agent-的多仓库-git-worktree.md:261]。
 
 ## 实践启示
 

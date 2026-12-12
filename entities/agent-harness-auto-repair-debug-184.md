@@ -1,7 +1,7 @@
 ---
 title: "Agent Harness 开始自动修复：系统级 Debug 最高提升 18.4 点"
 created: 2026-08-15
-updated: 2026-09-27
+updated: 2026-12-11
 type: entity
 tags: [ai, agent, harness, debug, self-repair, 可观测性, 论文解读]
 sources: [raw/articles/agent-harness开始自动修复系统级debug最高提升184点]
@@ -36,21 +36,21 @@ HarnessFix 的第一步是构造 Harness-aware Trace Intermediate Representation
 
 ## 深度分析
 
-### 失败证据的三级抽象链
+### prompt-only 修复为何停滞：七层职责栈才是真正的修复面
 
-HarnessFix 的真正贡献是把「失败」拆成三层递进的抽象：raw trace 里的症状、HTIR 里可归因的因果链、flaw record 里跨轨迹复发的共同根因。诊断指标逐级支撑这条链：Full HTIR 达到 85.0% step accuracy、83.8% cause accuracy、82.5% repair-operator accuracy，而 raw trace 对应只有 55.0%、53.8%、51.3%，说明表示层的投入（TraceStep / TraceLink / implementation anchor）直接兑换成了归因精度，而不是停留在轨迹可视化。^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:50-66,96]
+动机研究的层分布为整套方法定了坐标：30 个流行开源仓库、约 57,780 条开发记录中 45.3% 属 harness 相关，问题散布在 Execution 到 Governance 共七层，其中 Lifecycle、Tool Interface、Observability 几乎覆盖全部仓库。换句话说，失败质量的主体并不集中在 prompt 一处；只调提示词相当于在七层栈里只够到一层，其余六层的缺陷原样保留，改进很快触顶。outcome-driven 自进化停滞得更早，原因不在搜索不努力而在信号缺失：它只看最终成功率，拿不到「失败证据落在哪一层」的信息，于是把本该查表定位的工程缺陷当成调参问题盲搜，容易改出过宽甚至无关的变更。七层分布由此把「改 prompt 收效有限」从经验观察升级为结构性解释——系统性分散的缺陷必须逐层定位，而这是 prompt 视角天然看不到的（参见 [[concepts/harness-engineering-framework|Harness 工程框架]]）。后文的 HTIR 归因与限域修复，都建立在这个坐标之上。^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:42-48]
 
-### 为什么 scoped repair 比自由编辑更可靠
+### 轨迹如何变成证据：trace → flaw record → 限域修复的管线
 
-修复阶段把 flaw record 映射到预定义的 scoped repair operators（如 tool-schema narrowing、verification-gated finalization、effect-evidence completion guarding），本质是把修复动作空间从整个仓库压缩到与 harness 层绑定的有限算子集。消融实验中去掉 scoped repair operators 或 regression-aware acceptance 都会降低表现，这与动机研究里 45.3% 开发记录属 harness 相关相互印证：当缺陷系统性分布在 7 层而非集中在一处，无约束的搜索既慢又容易改出回归。^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:44-48,74-80,98]
+HTIR 回答的是证据的可归因性：TraceStep 保留请求/响应、角色、执行状态与对外部 artifact 的影响，TraceLink 重建数据流与控制流，implementation anchor 再把可疑 runtime step 钉到 prompt 模板、工具规范、验证脚本这类可编辑物上。AppWorld 例子展示了串联的力量——文档要求 user_email 而请求省略、API 报 success 而状态不变、completion guard 仍放行提交，三个孤立异常被链起来后，结论落在「错误暴露不足、完成条件不验证副作用」这类机制层面，而非「模型漏填一个字段」。归因指标证明表示层的投入确实兑换成了精度：Full HTIR 各项 accuracy 全面领先 raw trace 约 30 个百分点。在此之上，跨轨迹复现的诊断合并为 flaw record（共同根因、所属层、证据），修复才有稳定输入，整条管线才真正闭环。^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:50-66,96]
 
-### 跨模型提升揭示了机制层的独立性
+### 有边界的修复纪律：为什么不让 agent 自由改仓库
 
-用 GPT-5 mini 修好的 GAIA harness 迁移到 Claude Sonnet 4.5、DeepSeek V3.2、Qwen3.5 Plus、Gemini 3 Pro 仍有 5.5 到 9.5 个百分点提升，同时 Meta-Harness 的 evolving/repair token 消耗比 HarnessFix 高 63.5% 到 100.5%。这暗示 harness 缺陷中有相当一部分是模型无关的工程错误，例如完成条件不验证副作用、错误信息被吞掉；修这类错误不依赖对特定模型行为的过拟合，因此比 outcome-driven 自进化更省 token、更可迁移。^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:94-100]
+flaw record 到补丁之间的一段是方法论的纪律核心：每条记录映射到与其 harness 层绑定的有限算子（tool-schema narrowing、verification-gated finalization、effect-evidence completion guarding 等），修复 specification 明确目标、可编辑范围、禁区与必须满足的行为，validation agent 逐项审查补丁是否越界、是否真的降低目标 flaw 频率、是否引入回归。对比 [[concepts/agent-self-improvement-loops|Agent 自改进闭环]] 式的开放式自我修改，这是对动作空间的主动收缩：harness 同时横跨 prompt、工具、状态、验证多个子系统，无约束搜索既慢又极易改出新缺陷；预定义算子把每次修复约束为一次可审查的机制替换。消融实验为这份纪律定了价——去掉 scoped repair operators 或 regression-aware acceptance 都会掉分。^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:44-48,74-80,98]
 
-### 方法成立的三个前提
+### +18.4 分证明了什么、没证明什么
 
-HarnessFix 的修复质量受制于三个前置条件：轨迹可获得（依赖可观测性）、harness artifact 可定位（implementation anchor 要能落到 prompt 模板、工具规范、验证脚本等可编辑物）、存在可执行的验证集（regression check）。这把 agent 可靠性问题重新定义为可观测性、工程产物结构化、回归验证三个基础设施问题，而非单纯的模型能力问题。^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:104-108]
+证明的部分：四个 benchmark 上相对初始 harness 提升 6.3 到 18.4 个百分点，端到端平均高于 human-designed harness 6.3 分、高于 self-evolution/repair baseline 6.9 分；^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:88-92] 面对最强的 Meta-Harness 仍保有 2.6 到 5.0 分优势，对方 token 消耗还多出 63.5% 到 100.5%；跨模型迁移中 GPT-5 mini 修好的 harness 在四个异构模型上仍带来 5.5 到 9.5 分提升——说明相当一部分修复命中了模型共享的机制性错误，而非对某个模型行为的过拟合，「先诊断再限域修」比「多搜几轮」既便宜又稳。^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:94-100] 没证明的部分：它没有训练更强的模型，也不主张所有 agent 失败都能靠 harness 修掉；方法踩在三个前置条件上——轨迹可获得、artifact 可定位、存在可执行验证集，缺了可观测性或回归检查，修复质量随之下滑。因此 +18.4 分应读作「修复面对准了」的回报，而非「harness 能兜底一切失败」的许诺。^[raw/articles/agent-harness开始自动修复系统级debug最高提升184点.md:104-108]
 
 ## 实践启示
 

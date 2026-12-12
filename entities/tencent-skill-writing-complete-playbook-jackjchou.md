@@ -1,7 +1,7 @@
 ---
 title: "鹅厂 Skill 写作完整 Playbook：14 章节 end-to-end 实战 + 工程化评估（腾讯一线踩坑 + Anthropic 官方做法整合）"
 created: 2026-06-05
-updated: 2026-09-10
+updated: 2026-12-07
 type: entity
 tags: [agent, skill, skill-writing, anthropic, claude-code, codebuddy, mcp, prompt-engineering, engineering-evaluation, tencent, jackjchou, level-1-2-3, few-shot, before-after, checkpoint, skill-creator]
 sources:
@@ -19,7 +19,7 @@ review_category: practice
 
 > 原文存档：[[raw/articles/tencent-skill-writing-complete-playbook-jackjchou|原文存档]]
 
-腾讯 jackjchou（2026-06-05）发布 **14 章节完整 Skill 写作 Playbook**——鹅厂一线团队踩坑经验 + Anthropic 官方做法整合。覆盖**从 0 入门到调试排错到团队管理**全流程，提供**5 大评估指标**（触发准确率 90% / 误报 5% / 一致性 85% / Token -30% / 完成 80%）和**Skill Creator 工程化评估 3 阶段**（触发评估 + 效果评估 + 综合报告）。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+腾讯 jackjchou（2026-06-05）发布 **14 章节完整 Skill 写作 Playbook**——鹅厂一线团队踩坑经验 + Anthropic 官方做法整合。覆盖**从 0 入门到调试排错到团队管理**全流程，提供**5 大评估指标**（触发准确率 90% / 误报 5% / 一致性 85% / Token -30% / 完成 80%）和**Skill Creator 工程化评估 3 阶段**（触发评估 + 效果评估 + 综合报告）。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:16-32]
 
 ## 14 章节目录
 
@@ -44,7 +44,7 @@ review_category: practice
 
 ## Skill 本质
 
-**Skill = 给 AI 编程助手"加装"的能力包 = 结构化 Prompt Engineering**。物理上看是**文件夹 + `SKILL.md`**。核心三样： ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+**Skill = 给 AI 编程助手"加装"的能力包 = 结构化 Prompt Engineering**。物理上看是**文件夹 + `SKILL.md`**。核心三样： ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:38-45]
 - **指令（Instructions）**：告诉 AI 怎么干活
 - **上下文（Context）**：给 AI 补课（项目背景、团队规范）
 - **工具（Tools）**：辅助脚本、配置模板
@@ -71,12 +71,12 @@ review_category: practice
 | **Level 2** | 匹配触发时一次性 | SKILL.md 正文，≤500 行 | **2,000-5,000 Token** |
 | **Level 3** | 执行中按需 | 脚本 + 参考文档 + 模板 | 按实际引用大小 |
 
-**Token 估算**： ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+**Token 估算**： ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:65-68]
 - 英文：~1 Token / 4 字符
 - 中文：~1 Token / 1.5-2 字符
 - 不同模型 tokenizer 差异 ±20%
 
-**核心原则**： ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+**核心原则**： ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:70]
 - **Level 1 越精准越好**（决定触发时机）
 - **Level 2 越精简越好**（减少 Token 消耗）
 - **Level 3 放心放**（按需加载不占常驻空间）
@@ -87,7 +87,7 @@ review_category: practice
 
 ### 4.1 开头说清三件事
 
-每个 Skill 上来就该说清**做什么 + 为什么 + 怎么判断是否需要做**。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+每个 Skill 上来就该说清**做什么 + 为什么 + 怎么判断是否需要做**。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:98-100]
 
 ### 4.2 祈使句下指令 + 解释"为什么"
 
@@ -95,11 +95,11 @@ review_category: practice
 
 ### 4.3 Before/After 对比（最关键）
 
-3 种方式：**注释标注**（简单）/ **完整文件对比**（复杂）/ **Diff 格式**（推荐）。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+3 种方式：**注释标注**（简单）/ **完整文件对比**（复杂）/ **Diff 格式**（推荐）。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:125-130]
 
 ### 4.4 Few-Shot 3-5 个示例
 
-**关键原则**： ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+**关键原则**： ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:132-140]
 - 覆盖典型场景（正常/边界/错误各一个）
 - 输入输出成对出现
 - 示例之间有差异
@@ -123,15 +123,15 @@ review_category: practice
 
 ## Skill Creator 工程化评估 3 阶段
 
-**Skill Creator** = Anthropic 官方的"帮你写 Skill 的 Skill"——用对话方式引导你一步步做出 Skill + 自动测试和优化。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+**Skill Creator** = Anthropic 官方的"帮你写 Skill 的 Skill"——用对话方式引导你一步步做出 Skill + 自动测试和优化。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:176-183]
 
 ### 5 步工作流
 
-1. **定义意图**（用大白话描述） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
-2. **生成草稿**（SKILL.md + 可选 scripts/ + references/） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
-3. **对比测试**（2-3 用例 + "有 Skill vs 无 Skill"对比 + 自动评分） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
-4. **反馈迭代**（2-3 轮调整） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
-5. **工程化评估**（新增） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+1. **定义意图**（用大白话描述） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:187]
+2. **生成草稿**（SKILL.md + 可选 scripts/ + references/） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:188]
+3. **对比测试**（2-3 用例 + "有 Skill vs 无 Skill"对比 + 自动评分） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:189]
+4. **反馈迭代**（2-3 轮调整） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:190]
+5. **工程化评估**（新增） ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:191]
 
 ### 3 阶段评估
 
@@ -152,7 +152,7 @@ review_category: practice
 | 环境变量 shell 注入 | 引号包裹 + 格式校验 |
 | 路径操作 | 拒绝 `..` + 路径校验 |
 
-**核心原则**："**区分'指令'和'数据'。数据永远不应该被当成指令来执行**。" ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+**核心原则**："**区分'指令'和'数据'。数据永远不应该被当成指令来执行**。" ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:174]
 
 
 
@@ -182,7 +182,7 @@ Skill 没触发
 
 ## 与现有 skill 实体差异化
 
-**本实体关注"鹅厂一线 14 章节 end-to-end 完整 Playbook + 5 大评估指标 + Skill Creator 工程化评估 3 阶段"**。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md]
+**本实体关注"鹅厂一线 14 章节 end-to-end 完整 Playbook + 5 大评估指标 + Skill Creator 工程化评估 3 阶段"**。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:16-32,201-213,193-199]
 
 - [[entities/anthropic-14-skill-patterns-best-practices]] — 60KB，14 patterns 5 类（发现与选择/上下文经济/指令校准/工作流控制/可执行代码）。本实体是**鹅厂实战版完整 Playbook**（14 章节顺序结构），那个是**14 设计模式分类索引**。两者互补：patterns 提供分类视角，playbook 提供流程视角。
 - [[entities/agent-skill-writing-guide]] — 21KB，"从 0 到 1" 入门级（岗位职责说明书 + SOP + 避坑指南）。本实体是**进阶 + 团队管理 + 工程化评估**的扩展版。
@@ -203,6 +203,22 @@ Skill 没触发
 4. **Skill Creator 将"元技能"概念工程化落地** — 5 步工作流（定义意图→生成草稿→对比测试→反馈迭代→工程化评估）配合 3 阶段评估（触发评估→效果评估→综合报告）形成闭环，使 AI 辅助 Skill 开发从"靠感觉"升级为"可量化、可迭代"的工程流程，把"帮你写 Skill 的 Skill"从概念变成可量产的工具。^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:176-198]
 
 5. **安全设计的核心原则是"指令与数据严格区分"** — 四类风险（路径穿越/注入/shell注入/路径操作）的防御策略全部围绕这一原则：数据永远不应该被当成指令执行。这个原则在 MCP 集成场景下尤为重要，因为外部服务返回的内容更容易被误认为指令。^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:163-173]
+
+### 跨章节权衡：渐进式加载与写作原则的张力
+
+渐进式加载要求 Level 2 越精简越好，但 4 大写作原则（Before/After 对比、Few-Shot 3-5 示例、Checkpoint 验证命令）都会把 Level 2 正文撑大——两条"最优解"方向相反。Playbook 给出的隐式解法是把示例和参考材料下沉到 Level 3 的 references/ 与 assets/，正文只保留指令骨架；反模式清单里"Token 成本过高（Level 2 写到 5000 行）"正是这条张力被违反时的典型症状。换句话说，写作原则决定"放什么"，渐进式加载决定"放在哪一层"，两者必须联动设计而非各自独立优化。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:59-70,125-140,260-267]
+
+### 为什么评估流水线必须"触发评估在前"
+
+Skill Creator 3 阶段的排序不是并列清单而是依赖链：触发评估（Precision/Recall）先行，因为 Description 是 Level 1 常驻内容、决定 Skill 是否被调用——没触发就谈不上"效果"；效果评估的"有 Skill vs 无 Skill"对比隐含假设是测试用例确实命中了 Skill；综合报告只是前两阶段数据的汇聚与归因。这条流水线与调试排错链同构：排错链第 1-2 步（加载→Description 匹配）对应触发评估要验证的问题，第 3-4 步（冲突→提问模糊）对应触发的边界情况。作者把"20 问题测试法"放在第三章 Description 而非第八章工程化评估，也印证触发质量是整个评估体系的前置门禁。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:86-94,193-199,225-238]
+
+### 5 大痛点 → 典型失败模式的映射
+
+5 大痛点各自对应一种可观测的 Skill 失败模式：知识太散 → Description 只能写成泛泛的场景描述，触发准确率上不去；做出来不统一 → 缺 Few-Shot 示例，同一 Skill 输出方差大；重复搬砖 → 指令含糊、缺错误处理，AI 跑一半就停；新人上手慢 → 正文缺 Before/After，AI 不知道"改成什么"；人走知识走 → Skill 不进版本控制、不做 code review，资产不可追溯。反模式清单基本是这张映射表的镜像：太宽泛的 Description、模糊指令、零示例、超长正文、无错误处理，恰好一一对应。痛点诊断与反模式排查因此可以互为索引。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:47-55,253-258,260-267]
+
+### 迭代文化：评估闭环压在前置完备之上
+
+Playbook 反复强调"先写出来 → 测一测 → 看效果 → 逐步优化"，而不是先设计完美再动手：评估循环把"满意 → 扩大测试规模 → 正式发布"作为出口条件，Skill Creator 的反馈迭代也只预设 2-3 轮而非收敛到零缺陷。这与核心金句"第一版肯定不完美……在实际使用中一点点打磨出来"一致——作者把质量当作使用过程中的渐近线，而非发布前的一次性验收。工程化评估 3 阶段末尾的"可选自动应用并重评"则把这种迭代文化进一步自动化。 ^[raw/articles/tencent-skill-writing-complete-playbook-jackjchou.md:178,185-191,215-221,307-311]
 
 ## 实践启示
 

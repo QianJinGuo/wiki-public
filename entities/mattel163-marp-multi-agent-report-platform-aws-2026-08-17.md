@@ -1,7 +1,7 @@
 ---
 title: "Mattel163 MARP：多智能体报告自动生成平台（异步长任务 × 证据链 × Agent-as-Code × 项目级凭证）"
 created: 2026-08-17
-updated: 2026-11-14
+updated: 2026-12-10
 type: entity
 tags: [multi-agent, aws, bedrock, agentcore, strands, agent-as-code, production, harness, async, security, anti-hallucination]
 sources: [raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17]
@@ -83,6 +83,22 @@ Agent-as-Code（YAML 声明模型/工具/记忆/认证）与分析模板（UX �
 ### 4. 权限跟着会话走：安全底线从提示词下沉到 IAM
 
 Cognito 认证后，凭证服务以动态 Session Policy 调 STS AssumeRole，S3 权限限于该用户项目前缀且 1 小时过期。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:415-442] 提示词"必须用封装凭证的专用 S3 工具"只是软边界，硬边界是即使被注入、凭证也无越权能力；叠加会话级隔离（[[entities/agentcore-managed-harness|AgentCore Managed Harness]]）形成四层纵深防御。
+
+### 5. 平台三层架构与双链路分离：先拒绝单体，再拆分流量
+
+MARP 的第一个架构决策是拒绝"万能单体"：每个专业化智能体自带优化的提示词模板、工具配置与输出规范，而非一个包办一切的巨型智能体。平台由前端层、AgentCore 驱动的智能体服务层、工具生态（S3 操作、PDF/Excel/Word/CSV 解析、图像分析、Transcribe 音频转录、网络搜索）三层组成，全栈 Serverless 并以 AWS CDK 按模块独立部署，成本随实际用量伸缩。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:98-115] 双链路是自然延伸：对话式交互经 Cognito 认证后直连 AgentCore Runtime 的 HTTPS 端点流式返回，长报告任务走 SQS 异步链路——推理流量完全不经过自建后端中转，控制面与推理面互不影响扩展，后台批处理再重也不拖慢对话响应。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:117-120]
+
+### 6. AgentCore × Strands：托管运行时把团队注意力还给智能体逻辑
+
+实现层只依赖两个关键组件：BedrockAgentCoreApp 把智能体封装为无服务器服务（请求路由、会话管理、自动扩展全部托管），Strands SDK 管理模型集成、工具编排与对话历史；编排智能体以 read_timeout=600、connect_timeout=120、重试 3 次、max_tokens=200000 的显式客户端配置适配长任务，而非默认参数碰运气。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:277-324] 长任务由 AgentCore Runtime 承载——对照自建容器集群需自行管理伸缩策略与会话路由，托管运行时换回的是团队对智能体逻辑本身的专注，这正是 [[entities/agentcore-managed-harness|AgentCore Managed Harness]] 模式的生产注脚。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:135-135] 平台侧另享三大能力红利：Build 的 Gateway 服务与代码解释器、Deploy 的会话隔离与细粒度访问控制、Monitor 的 CloudWatch 仪表板与质量评估器，均免自研。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:269-273]
+
+### 7. 生产数字：两到三周到分钟级，模板质量是产出上限
+
+对照评审给出最硬的生产数字：智能体报告与人工撰写的同题报告主题覆盖高度一致，长尾主题（提及量少但具体）反而捕捉更全——恰是人工抽样阅读最易遗漏的部分；以往两到三周的问卷分析压缩到提交数据后几分钟。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:261-263] 实施效果归纳为四项：分钟级交付、统一模板消除分析师之间的质量差异、14 语种原生分析免掉翻译环节、新增场景只加专业化智能体与模板而不重构系统。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:444-449] 综合看，产出上限由模板质量而非模型能力决定，研究员角色从"逐条打标签"转向"评审洞察、深化结论"。
+
+### 8. 失败模式清单：每类异常都有架构级兜底，而非提示词补救
+
+MARP 的失败模式与对策一一对应，可直接当作自查清单：同步 API 29 秒超时装不下分钟级任务 → 队列 + 状态机 + WebSocket 推送；数千条多语种评论超出单次上下文容量 → 分批处理、中间汇总、再全局归纳。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:77-77] 模型限流与数据格式异常导致多次重试失败 → DLQ（最大重试 3 次）供人工排查和重放，保证任务不静默丢失。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:126-135] 主题样本量不足 → 报告中明确标注置信度限制而非硬编结论，执行全程无人工干预、按中间结果动态切换策略。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:259-259] 最后一条失败模式是提示词注入，其对策不是更强的提示词而是权限下沉到 IAM：动态 Session Policy 把 S3 权限限定在项目前缀、1 小时自动过期，凭证本身无越权能力才是硬边界。^[raw/articles/mattel163-marp-multi-agent-report-platform-aws-2026-08-17.md:415-442]
 
 ## 实践启示
 

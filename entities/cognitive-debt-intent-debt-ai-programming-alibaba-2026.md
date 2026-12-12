@@ -1,7 +1,7 @@
 ---
 title: "当理解成为瓶颈：AI 编程时代的认知债与意图债"
 created: 2026-07-29
-updated: 2026-11-11
+updated: 2026-12-12
 type: entity
 tags: [ai, cognitive-debt, intent-debt, triple-debt-model, ai-programming, alibaba, agentic-engineering, vibe-coding, software-engineering]
 sources: [raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026]
@@ -79,19 +79,27 @@ AI 可以替你思考需求适合的技术方案、用何种算法，但它无�
 
 ### 剪刀差：生成越快，理论蒸发越快
 
-文章的坐标系是两条曲线的剪刀差：AI 把代码生产速度推到「远超人类阅读」的量级，而人类建立心智模型的速度几乎不变，瓶颈于是从生产端转移到理解端^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:34-38]，这正是大马士革刀失传的当代镜像。它与 [[entities/the-new-bottleneck-theory-of-constraints-ai-coding-tools|约束理论视角的新瓶颈论]] 相互印证。
+文章的坐标系是两曲线的剪刀差：AI 把代码生产速度推到「远超人类阅读」的量级，而人类建立心智模型的速度几乎不变，瓶颈于是从生产端转移到理解端^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:34-38]。它与 Naur 的论断双重锁定：程序的本质是人脑中的「理论」而非文本，掌握者离散，程序便「死」了^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:28-32]——过去理论流失以「掌握者离职」为单位；如今代码指数增殖，理论却没有载体。大马士革刀的失传是历史对照组：工匠只拥有流程与手感，理解从未被真正看懂；矿脉这个隐性变量一变，只会重复的工匠无力回天^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:20-22]。剪刀差最危险之处是这种债**不可见**——交付飘绿时理解端的账单零显示。它与 [[entities/the-new-bottleneck-theory-of-constraints-ai-coding-tools|约束理论视角的新瓶颈论]] 相互印证——约束从「写代码」移到「维护系统理论」。
 
 ### 三债对 AI 的敏感度不对称
 
-三债的关键不是并存，而是对 AI 的敏感度不同：技术债看得见、有成熟还债工具，反而是大模型最擅长的；认知债长在人身上，随 `accept all` 以天为单位累积；意图债最致命——AI 生成时的每次取舍都是「统计上最合理的延续」，不进代码也不进记忆，生成那一刻就蒸发^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:104-110]。Storey 的警告正在于此：还技术债的同时，认知债与意图债在加速累积^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:116-120]。治理对象必须从代码扩展到人与制品，[[entities/hidden-technical-debt-agent-harness|隐性技术债]] 正是这层扩展的工程化尝试。
+三债的关键不是并存，而是对 AI 的敏感度不同。技术债活在代码里，看得见、可度量，重构、单测、逻辑解释、AI 代码评审恰恰是大模型最擅长的^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:112-122]。认知债长在人身上，是团队「共享理解」的空洞——软件靠分布在人群与文档间的共享理解运转^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:124-126]。意图债最致命，活在需求文档、ADR、SPEC 等制品里，目标、约束、理由没被外化捕获，账就悄悄欠下^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:136-138]。Storey 的警告正在于此：还技术债的同时，认知债与意图债在加速累积^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:116-120]。「AI 提效」与「维护成本上升」因此同时为真——AI 治理它唯一看得见的债，制造的两类债却在视野之外。治理对象必须从代码扩展到人与制品，[[entities/hidden-technical-debt-agent-harness|隐性技术债]] 正是这层扩展的工程化尝试。
 
 ### accept all 是认知债的复利加速器
 
-从零写烂代码时，卡壳的摩擦会逼出部分心智模型；换成 AI 生成，摩擦归零，理解未同步发生^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:128-134]。「接手五年旧代码一脸懵」与「连续 accept all 五天不知系统如何运行」结构等价——都只拿到文本，没拿到理论。三债随即咬合成漩涡：意图债让新人建不起心智模型，认知债又制造更多糟糕实现^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:148]。
+从零写烂代码时，卡壳的摩擦会逼出部分心智模型；换成 AI 生成，摩擦归零，理解未同步发生^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:128-134]。「接手五年旧代码一脸懵」与「连续 accept all 五天不懂系统如何运行」结构等价——都只拿到文本，没拿到理论。认知债**结果可交付、过程不可见**：Storey 的学生团队快速交付七周后，问题才以「一处修改在意想不到之处破坏系统」爆发——共享理解早已碎裂^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:98-100]。意图债更隐蔽：人写代码时「为什么」至少还在作者脑中；AI 生成时的每次取舍都是「统计上最合理的延续」，不落代码也不落记忆，生成那一刻就蒸发^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:146]。三债随即咬合成漩涡：意图债让新人建不起心智模型，认知债又制造更多糟糕实现^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:148]。
 
 ### 理解的新定位：从验收环节到驱动环节
 
-Litt 与 Karpathy 把理解从验收重新定位为驱动：项目是与 Agent 的上万次循环，能否问出下一句取决于有无整套心智模型；「可外包思考、不可外包理解」把人机分工的边界交给理解能力——做什么、为什么值得做、如何分配给 agent^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:152-164]。Karpathy 为 Vibe Coding 按下暂停键、转向 Agentic Engineering，正是对这一边界的承认^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:170-178]。
+Litt 与 Karpathy 把理解从验收重定位为驱动：项目是与 Agent 的上万次循环，能否问出下一句取决于有无心智模型^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:152-164]。其前提是：SPEC 与验证标准成型后，验证本身可交给 AI——理解的价值不再是把关，而是「想出下一个点子」的能力^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:154-162]。「可外包思考、不可外包理解」把人机分工边界交给理解能力——做什么、为什么值得做、如何分配给 agent，由脑中装着系统的人决定^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:172-178]。Karpathy 为 Vibe Coding 按下暂停键转向 Agentic Engineering，正是对这一边界的承认^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:170]：95% 的开发者要花更多时间修正 AI 错误——「不理解」省下的时间终将以利息偿还，这既是 [[concepts/vibe-coding-paradigm|Vibe Coding 范式]] 的生产天花板，也是 [[entities/karpathy-vibe-coding-to-agentic-engineering|Karpathy：从 Vibe Coding 到 Agentic Engineering]] 转向的直接动因。
+
+### 意图债的表征与「不理解」的边界
+
+意图债有可观测表征：反复澄清、技术正确却答非所问、缺上下文烧掉远超预期的 token^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:138]。这组信号与 [[concepts/loop-engineering-methodology|循环工程]] 的监控思路同构——债在循环里累积，也能在循环里被检测。另一侧，「不理解也无妨」的诱惑真实存在：Vibe Coding 低门槛、自然语言驱动，让非程序员也能从 0 到 1 交付软件^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:66-72]；马斯克的 binary directly 愿景把「理解无用论」推到极致——AI 若重构流水线，软件工程师角色将消失^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:84-92]。回答是分场景的：一次性项目与 Demo 里「不理解」可接受；生产与长周期演进中，70% Problem 的剩余 30% 才是资深工程师的价值^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:186-190]。
+
+### 治理坐标：理解必须被重新分配载体
+
+全文真正的命题不是「AI 危险」，而是理解的**载体缺位**：Naur 时代理论寄生于人脑尚可运转，因生产与理解速率同量级；如今生成速率脱离人类速率，理论就必须像技术债一样被显式记账、外化到制品与流程——债从不会凭空消失，只会被记账、转移、延期，在某个时刻形成不可回转的灾难^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:184]。这也是 [[concepts/agentic-engineering-paradigm|Agentic Engineering 范式]] 的隐含前提：harness、SPEC、ADR 都是为理解建造的新载体，让「为什么」在生成那一刻被捕获。结尾可作公理：代码只是理解的产物，而非理解本身；AI 是放大器不是替代者，优势与薄弱都会被放大^[raw/articles/cognitive-debt-intent-debt-ai-programming-alibaba-2026.md:192-194]。刀会愈发锋利，挥向何处由握刀者决定——前提是他还在长出新的理解。
 
 ## 实践启示
 

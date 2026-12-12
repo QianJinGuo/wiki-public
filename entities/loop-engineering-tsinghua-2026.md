@@ -3,7 +3,7 @@ title: "循环工程 (Loop Engineering) — 清华 2026 框架"
 type: entity
 tags: [loop-engineering, agent-harness, tsinghua, governance, observability, subagents, worktree]
 created: 2026-06-12
-updated: 2026-09-07
+updated: 2026-12-12
 review_value: 9
 review_confidence: 8
 sources: [raw/articles/tsinghua-loop-engineering-report]
@@ -180,15 +180,25 @@ Agent 时代研究焦点从单次生成转向持续运行，三个关键事实�
 
 ## 深度分析
 
-**一、提示词工程没有消失，而是被结构化吸收进了 Loop Stack**。Skill/Spec/Tool/Act/Eval/Stop 这六件套，本质上是把原来散落在 prompt 里的指令分门别类地固化下来。Skill 封装能力、Spec 定义完成条件、Tool 暴露接口、Act 执行动作、Eval 独立判定、Stop 控制退出——prompt engineering 的专业知识不是没了，而是有了更结构化的归属。这是 Agent 工程走向标准化的必经之路。 ^[raw/articles/tsinghua-loop-engineering-report.md]
+**一、提示词工程的"消失"实为一次编译：六件套是 prompt 知识的结构化落点**。报告的立论是提示词本身没有消失，只是被吸收进了六件套^[raw/articles/tsinghua-loop-engineering-report.md:22]——prompt 里的手艺知识被逐项拆解、各归其位：能力封装进带版本、可验证的 Skill，完成标准形式化进 Spec，可达空间交给 Tool，"可观测、可回滚"约束 Act，判定权移交 Eval，退出语义显式化为 Stop^[raw/articles/tsinghua-loop-engineering-report.md:40-45]。六件套因此可读作"提示词的编译目标"，报告强调它是最小完备集合、缺一件循环就会"漏"^[raw/articles/tsinghua-loop-engineering-report.md:47]——编译不完整，意图就以隐性形式残留，退化为不可审计的手艺。与 [[entities/agent-harness-12-components-7-decisions]] 的 12 件套对照：六件套是循环骨架，12 件套是工程组件，同一趋势的两种粒度。
 
-**二、"不是模型不够强，而是循环不够好"是 Agent 工程的下一次转向**。当模型生成能力已经不再是瓶颈，治理（governance）就成了真正的制约因素。循环决定质量——同样模型 + 不同循环，输出质量天差地别。这意味着 Agent 工程的下一步重点，是从"怎么让模型生成更好的东西"转移到"怎么设计更好的循环来组织模型的生成过程"。 ^[raw/articles/tsinghua-loop-engineering-report.md]
+**二、"不是模型不够强，而是循环不够好"把治理确立为新的第一性瓶颈**。报告的论证链是：循环决定质量——同样模型 + 不同循环，输出质量天差地别^[raw/articles/tsinghua-loop-engineering-report.md:32]；能力已经够强，治理 (Governance) 才是真正瓶颈，Loop 是治理的载体——把不可信的"单次生成"转化为可信的"持续运行"^[raw/articles/tsinghua-loop-engineering-report.md:142-146]。工程投入的最优位置随之从 prompt 调优与微调转向循环的显式设计。这也把 [[entities/tsinghua-harness-engineering-report]] 接续上：前者管"系统层"，本报告管"循环层"。
 
-**三、Loop Ledger 揭示了可观测性在 Agent 时代的新内涵**。传统软件的可观测性主要服务于事后调试，Loop Ledger 则在此基础上增加了"审计"这一层——append-only 的循环账本，让每一次决策轨迹都可回放。这意味着 Agent 的运行记录不仅是调试工具，更是合规和信任的基础设施。循环的可审计性，是 Agent 从"个人工具"走向"生产系统"的必要条件。 ^[raw/articles/tsinghua-loop-engineering-report.md]
+**三、Eval 独立性是最反直觉也最难落地的原则，因为它对抗模型与人类的共同天性：自我合理化**。"写的人不该给自己打分"——主模型既是参赛者又是裁判时，判定会被悄然拉向对自己有利的方向^[raw/articles/tsinghua-loop-engineering-report.md:57]。/goal 的产品化把这条原则写进门控：用可验证条件（而非 turn 数或时间）定义目标，每个 turn 后由独立小模型判定，红色 "NO" 门继续、绿色 "✓" 门通行^[raw/articles/tsinghua-loop-engineering-report.md:55-59]——判定被压缩成"过/不过"，不给主模型留解释空间。这与 [[entities/hermes-agent-goal-runtime-architecture-state-persistence-judge-closed-loop]] 的 Goal 运行时同构——"独立裁判"已是可复用模式。
 
-**四、Entropy Janitor 体现了 DevOps 思维向 Agent 系统的延伸**。传统 CI 只验证"新代码对不对"，Janitor 还要主动清理历史遗留的熵增——重复实现、过度抽象、无效依赖。这不是运维问题，而是质量维护问题：长期运行的 Agent 如果没有自清洁机制，代码库会持续腐烂，最终连 human developers 都不愿意接手。Janitor 把这个问题从"人的责任"变成了"系统的责任"。 ^[raw/articles/tsinghua-loop-engineering-report.md]
+**四、Codex 三段式 sub-agent 拆分说明职责分离同样是循环内部的组织原则**。Explorer 调研建索引，Implementer 写码跑测试，Evaluator 独立审查^[raw/articles/tsinghua-loop-engineering-report.md:71-75]；关键在于子代理之间靠契约 (Contract) 而非共享上下文通信^[raw/articles/tsinghua-loop-engineering-report.md:77]——共享上下文把三段耦合成隐式状态机，契约把接口变成可检验、可替换的显式协议。
 
-**五、Eval 与主模型分离是 Agent 循环中最反直觉也最重要的设计原则**。"写的人不该给自己打分"——这个原则在软件工程里看似常识，在 Agent 系统里却容易被忽视。主模型自评会导致自我合理化，用独立小模型做 Eval 判定才能真正保证反馈的客观性。Claude Code /goal 的二值化门控（红色 NO / 绿色 ✓）是这个原则最直接的产品化体现。 ^[raw/articles/tsinghua-loop-engineering-report.md]
+**五、Loop Ledger 把可观测性从调试工具升格为信任基础设施**。账本记录每次循环的决策、输入、输出、时长与 token 消耗，append-only、可回放完整轨迹；报告借财务 Ledger 类比"循环也要做账"，并把审计定义为循环可信的前提^[raw/articles/tsinghua-loop-engineering-report.md:81-86]。与 [[entities/agent-harness-observability-production]] 相比，增量在"不可篡改 + 可回放"：可观测性回答"刚才发生了什么"，可审计性回答"凭什么相信它会一直这样发生"——后者才是合规与信任的门槛。
+
+**六、Entropy Janitor 把代码熵增从人的责任变成系统的责任**。Agent 持续写码，代码库熵持续上升，Janitor Loop 负责把代码从"垃圾堆"扫回"简洁模块"^[raw/articles/tsinghua-loop-engineering-report.md:101-103]，清理三类垃圾：重复（同一逻辑多处实现）、过度抽象（为单点用法建整套接口）、无效依赖（调用方已不存在的 import / API）^[raw/articles/tsinghua-loop-engineering-report.md:104-106]。传统 CI 只验证"新代码对不对"，Janitor 补上"历史遗留是否还在腐烂"这半边^[raw/articles/tsinghua-loop-engineering-report.md:107]。三类垃圾全是结构问题而非行为问题，恰落在自动化最成熟、human review 最不愿做的区间。与 [[entities/hermes-agent-closed-learning-loop]] 对照，Janitor 相当于闭环里显式化的"清理步骤"。
+
+**七、Worktree Fleet 与 Triage 共同回答"循环规模化之后"的两个问题：并行怎么隔离，信号往哪路由**。并行侧：每个子代理跑独立 worktree，关键控制点是合并前统一审查 / 测试 / 清理，避免互相覆盖、污染主分支^[raw/articles/tsinghua-loop-engineering-report.md:92-95]——隔离不是目的，"合并前有人守门"才是。路由侧：Triage 按风险分流——Archive 收无价值发现，PR 走低风险修复，Human 交接高风险问题^[raw/articles/tsinghua-loop-engineering-report.md:115-117]，本质是用风险等级决定自动化深度。与 [[entities/agent-harness-context-management-working-set]] 对照，Triage 是"筛选"思想从 token 层上升到决策层。
+
+**八、云端常驻是"持续运行"的物理前提，本地会话在结构上就做不到**。Routines 跑在 Anthropic 管理的云端基础设施上，以计划 / API / GitHub 事件触发，配四态任务看板，与 Codex Automations 同构——循环需要云端"长在家"才能持续^[raw/articles/tsinghua-loop-engineering-report.md:63-67]。不能在用户离开后继续运行的循环只是"会话"而非"循环"，部署位置由此成为架构约束。
+
+**九、"启动前 10 问"是六件套的操作化：把循环设计从品味问题变成可逐项打勾的门禁**。逐项对位：完成可独立验证吗（Spec）、谁是裁判（Eval）、Stop 条件（Stop）、所需 Skill / Tool（Skill / Tool）、反馈链路（Eval 链路）、本地或云端（部署）、并行合并冲突（Worktree Fleet）、账本可审计（Ledger）、Janitor 触发时机（熵治理）、失稳降级路径^[raw/articles/tsinghua-loop-engineering-report.md:125-134]。价值不在内容而在形式：它把"循环设计是否合理"变成启动前逐项回答的静态检查，正是"工程"区别于"手艺"的形式标志。
+
+**十、合起来看，报告的隐含命题是：Agent 工程的成熟路径与软件工程史同构**。先有组件（六件套），再有架构（三段式 sub-agent、契约通信），再有质量与合规设施（Eval 独立、Ledger、Janitor、Triage），最后才谈规模化（云端、worktree 舰队）。缺任何一层，"让 Agent 持续工作六小时"都会在对应层面失稳^[raw/articles/tsinghua-loop-engineering-report.md:24]。循环工程不是 prompt engineering 的替代品，而是它被编译吸收后的下一个阶段：工程重心从"写好一次生成的指令"移到"设计好生成得以发生的循环"。
 
 ## 实践启示
 

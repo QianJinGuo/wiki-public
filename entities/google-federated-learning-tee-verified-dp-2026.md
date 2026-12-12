@@ -1,7 +1,7 @@
 ---
 title: "Google Federated Learning: TEE-Verified Differential Privacy in Production"
 created: 2026-10-07
-updated: 2026-10-07
+updated: 2026-12-09
 type: entity
 tags: [ai, federated-learning, differential-privacy, privacy, tee, machine-learning, google]
 sources: [raw/articles/google-federated-learning-tee-verified-dp]
@@ -28,22 +28,26 @@ Google 的 FL 系统开发始终遵循四项隐私原则：(1) 数据最小化�
 隐私保护 ML 家族在 wiki 中的既有覆盖偏 LLM serving 侧（[[entities/twist-privacy-preserving-llm-serving-ccs-2026|Twist 隐私保护 LLM serving]]、[[entities/mosaicleaks-privacy-risks-deep-research-agents-servicenow|MosaicLeaks 隐私风险]]）——本实体补上训练侧的隐私架构一环：Twist 管推理时的数据保护，Google FL TEE 管训练时的数据保护，两者构成 ML 生命周期的隐私双端。^[raw/articles/google-federated-learning-tee-verified-dp.md]
 
 ## 深度分析
+### From asserted privacy to independently verifiable privacy
 
-### 从"信任承诺"到"独立验证"的信任模型迁移
+The most consequential change here is not algorithmic but a change in where privacy trust originates. In prior production FL, the DP guarantee was ultimately a vendor assertion: outsiders had to accept on faith that Google's implementation injected enough noise, on the right schedule, over the right data. The new system turns that assertion into two separately checkable facts. Cryptographic attestation ties the training binary running inside the TEE to publicly published code, so an auditor no longer has to trust a description of the pipeline — the pipeline itself is confirmable. And DP noise injection plus attestation reports are logged in a form third parties can audit, so the application of the guarantee, not just its design, is observable after the fact.^[raw/articles/google-federated-learning-tee-verified-dp.md:20-28] The announcement's own framing draws the line: federated learning moves from "trust Google's privacy claims" to "verify the guarantees independently".^[raw/articles/google-federated-learning-tee-verified-dp.md:26-28]
 
-这篇公告最核心的范式变化不在算法，而在信任的来源。传统联邦学习中的差分隐私保证本质上是一种"厂商自证"——用户只能相信 Google 的工程实现确实注入了足够噪声。新系统通过密码学远程证明（cryptographic attestation）让外部审计者能够独立确认两件事：TEE 内实际运行的训练二进制与公开发布的代码一致，以及 DP 噪声注入在训练过程中确实发生了。这把隐私保证从单方声明变成了可复现的第三方校验，信任模型从"trust me"转向"verify me"。^[raw/articles/google-federated-learning-tee-verified-dp.md:20-28]
+The deeper effect is a re-partitioning of responsibility. Devices hand over encrypted data batches, and the TEE-hosted training job processes them without exposing raw user data even to Google's own infrastructure operators — so the party operating the hardware is no longer implicitly the party that can read the data or swap the training code.^[raw/articles/google-federated-learning-tee-verified-dp.md:20-22] Data provider, computation, and operations become three roles separated by cryptographic mechanism rather than internal policy.
 
-这一转变的深层意义在于它重新划分了隐私架构中的责任边界：数据提供方（设备）、计算方（TEE 中的训练任务）、运营方（Google 基础设施运维）三方被密码学机制解耦，即使运营者本身也无法窥视原始数据或替换训练代码。^[raw/articles/google-federated-learning-tee-verified-dp.md:20]
+### Server-side TEE re-prices the classic federated learning trade-off
 
-### 服务器侧 TEE 重构了联邦学习的基本权衡
+Classic FL was designed around one hard constraint — computation stays on-device — and paid three standing costs for it: training throughput capped by phone-class hardware, model quality limited by small effective batches, and systematic exclusion of offline, low-battery, or compute-limited devices. The new architecture dissolves the constraint rather than optimizing around it: server-grade accelerators cut wall-clock training time, larger effective batch sizes with centralized optimization improve model quality, and phones that cannot run training locally can still contribute data.^[raw/articles/google-federated-learning-tee-verified-dp.md:22-26] Speed, accuracy, and coverage improve together because the binding constraint moved, not because anything was traded against anything else.
 
-经典 FL 的设计约束是"计算在设备端"，这带来三个内生代价：训练速度受限于手机算力、有效批量小导致模型质量受限、离线或低电量设备直接无法参与。新系统把训练计算整体移入服务器 TEE，设备只贡献加密数据批次，等于用 TEE 的硬件隔离替代了"计算不出设备"的软件承诺，从而同时兑现速度、准确率、覆盖率三项收益。^[raw/articles/google-federated-learning-tee-verified-dp.md:22-26]
+This also changes which architectures are comparable in production. The cited deployment surfaces — Gboard next-word prediction, Smart Compose, reply suggestions in Google Messages, Smart Text Selection in Android^[raw/articles/google-federated-learning-tee-verified-dp.md:16-18] — are exactly the workloads where device-side compute was the bottleneck, which is why a server-TEE design and a device-only design are now two points in one design space instead of two philosophies.
 
-值得注意的取舍是：TEE 方案牺牲了传统 FL"数据始终不离开设备"的字面承诺，换来的是"数据虽离开设备但连运营方都看不到、且计算过程可审计"的更强可验证性。这实质上是隐私保证的重构而非简单增强——适合作为评估其他隐私架构（如机密计算、可信执行环境方案）时的参照系。
+### What the TEE swap does to the privacy contract itself
 
-### "首次大规模部署"的时间坐标价值
+What is genuinely given up is FL's literal founding promise that raw data never leaves the device: data now leaves, as encrypted batches. What replaces the promise is a layered argument — cryptographic transport for data in flight, hardware isolation inside the enclave, attestation for the code that touches it, external auditability for the DP guarantee applied on top.^[raw/articles/google-federated-learning-tee-verified-dp.md:20-28] The privacy property shifts from a process claim ("data does not move") to a composition of verifiable mechanisms ("data moves, but no party — including the operator — can read it, and every step leaves evidence"). Of the four principles guiding Google's FL development, the first three (data minimization, anonymization, transparency and control) were already production practice; verifiability and auditability is the one this system is first to enforce mechanically at scale.^[raw/articles/google-federated-learning-tee-verified-dp.md:18-22]
 
-公告明确这是首个在同等规模上组合 TEE 托管联邦训练与外部可验证 DP 保证的生产系统。^[raw/articles/google-federated-learning-tee-verified-dp.md:30] 对追踪隐私 ML 演进而言，2026 年 10 月这个时间点标记了"可验证隐私"从论文原型走向亿级用户产品的临界线：支撑它的前置条件（DP-FTRL 等成熟 DP 算法、TEE 硬件普及、attestation 工具链）在之前若干年分别就位，而将三者组装进同一条生产管线是本次突破的真正内容。^[raw/articles/google-federated-learning-tee-verified-dp.md:18-20]
+### Why "first at this scale" is the real headline
+
+The announcement is dated October 2, 2026^[raw/articles/google-federated-learning-tee-verified-dp.md:12-14] and claims the first deployment at this scale to combine TEE-hosted federated training with externally verifiable DP guarantees.^[raw/articles/google-federated-learning-tee-verified-dp.md:28-30] Neither ingredient is new alone: federated learning dates to 2017 and has powered production features for years, and strong DP for production models came out of years of anonymization research via algorithms like matrix factorization DP-FTRL.^[raw/articles/google-federated-learning-tee-verified-dp.md:16-18] The TEE-plus-attestation layer is the newly added third component — the system's stated central architectural change.^[raw/articles/google-federated-learning-tee-verified-dp.md:20-22] The milestone is therefore an assembly threshold rather than a single invention: three independently matured pieces composed into one production pipeline, which is what moves externally verifiable privacy from research claim to auditable production expectation.
+
 
 ## 实践启示
 

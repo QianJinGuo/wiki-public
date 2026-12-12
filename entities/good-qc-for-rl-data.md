@@ -4,7 +4,7 @@ title: "Good QC for RL Data"
 type: entity
 tags: [data-quality, post-training, rl-data, evaluation, alignment, benchmark]
 created: 2026-05-21
-updated: 2026-09-07
+updated: 2026-12-07
 review_value: 9
 review_confidence: 8
 sources: [raw/articles/good-qc-for-rl-data]
@@ -12,6 +12,8 @@ reviewed: 2026-09-07
 review_verdict: keep
 review_category: tech
 ---
+
+# Good QC for RL Data
 
 > → [[raw/articles/good-qc-for-rl-data|原文存档]]
 
@@ -136,6 +138,15 @@ Qi et al. 证明聚合数据在安全相关任务上具有误导性——小型�
 
 ### 5. 3-5x 定价溢价是信息不对称的函数，而非纯粹质量的函数
 前沿实验室愿意为完整 QC 基础设施支付溢价，但这不代表市场有效——它代表大多数供应商无法提供可验证的质量证据 。溢价是稀缺性的反映，而不是供应商能力的证明。这意味着建立 QC 标准本身比提升 QC 执行更重要。 ^[raw/articles/good-qc-for-rl-data.md]
+
+### 6. 双阶段架构的本质是按成本排序的关口经济学
+Intake Review 是 QC 体系中最便宜的关口，也是大多数数据公司跳过的关口——跳过的代价是双重付费：数据本身的六位数试用合约，加上训练运行消耗的 GPU 小时与研究员注意力。 ^[raw/articles/good-qc-for-rl-data.md:33-35] 前沿实验室的 QC 标准已经成型为可防御的体系，但大多数供应商在多个关口同时失败，2026 年运往前沿实验室的大部分数据未能通过实验室自己的内部 QC 框架。 ^[raw/articles/good-qc-for-rl-data.md:30-32] pass@k 分析进一步把可训练性检查前移到 Intake 阶段：pass@1 在目标模型上为零或难度分布双峰的数据集不产生任何可用梯度，买了也训不动。 ^[raw/articles/good-qc-for-rl-data.md:40-41] 框架的深层逻辑因此是经济学的而非技术的：用最便宜的审计拦截最昂贵的错误，关口顺序即成本顺序。
+
+### 7. 基准缺陷可归约为四种可复用的 QC 失效模式
+文章对七个基准的批评不是孤例清单，而可以归约为四种失效模式：judge 饱和与退化——DSBench 86% 的任务依赖 GPT-4o-as-judge，仅一次验证声明，从 34% 饱和到 89% 只用了十个月；Harness 混淆——FrontierSWE 每个模型锁定在自己的生产 Harness 上，无法分离模型与脚手架的贡献；范围与过程错配——ProgramBench 的 Web 2.0 重建、Tau-Bench 只测最终状态、Terminal-Bench 2.0 停留在短 shell 任务，都偏离生产部署中的过程评估；污染——MMMLU 40 种语言无警戒线、无轮换、已知泄漏。 ^[raw/articles/good-qc-for-rl-data.md:57-63] 与之对照，相对较好的基准赢在单一维度上的机制干净：LiveCodeBench Pro 用新鲜问题随年龄退休对抗污染，SciCode 用手写确定性检查器处理部分学分，BankerToolBench 在金融工具真实性上最干净。 ^[raw/articles/good-qc-for-rl-data.md:64-64] 基准质量的分水岭因此不在题目深度，而在新鲜度管理、确定性验证与过程评估是否内建成机制。
+
+### 8. 门槛与差异化的分层揭示溢价的真正来源
+门槛级项目全部可自动化：数据集文档清单、原子评分标准加 linter、verifier 健全性审计、n-gram 污染报告、跨模型无偏 pass@k、多 seed bootstrap 置信区间、eval harness 声明、trace 制品、双 scaffolding 表面分层与版本化探针选择。 ^[raw/articles/good-qc-for-rl-data.md:66-67] 差异化级则需要研究团队：验证器偏置探针电池、sycophancy/reward-tampering/alignment-faking 探针、反事实扰动的 CoT 忠实度探针、IRT 能力审计与 PPO/GRPO 在线诊断。 ^[raw/articles/good-qc-for-rl-data.md:68-69] 分层的市场含义是：门槛级决定供应商能否留在牌桌上，差异化级决定 3-5x 溢价归谁。 ^[raw/articles/good-qc-for-rl-data.md:70-72] 又由于大多数供应商在多个关口同时失败，QC 自动化程度本身就是数据市场第一轮出清的筛子。 ^[raw/articles/good-qc-for-rl-data.md:30-32] 而研究密集团队掌握的差异化探针，构成第二轮、也更持久的壁垒。
 
 ## 实践启示
 

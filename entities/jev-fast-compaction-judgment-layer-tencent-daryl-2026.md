@@ -1,7 +1,7 @@
 ---
 title: "Jev 快判断层与 fast-jev-compaction 上下文剪枝：把 Agent 的判断题从大模型里拆出来"
 created: 2026-09-21
-updated: 2026-10-20
+updated: 2026-12-06
 type: entity
 tags: [jev, system-one-model, context-compaction, fast-jev-compaction, agent-architecture, judgment-layer, probability-threshold, typesafe, tencent, rlcd]
 confidence: 0.85
@@ -83,11 +83,27 @@ Claude Code 插件 + npm 库。核心约束：**用户文本和助手文本不�
 
 ### "判断"作为独立层的组件化意义
 
-文章最有价值的抽象：把过去散落在 Prompt、规则引擎、小模型和主模型里的判断能力单独抽成一层接口。三个变化：效率（不再为每个小判断启动完整生成链路）、能力（路由/筛选/评分/门禁沉淀成统一接口）、模式（Agent 从"全靠大模型思考"变成"生成、判断、执行分层协作"）。Jev 的技术零件（分类/约束输出/logits 打分/概率校准/判别式路线）以前就有，新意在于组合成清晰开发者接口。^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md]
+文章最有价值的抽象：把过去散落在 Prompt、规则引擎、小模型和主模型里的判断能力单独抽成一层接口。论据是"Agent 里很多模型调用不是为了生成答案，而是为了替代码做一次判断"^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:24-26]——Jev 因此不是"更便宜的 GPT"，而是 Agent 缺了很久的快判断层，"不是 Agent 的大脑，而是 Agent 的反射神经"^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:87-89]。
 
-### 压缩路线的方法论意义
+支撑这个抽象的是高频 Agent 的三层断裂：生成成本和判断需求不匹配（判断题被当作文题做，为"这段日志要不要留"启动一次完整生成链路）、摘要破坏可复核性（路径/错误码/栈信息被"含义相近"化，而 Agent 下一步要继续执行动作）、置信度没有进入代码分支（"80% 把握"只是文本里的自我描述而非校准概率，概率必须变成接口返回值供阈值分流）^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:150-189]。拆出来以后系统得到三个变化：效率（不再为每个小判断启动完整生成链路）、能力（路由/筛选/评分/门禁沉淀成统一接口）、模式（Agent 从"全靠大模型思考"变成"生成、判断、执行分层协作"）^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:711-719]。Jev 的技术零件（分类/约束输出/logits 打分/概率校准/判别式路线）以前就有，新意在于组合成清晰的开发者接口^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:723-727]。
 
-fast-jev-compaction 展示的"判断保留价值"路线与"摘要改写"路线的根本分歧：后者用生成能力换 token，风险是把关键事实改写成"差不多"；前者把压缩变成筛选任务，精确性优先，代价是要维护判断接口与阈值。与 [[concepts/loop-engineering-methodology|Loop Engineering 方法论]] 中"验证结果+写入状态"两动作呼应：状态必须在对话之外且不被改写。^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md]
+### 保留决策 vs 摘要改写：压缩路线的根本分歧
+
+fast-jev-compaction 展示的"判断保留价值"路线与"摘要改写"路线的根本分歧：传统 summary 能省 token 但会改写事实，而上下文压缩最怕的不是删掉废话，而是把关键事实改写成一句"差不多"^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:144-146]。前者的策略刻意克制——用户文本与助手文本不改写（原始需求、硬约束、已承诺的计划都不应变味），只处理占空间最大、最容易过期、且多数可重读可重执行的工具结果^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:197-220]。
+
+工程上的关键一步是把复合压缩任务拆成两个窄判断：keepCall（这个工具调用本身还重要吗）与 keepResult（结果全文还需保留吗），两个概率组合出 keep / drop_result / drop_call 三种动作——不像 summary 那样改写事实，而是在"留多少"上做选择^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:207-214,502-510]。对象层/判断层/执行层的三层设计让压缩动作可测试、可回退、可统计^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:226-232]；pinned 保护（首条消息+最近 N 条不参与删除）挡住"刚发生的上下文被过早裁掉"的风险^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:341]。与 [[concepts/loop-engineering-methodology|Loop Engineering 方法论]] 中"验证结果+写入状态"两动作呼应：状态必须在对话之外且不被改写。
+
+### state 构造与降级链：判断接口的工程纪律
+
+作者称之为 Demo 里"最值得学习的设计"：state 构造不把完整工具结果发给 Jev，只发 `ok, 4213 chars (omitted)` 式的短说明——"压缩器不需要读完整历史，它只需要知道哪些历史值得继续被读到"，即把"原始历史"变成"判断用状态"^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:345-399]。state 超预算时不是删消息而是逐级降级：full（输入≤1000 字符）→ inputs≤200 → inputs≤60 → 长文本 abridged → 旧文本折叠成省略说明 → 旧调用压成单行 → 删除旧纯文本消息 → 合并连续旧调用，顺序讲究"先削弱细节再删除内容、先处理旧消息再处理最近消息、先保护任务连续性再追求压缩率"^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:424-437]。
+
+配套的可观察性同样关键：stateTokens/stateStage/requests 统计让退化可观察——线上某类会话频繁落到 `old messages left out` 时，说明是 state 预算太紧而非 Jev 判断问题^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:441-449]。工程外围还有分批请求（每批重复携带相同 state，成本换实现简单与同上下文判断）与失败回退表（请求失败回退 summary、格式异常丢弃本轮、收益不足保留原文、低置信度保守保留）^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:512-545]。asker 抽象收尾：接口先行，真实模型只是一个可替换实现——"模型可以替换，决策协议要稳定"^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:563-565]。
+
+### Demo 实测的解读边界：91.5% 证明的是模式而非智能
+
+Demo 样本是修复订单导出超时的会话，四个工具调用被分成三类：list_dir drop_result（0.54/0.00，目录树可重跑）、read_file keep（0.59/0.69，含 getAuthToken 与鉴权约束相关）、execute_command keep（0.75/1.00，失败日志高价值）、无关 read_file drop_call（0.47/0.00），11/11 测试通过^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:573-606]。压缩率 91.5%（10029→852 字符），关键文件与失败日志完整保留、目录树截断^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:609-617]。但作者自己画出了边界："这个 Demo 不证明 Jev 比大模型聪明，它证明了一个工程模式：上下文压缩可以从'总结旧历史'改成'判断保留价值'"^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:626-628]。
+
+同节还给出落地护栏：选型判据（输出可枚举/高频/错误可兜底→适合 Jev；需要自然语言解释→通用 LLM；长期稳定且有大量标注→传统分类器）^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:647-656]；两个宣传误读的修正——"不会幻觉"其实是类型安全而非语义正确（封闭输出空间，但仍可能选错）、"概率可信"的 RLCD 校准细节与第三方数据尚不充分，0.9 不能直接当上线规则^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:658-672]；正确姿势是 shadow mode → 分概率段统计真实正确率 → 定自动执行阈值 → 高风险保守，L3 不可逆动作（删除数据/扣款/关权限）不让判断模型单独决定^[raw/articles/jev-fast-compaction-judgment-layer-tencent-daryl-2026.md:674-687]。
 
 ### 与同主题解读的互补
 

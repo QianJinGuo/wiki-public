@@ -1,7 +1,7 @@
 ---
 title: "So You Want to Sell Inference"
 created: 2026-06-25
-updated: 2026-09-10
+updated: 2026-12-12
 type: entity
 tags: [inference, business, ai-infrastructure, tom-tunguz, economics, llm, cloud, pricing, value-based-pricing]
 source: "[[raw/articles/tomtunguz-com-so-you-want-to-sell-inference]]"
@@ -81,55 +81,33 @@ Distillation 是唯一可持续的优化策略：生产流量通过 frontier tea
 
 ## 深度分析
 
-### 推理市场的结构性变化
+### The Payment-Rail Trap: why reselling inference has no durable margin
 
-推理正在经历与其他基础设施服务相同的 commoditization 路径：^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md]
+Tunguz's opening diagnosis: a company that resells inference at cost is "a payment rail, not a software company."^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:13] Inference trades at transparent token prices, so a reseller who merely forwards tokens is doing interchange — moving value and taking a spread. Payment clearing survives on that spread because it is regulated and network-locked; inference resale has no such moat — switching costs are one environment variable away, and every provider runs a competing first-party storefront. So "how do you keep 30 points of gross margin or more?"^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:15] is a category question: the margin must come from a layer the token provider cannot replicate, and only three places can hide it — markup above the inference line, optimization below it, or pricing decoupled from the line entirely.
 
-**类比历史**：
-- **计算**：从自建机房 → IaaS（AWS）→ 价格战 → 价值在 PaaS/SaaS 层
-- **存储**：从本地磁盘 → S3 → 价格战 → 价值在数据平台层
-- **推理**：从自建 GPU → API 服务 → 价格战 → 价值在应用层
+### Reading the chart: two lines and a missing third
 
-推理是 AI 时代的"第一导数"（first derivative of inference），但第一导数本身不创造持久价值。^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md]
+The article's diagram encodes the argument in two curves. The solid line (cost-plus) rides a constant ~30% above the inference cost line — it moves only where the inference line moves, inheriting every price war beneath it. The dotted line (optimization) starts near that line and falls away from it "as the engine compounds"^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:21] — delivered cost of $0.70 per dollar of raw inference, widening margin without touching customer price. The crucial observation is the absence: value-based pricing is "not on the chart — decoupled from the inference line entirely."^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:21] Cost-plus and optimization are mechanics; value-based is a business model. Precedent agrees: compute (datacenters → IaaS → price wars → value in PaaS/SaaS) and storage (disk → S3 → platform layer) both ran this path, and inference is running it a third time — value lands in the layer above the commodity, though inference remains the "first derivative" powering the stack.^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:13]
 
+### Harness: product surface versus wrapper
 
-### Harness 的价值与陷阱
+The harness — product, workflow, and UX around the model — must "be superior enough to justify a premium."^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:23] This aligns with [[concepts/harness-engineering-framework|Harness Engineering]] and [[concepts/harness-as-product-surface|harness as the product surface]]. Yet the same paragraph refutes itself: cost-plus "caps willingness to pay at the inference cost," and the customer "compares your price to the raw API & routes around you."^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:23] A harness that merely wraps adds cost; one that solves a specific problem creates value the raw endpoint cannot. The test is whether it changes what the customer is buying: tokens mean the markup is a visible tax; completed work means the price is judged against human labor and legacy software, not the token meter.
 
-文章提到了一个关键概念：**harness**（产品、工作流、UX 包装在模型周围）。这与 [[concepts/harness-engineering-framework|Harness Engineering]] 的理念高度吻合。^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md]
+### BYOK as the litmus test
 
+BYOK removes information asymmetry rather than adding a feature. When the customer supplies their own key, raw inference cost appears on their own cloud bill — the markup becomes "a visible tax on something they already buy," and they route around it.^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:31] Cost-plus dies outright. Value-based survives — the customer pays inference direct and pays you for the outcome; so does optimization — they "bring the key, not the engine" while you charge a platform fee for making their budget go further.^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:31] The survivors are exactly those whose value proposition never referenced the token price: "you sell the platform, not the token."^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:31]
 
-但 harness 存在一个陷阱：
+### Distillation: the only defensible cost strategy
 
-- 如果 harness 只是**包装**（wrapper），客户会绕过你直接调 API
-- 如果 harness 是**价值创造**（解决具体问题），客户愿意按结果付费
+The article grades the optimization levers by copyability. Routing and caching are "tactical & copyable" — table stakes within quarters. Distillation is "defensible for a while."^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:27] The mechanism: run production traffic through frontier teachers, distill into a proprietary sub-8B student, deploy on cheap hardware — "a proprietary model competitors can't replicate, at a fraction of the cost."^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:27] It is defensible because the student is trained on your traffic distribution: a competitor can copy the technique but not the data, which turns [[concepts/model-distillation-compression|model distillation]] from a cost cut into a moat. It also pairs with value-based pricing: work-based pricing drives volume, volume feeds the teacher-student loop, the loop widens margin.
 
-区别在于：wrapper 增加成本，harness 创造价值。^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md]
+### Sierra and Devin: two blueprints for decoupling price from cost
 
+The two cases are the archetypes. [[entities/sierra-hyper-tau-bench-agents-that-build-agents|Sierra]] charges per resolved ticket and zero for failures^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:25]: the customer buys outcomes, failed attempts are the vendor's cost, and incentives align — every point of resolution-rate improvement flows to vendor margin. Risk shifts to the vendor, which makes the offer credible to buyers and the margin durable. [[entities/devin-fusion-multi-model-harness-cognition|Devin]] sells Agent Compute Units rather than tokens^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:25] — the same abstraction Databricks and Snowflake use with credits to decouple pricing from raw compute; ACU keeps a consumption metric legible while hiding the mapping to underlying inference, preserving pricing power as models change. Both share the decisive property: "the customer buys work & never sees your inference cost"^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:25] — margin decoupled from the inference line, and "Durable."
 
-### 对 AI Infra 投资的启示
+### The board question and the investor heuristic
 
-Tom Tunguz 的分析对投资者有明确的指引：^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md]
-
-1. **纯推理转售**：零毛利，不值得投资
-2. **Cost-plus wrapper**：随着推理 commoditize，毛利趋向零
-3. **Value-based 平台**：持久的软件商业模式，值得投资
-4. **Distillation + 专有模型**：可防御的竞争优势
-
-### Sierra 和 Devin 的定价模式
-
-文章举的两个案例值得深入分析：
-
-**Sierra**：按 resolved ticket 收费^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md]
-
-- 客户为**结果**付费，不为 token 付费
-- 失败的尝试 = Sierra 的成本，不是客户的成本
-- 激励对齐：Sierra 有动力提高成功率
-
-**Devin**：Agent Compute Units (ACU)^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md]
-
-- 抽象层在 compute 之上，类似 Databricks 的 DBU
-- 客户理解的是"完成工作量"，不是"消耗多少 token"
-- 定价与底层推理成本解耦
+The closing question for any inference-reselling business: which pricing model are you running? Cost-plus is "a payment processor with a dashboard"; value-based is software.^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:33] As an investment filter: pure resale is zero-margin and uninvestable; cost-plus wrappers compress toward zero as inference commoditizes; value-based platforms are the durable software business; the strongest position pairs value-based pricing with distillation — revenue decoupled from token prices AND a proprietary asset competitors cannot buy. One sentence — "the answer determines which one you're building"^[raw/articles/tomtunguz-com-so-you-want-to-sell-inference.md:33] — is the cleanest due-diligence question in AI infrastructure today.
 
 ## 实践启示
 

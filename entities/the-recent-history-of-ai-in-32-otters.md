@@ -1,7 +1,7 @@
 ---
 title: "The recent history of AI in 32 otters"
 created: 2026-06-10
-updated: 2026-09-10
+updated: 2026-12-12
 tags: [ai, diffusion-models, multimodal, llm, open-models, benchmark, image-generation, video-generation]
 review_value: 7
 review_confidence: 7
@@ -21,7 +21,7 @@ review_category: tech
 
 ## 摘要
 
-Ethan Mollick（沃顿商学院教授）用一个简单而巧妙的基准测试——"otter on a plane using wifi"——追踪了 AI 图像生成从 2021 年到 2025 年的演进历程。这个偶然的测试揭示了 AI 发展的三个关键趋势：多种类型 AI 工具的涌现、能力的快速提升、以及开源/本地模型的追赶速度。从 VQGAN+CLIP 的抽象色块到 Midjourney 的照片级写实，从扩散模型到多模态直接生成，从闭源垄断到本地 GPU 可运行的开源模型，三年间的变化堪称翻天覆地。^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+Ethan Mollick（沃顿商学院教授）用一个简单而巧妙的基准测试——"otter on a plane using wifi"——追踪了 AI 图像生成从 2021 年到 2025 年的演进历程。这个偶然的测试揭示了 AI 发展的三个关键趋势：多种类型 AI 工具的涌现、能力的快速提升、以及开源/本地模型的追赶速度。从 VQGAN+CLIP 的抽象色块到 Midjourney 的照片级写实，从扩散模型到多模态直接生成，从闭源垄断到本地 GPU 可运行的开源模型，三年间的变化堪称翻天覆地。^[raw/articles/the-recent-history-of-ai-in-32-otters.md:18-98]
 
 ## 核心要点
 
@@ -43,7 +43,7 @@ Ethan Mollick（沃顿商学院教授）用一个简单而巧妙的基准测试�
 
 ### 多模态生成的范式转变
 
-2025 年 OpenAI 和 Google 推出的多模态图像生成是根本性的技术转变：LLM 不再调用外部扩散模型，而是直接以「逐 patch 添加颜色」的方式生成图像——就像逐词生成文本一样。这给了 AI 对图像的深度控制能力。^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+2025 年 OpenAI 和 Google 推出的多模态图像生成是根本性的技术转变：LLM 不再调用外部扩散模型，而是直接以「逐 patch 添加颜色」的方式生成图像——就像逐词生成文本一样。这给了 AI 对图像的深度控制能力。^[raw/articles/the-recent-history-of-ai-in-32-otters.md:50-52]
 
 关键能力差异：
 - 扩散模型：「otter on a plane」→ 随机生成，可能是河獭或海獭
@@ -51,14 +51,14 @@ Ethan Mollick（沃顿商学院教授）用一个简单而巧妙的基准测试�
 
 ### TikZ 代码绘图：测试空间推理
 
-TikZ 是学术论文中用于绘制科学图表的数学语言（德语缩写，意为「TikZ 不是绘图程序」）。用 TikZ 画图几乎没有训练数据可供参考，AI 必须从零推理空间关系。^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+TikZ 是学术论文中用于绘制科学图表的数学语言（德语缩写，意为「TikZ 不是绘图程序」）。用 TikZ 画图几乎没有训练数据可供参考，AI 必须从零推理空间关系。^[raw/articles/the-recent-history-of-ai-in-32-otters.md:64-66]
 
 
 - **GPT-4（2023）**：画出了一只粉色独角兽，被「Sparks of AGI」论文视为 AGI 萌芽的证据
 - **Gemini 2.5 Pro（2025）**：画出了相当不错的水獭（虽然把「on a plane」理解成了坐在机翼上）
 - **DeepSeek r1（2025）**：开源模型，质量接近但略逊于闭源模型
 
-这些绘图本身不重要，重要的是模型在没有视觉反馈的情况下推理空间关系——这是从「模式匹配」走向「真正理解」的证据。^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+这些绘图本身不重要，重要的是模型在没有视觉反馈的情况下推理空间关系——这是从「模式匹配」走向「真正理解」的证据。^[raw/articles/the-recent-history-of-ai-in-32-otters.md:74-82]
 
 ### 视频生成的加速
 
@@ -68,42 +68,31 @@ TikZ 是学术论文中用于绘制科学图表的数学语言（德语缩写，
 
 ## 深度分析
 
-### 「水獭基准」的方法论价值
+### The otter benchmark: what a fixed prompt measures better than a leaderboard
 
-Mollick 的「水獭测试」之所以有效，在于它满足了好基准的三个条件：^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+The methodological core of Mollick's exercise is longitudinal: the identical prompt "otter on a plane using wifi" is re-run against successive generations of models, so every difference in the comparison comes from the models rather than from prompt engineering. Quantitative image benchmarks cannot offer this: FID or CLIPScore score output distributions against a reference set, while a reader of Mollick's timeline scores what a user actually experiences — does the picture look right?^[raw/articles/the-recent-history-of-ai-in-32-otters.md:24-30] The prompt is also quietly difficult: it demands animal anatomy (the classic early-diffusion failure), a legible interior scene, an electronic device, and coherent lighting and perspective in one frame.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:30-32]
 
+Two disclosure choices make the comparison trustworthy rather than anecdotal. Mollick states a fixed selection rule — the best of the first four images — instead of cherry-picking from an unbounded retry pool, and he lets failures stand in the record (the melted fur of early 2022, the wrong keyboards of 2023) instead of quietly replacing them.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:30-46] The lesson generalizes: a team tracking model progress is better served by a small private test set of fixed prompts with human-judgeable pass criteria than by public leaderboards, which can be gamed once known.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:20-24]
 
-1. **固定输入、可比输出**：同一提示词跨时间对比，消除了提示工程的干扰
-2. **足够的复杂度**：「飞机上用 wifi 的水獭」涉及动物解剖、室内场景、电子设备、透视关系等多个维度
-3. **人类可直观评判**：不需要量化指标，肉眼就能看出进步
+### Three paradigms of generation: sculpting noise, writing pixels, drawing blindfolded
 
-这比大多数学术基准（FID、CLIP Score 等）更直观，也更能反映普通用户的真实体验。^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+The article's real technical contribution is a clean separation of three generative paradigms usually conflated as "AI images." Diffusion starts from random noise and refines the entire image simultaneously; Mollick's sculpture-from-marble metaphor captures the inversion — the model answers "what should this noise become?" rather than the autoregressive "what comes next?"^[raw/articles/the-recent-history-of-ai-in-32-otters.md:28-30] Its strength is stylistic breadth: art-historical styles, pastiche of living artists (the copyright controversy the article explicitly flags), and shareable creator-trained style codes.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:34-38] Its weakness is variance: even with Imagen 4-class models, a good output still involves luck and trial-and-error.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:46-46]
 
+Multimodal generation collapses the paradigm boundary. Instead of an LLM delegating to a diffusion backend, the LLM emits image patches the way it emits words, which converts image-making from a stochastic lottery into an instruction-following task: the nested "otter generating an otter" composition succeeds on the very first attempt, and follow-up edits ("make it a sea otter, give it a mohawk, use a Razer gaming laptop") execute precisely.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:50-56] The pragmatic split Mollick lands on — diffusion for visual impact when retries are affordable, multimodal when a specific picture is required — works as a decision rule, and the absence of open-weights multimodal generators (which he expects to change soon) marks the one paradigm not yet commoditized.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:60-60]
 
-### 开源模型的追赶速度
+The third paradigm, code-drawn images, is the deepest probe because it removes every shortcut. TikZ gives the model no visual feedback and almost no training data — the name is a recursive German disclaimer meaning "TikZ is not a drawing program" — so the drawing must be reasoned out rather than retrieved, hence Mollick's use of it as the test of whether AI understands what it creates.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:64-66]
 
-文章揭示的一个关键趋势：开源/本地模型通常只落后闭源前沿 **数月而非数年**。^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+### The open-weights catch-up curve and what it does to control
 
+Across all three paradigms the article measures one pattern from different angles: open-weights systems trail the frontier by months, not years. Flux running on Mollick's home GPU produces an image "remarkably close" to closed models; DeepSeek r1's TikZ otter is slightly weaker than Gemini's but visibly in the same class; Tencent's HunyuanVideo is "hideous" next to Veo 3, yet it runs on consumer hardware rather than in a data center.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:42-90] The remaining gap — open multimodal generation — is the one Mollick predicts will close soonest; the gap table above is a snapshot of a curve whose slope, not position, is the real finding.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:60-78]
 
-| 领域 | 闭源前沿 | 开源追赶者 | 差距 |
-|------|----------|-----------|------|
-| 图像生成 | Midjourney v6 | Flux (本地 GPU) | 数月 |
-| 视频生成 | Veo 3 | HunyuanVideo | ~1 年 |
-| 代码绘图 | Gemini 2.5 Pro | DeepSeek r1 | 数月 |
-| 多模态生成 | GPT-4o | 暂无 | 待追赶 |
+Mollick's conclusion follows from pairing the two closing trends: if capability keeps improving rapidly while diffusing into models anyone can download, then image and video generation will become simultaneously good enough to fool most people and very hard to regulate or control.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:94-96] The policy implication is uncomfortable: controls aimed at the model layer — API gating, access restrictions, compute thresholds — decay on the timescale of the catch-up curve itself, so mitigation has to migrate to the artifact layer: provenance standards, content credentials, and verification tooling for an authenticity-hostile world.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:96-96]
 
-这意味着任何基于闭源模型构建的竞争优势都是短暂的。监管框架也面临挑战——当能力在数月内扩散到开源社区时，基于模型访问的管控手段将迅速失效。^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
+### From "spark" to routine: recalibrating the evidence bar for understanding
 
+The TikZ section doubles as a dialogue with the 2023 "Sparks of AGI" paper, which treated GPT-4's pink unicorn as evidence of a creative spark. Mollick re-runs the same class of test with 2025 models: Gemini 2.5 Pro draws a competent otter (taking "on a plane" literally, perched on the wing), and open-weights DeepSeek r1 produces a recognizable one a few months behind.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:66-78] The implicit method matters more than any single image: take a feat that once certified frontier understanding and check whether it has decayed into an ordinary capability. If a wobbly unicorn was a spark, a competent otter is evidence that the bar — not the models — has moved.
 
-### 「无法分辨真假」的临界点
-
-Mollick 的核心判断：我们正在逼近一个临界点——AI 生成的图像和视频将「好到足以欺骗大多数人」，且这些能力将通过开源模型广泛传播、难以监管。从 2022 年的抽象色块到 2025 年的逼真视频，仅用了不到三年。这一趋势对新闻真实性、法庭证据、娱乐产业的信任基础都将产生深远影响。^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
-
-
-### 与「Sparks of AGI」论文的对话
-
-2023 年微软研究院的「Sparks of AGI」论文以 GPT-4 画独角兽为证据之一，论证 LLM 可能具有某种「火花」。Mollick 用 2025 年的模型重做了这个测试——从勉强可辨的独角兽到相当不错的水獭——暗示如果 2023 年的独角兽算「火花」，那 2025 年的进步可能已经是「火焰」了。^[raw/articles/the-recent-history-of-ai-in-32-otters.md]
-
+Mollick is careful about what the test shows: the drawings are not the point; what matters is that models reason about spatial relationships from scratch, which is why the "Sparks" authors read such outputs as something closer to understanding than to pattern-matching.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:74-82] The tempo claim frames the rest: abstract masses of fur (early 2022 Midjourney) to photorealistic video with synthetic sound (Veo 3, 2025) took under three years — a compression rate that makes both the authenticity-threshold and open-weights diffusion arguments credible predictions rather than speculation.^[raw/articles/the-recent-history-of-ai-in-32-otters.md:96-98]
 
 ## 实践启示
 

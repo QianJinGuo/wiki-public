@@ -1,7 +1,7 @@
 ---
 title: "T-Mem：腾讯 PCG 的「联想回忆」式长期记忆系统（EMNLP 2026）"
 created: 2026-09-14
-updated: 2026-11-10
+updated: 2026-12-10
 type: entity
 tags: [agent-memory, long-term-memory, retrieval, memory-graph, emnlp, tencent, agent, episodic-future-thinking]
 confidence: 0.75
@@ -55,9 +55,13 @@ T-Mem 用两条正交轴切分记忆问题：**方向轴**（描述性回忆 vs 
 
 T-Mem 的激进之处是把检索的核心计算从**读取时挪到写入时**：相似度闸门是读时的一次过滤，触发线索是写时就铺好的路径——「记忆能否被找回」由读时的运气变成写时的设计决策。^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:23]
 
+「触发器」是这个机制的承载件：写入一条记忆的同时，系统多问一句「这条信息将来会在什么情境里被用到」，把预判出的使用场景作为可与记忆互相索引的联想线索一并落库；读取时线索先行点亮，再由线索把对应的事实记忆从库深处带出、摆到模型面前。预写线索的开销靠三条工程手段收敛——线索相互去重、适时合并、随对话进展增量更新——保证「提前铺路」不随记忆条数失控。这套机制的认知科学依据是情景未来思维：人记住一件事本就不是为了存档，而是为了预演未来。^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:53-68]
+
 ### 为什么联想召回在陪伴场景是刚需
 
 相似度检索隐含对称假设：查询与记忆处在同一表述空间。陪伴对话天然不对称——记忆出自数月前的偶然语境，查询来自当下任意语境，「海鲜过敏」与「团建去哪儿」毫无语义交叠。关系越长期措辞漂移越大，相似召回越衰减——文章称其为结构性盲区而非工程缺陷，道理在此。^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:43]^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:49]
+
+把两种范式放在一起看，差别在于匹配计算发生在何时：相似度检索的全部智能都在读取时——拿当下问法当查询、在库中挑最像的一条，这道「最后一跳」的相似度闸门让问法一漂移就落空，存储做得再精巧、更新做得再及时也无济于事。T-Mem 把匹配前移到写入时刻，读取链路的形状随之改变：联想线索在候选生成的最开始就参与检索，问题与记忆即使毫无表面相似，只要语义上踩中了线索，就会被直接带进候选、不被主题过滤挡在门外；主题→场景→事实的逐层漏斗因此不会在第一跳就筛掉联想型问题。原文的概括是：相似度检索等着用户开口「复述」，T-Mem 提前为「联想」铺好了路。^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:76-83]^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:93-97]^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:68-70]
 
 ### 2×2 象限的分量在「联想」半边
 
@@ -67,9 +71,13 @@ T-Mem 的激进之处是把检索的核心计算从**读取时挪到写入时**�
 
 线索数随记忆数膨胀是最坏情形；T-Mem 用去重、合并与增量更新压住成本，本质是把检索成本**预付为存储与写入成本**——陪伴场景读多写少划算，日志型写多读少需重算。^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:66] 写入链路全在后台、不占响应时间，正是这笔账的工程落实。^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:93]
 
+生产落地给这套账本补了现实注脚：该工作已在腾讯 PCG 的 QQ AI 伙伴项目中上线，说明预判写入的开销模型在真实产品环境中被实际采用，而非停在论文设定。支撑点正是工程约束的落地形态——写入链路全部放在后台，对话每推进一段才更新一段记忆库，问答时刻的响应延迟不为铺路买单。作者团队来自腾讯 PCG，长期专注角色扮演方向，在指令遵循与记忆方向已有连续产出，工作发表于 EMNLP 2026——对想把长期记忆搬进陪伴类产品的团队，这是一个完整可参照的部署样本。^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:89-97]^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:126-128]
+
 ### 跨域落差是更敏锐的体检指标
 
 主流系统从 LoCoMo 掉到 LoCoMo-Plus 平均掉 28–50 个百分点，T-Mem 只掉 5.45 个百分点。^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:112] 落差度量的是**检索假设与任务分布的错配程度**：绝对分高只说明相似召回型任务够用，落差小才说明假设对叙事/因果连接同样成立。
+
+双 SOTA 要分开读才有信息量：LoCoMo 上的 80.26% 是「不输」证明——这套主流基准的题目本质是相似召回，查询与记忆共享词面、实体即可命中，整套题里没有一道需要联想能力，在此刷榜只说明基础记忆能力达标。真正的增量证据在 LoCoMo-Plus 的 74.81%：其「认知子集」刻意抹掉线索与答案之间的词汇与语义相似度，只靠叙事或因果线索相连，任何纯相似度系统在这里都会直接失灵，据作者所知这也是目前唯一能单独检验联想记忆的公开基准。两个数字合读的结论是：T-Mem 没有用相似半边的退化去换联想半边的补全。^[raw/articles/t-mem-anticipatory-memory-trigger-tencent-pcg-emnlp-2026.md:103-110]
 
 ## 实践启示
 

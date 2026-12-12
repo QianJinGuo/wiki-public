@@ -1,7 +1,7 @@
 ---
 title: "SkillHone：把 Skill 当活物维护，把决策历史当资产继承"
 created: 2026-11-05
-updated: 2026-11-06
+updated: 2026-12-13
 type: entity
 tags: [skillhone, skill-evolution, decision-history, dual-side-permission, desensitized-feedback, artifact-centered-blindspot, gepa, hermes-se, continual-maintenance, wechat, tencent]
 sources:
@@ -10,7 +10,8 @@ sources:
 confidence: 0.85
 provenance_state: extracted
 review_value: 8
-review_confidence: 6
+review_confidence: 8
+score_validated: 2026-12-13
 ---
 
 # SkillHone：把 Skill 当活物维护，把决策历史当资产继承

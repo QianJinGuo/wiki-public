@@ -2,7 +2,7 @@
 
 title: "DeepSeek Harness 规模化踩坑实录：Agent 可观测方案"
 created: 2026-08-30
-updated: 2026-09-10
+updated: 2026-12-09
 type: entity
 tags: [harness, observability, deepseek, agent, monitoring, tracing]
 sources: [raw/articles/deepseek-harness-observability-tencent-agent可观测]
@@ -28,17 +28,21 @@ review_category: practice
 
 ## 深度分析
 
-### 1．"单机会话实时"到"跨机长期留存"：Harness 规模化运维的本质跃迁
+### 1．同一批事件、两种消费场景：可观测边界重画的关键
 
-DSH 自带会话轨迹视图、Session 事件流落盘与工具调用检索，但这些能力的边界清晰：**本机、单会话、实时**。一旦 Agent 从个人开发机走向团队协作、多机部署，问题就变了：一个失败发生在哪台机器、哪个会话、哪个环节？token 成本集中在哪个团队、哪个模型？这些都需要把分散在单机上的运行时事件汇聚到统一的数据模型。腾讯云方案的切入点正是如此——通过原生插件把 DSH 的运行时事件还原为结构化的五层调用链，再叠加跨会话聚合、跨机汇聚、长期留存与告警，完成从"调试工具"到"运维体系"的跃迁。这是 Harness 工程从单机开发走向团队生产的关键分水岭。^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md]
+原文的分界线划得很干净：DSH 原生的轨迹视图与事件流落盘，面向"本机、单会话、实时"的调试场景；规模化运维要的则是跨会话聚合、跨机汇聚、长期留存与告警。但真正值得注意的不是这两组能力的对照，而是它们的衔接方式——云侧方案没有引入第二套埋点，而是把 DSH 已经产生的同一批运行时事件重新还原为结构化的五层调用链。这个设计把采集成本压成接入期的一次性投入：本地调试与中心化运维消费同一份数据，差别只在查询窗口、聚合维度与留存周期。对自建 Harness 的团队而言，这是一条可以直接复用的架构判断：采集层一次成形，消费层按场景分叉，不要为了"上中心化观测"再把同一批执行路径插一遍桩。^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:39-39]
 
-### 2．Agent 可观测的分层模型：调用链是骨架，会话是单位，告警是闭环
+### 2．五层下钻是排障动线的镜像，不只是功能清单
 
-控制台的分析能力呈现了一个完整的 Agent 可观测分层：**应用列表**回答"谁在跑、跑多少"（接入应用、上报状态、昨日写入量与 token 总数）；**仪表盘**回答"整体表现如何"（请求/错误数、模型调用次数、Input/Output Tokens、Agent 与模型 Top10、平均 TTFT、P50/P90/P99 耗时分位）；**调用链**回答"这一次调用哪里出了问题"（Traces/Span 双视图，按状态、错误类型、Trace ID、Session ID 与耗时筛选，详情页提供调用树、节点 Input/Output 与错误根因定位）；**会话**把 Trace 按 Session 聚合，还原多轮对话上下文；**告警**对耗时、失败率等异常指标主动触发。五层能力从总览到根因逐步下钻，构成"发现→定位→复盘→预警"的完整闭环。^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md]
+控制台的应用列表、仪表盘、调用链、会话、告警五个模块，按功能清单读只是一份特性列表；按事故处置流程读，则是一条完整的下钻路径。应用列表以昨日写入量与 Token 总数给出"谁在跑、量多大"的规模基线；仪表盘把请求数、错误数、模型调用次数与 P50/P90/P99 耗时分位摆到总览层，其中 Agent 与模型 Top10 这类集中度视图直接指向成本与耗时的归因对象；调用链用 Traces/Span 双视图加状态与错误类型筛选，下钻到单次调用的调用树与节点 Input/Output；会话按 Session 聚合 Trace，把散落的单次调用还原回多轮对话上下文；告警最后把"每次都要人工翻面板"的重复排查变成主动触发。层次顺序本身就是排障动线：发现→定位→复盘→预警，五层各答一个问题，缺任何一层，闭环都会断在对应环节。^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:16-16] ^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:20-20] ^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:24-24] ^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:28-28] ^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:32-32]
 
-### 3．插件化是 Harness 可观测接入的最优形态
+### 3．Agent 语义的错误分类学，是与传统 APM 分道的地方
 
-与 langchain、OpenAI Agent SDK 等通用框架的接入方式不同，DSH 的插件形态直接复用其"全插件化"架构：模型适配器、工具集、沙箱策略都是插件，可观测采集同样以原生插件挂载，无需侵入内核。这意味着采集点与框架的执行路径天然对齐——能拿到任务与推理轮次、模型调用、工具调用的精确边界，而不是靠外部代理猜测。同时，多接入方式写入同一套数据模型的设计，让自研框架与生态框架（CodeX、Claude Code）的观测数据可横向对比，避免为每个框架搭建孤立的观测栈。^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md]
+调用链筛选项里的四类错误——工具调用失败、LLM 调用失败、Root span 状态码异常、Agent 执行失败——表面是筛选条件，实质是一套贴着 Agent 循环环节走的错误分类学。传统 APM 以 HTTP 状态码为中心，分不清"模型推理出了问题"还是"工具执行出了问题"；而 Agent 故障的处置动作恰恰由这个区分决定：工具失败要查沙箱与参数，LLM 失败要查配额与上下文长度，执行失败要查编排逻辑。错误类型与故障域一一对应，意味着定位可以直接从错误分类出发，而不必从协议层状态码反推。自建观测体系时，这四类应当被当作错误分类的最小集合继承下来，再按自己的工具面扩展。^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:24-24]
+
+### 4．接入面的宽度决定数据模型的地位：收敛才是护城河
+
+DSH 插件只是接入形态之一：通用框架（LangChain、OpenAI Agent SDK）与 Coding Agent（CodeX、Claude Code）在陆续接入中，还提供用 Langfuse SDK 直接上报 Trace 到 CLS 的路径，SDK 本身也开源在 TencentCloud/tencentcloud-agentobs-sdk-dsh。所有上报收敛到同一套数据模型、在同一控制台横向对比——这说明这套方案的护城河不在采集端 SDK，而在共享数据模型与控制台本身。尤其值得注意的是存在专门的 AI Coding Agent 接入指南（Onesuite-Pilot）：观测对象不止自研 Agent，开发者日常使用的交互式编码 Agent 也被纳入同一观测面。对多框架并存的团队，选型时应把"数据模型是否统一、能否跨框架对比"排在"SDK 是否覆盖我的框架"之前，否则每接一个框架就多一座数据孤岛。^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:10-10] ^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:12-12] ^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:42-42] ^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:53-53] ^[raw/articles/deepseek-harness-observability-tencent-agent可观测.md:60-60]
 
 ## 实践启示
 

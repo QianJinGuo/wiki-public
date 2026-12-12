@@ -1,7 +1,7 @@
 ---
 title: "古法程序员复杂任务 Spec 写作：多 Agent 编排 + Skill 三层架构 + Gate 四态"
 created: 2026-06-18
-updated: 2026-09-07
+updated: 2026-12-09
 description: "古法程序员 Harness 系列中篇：复杂任务 spec 写作方法论——多 Agent 编排者+7 角色矩阵（5 并行）/CLAUDE.md 薄入口+模板投影/rules-docs-skills 三类目录/skill 三层架构（编排-阶段-原子）+gate 四态（pass/blocked/not_required/risk_accepted）+edge 三种（handoff/dynamic_load/semantic）+ 测试三件套（对照/存档/不 AI 评分）"
 type: entity
 source: "[[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex]]"
@@ -171,15 +171,23 @@ frontmatter（name / 用于路由的 description「含适用/不适用/典型触
 
 ## 深度分析
 
-**Spec 从"提示词"到"工程资产"的范式转换**：古法程序员的核心洞察在于，当任务复杂度超过单个 Agent 的能力边界时，spec 的性质发生根本变化——它不再是"更好的提示词"，而是包含编排逻辑（谁做什么）、skill 目录（怎么做的知识）和知识图谱（用什么做）的三维工程资产。这与 Harness Engineering 的"5 制品"理论完全对应，但提供了更落地的文件组织方案 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md]。
+### 多 Agent 编排：角色是规则的载体，不是分工标签
 
-**Gate 四态是编排鲁棒性的关键**：pass/blocked/not_required/risk_accepted 四种 gate 状态的设计，解决了多 Agent 编排中最常见的问题——某个 Agent 失败后，整个 pipeline 是卡死还是优雅降级？blocked 态允许人工介入，risk_accepted 态允许跳过非关键检查点。这比简单的 try/catch 模式更适合生产环境 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md]。
+古法程序员反对"一个 Agent 从头干到尾"的理由有两层。表层是上下文会爆、职责会糊——一个 Agent 既做需求分析又写代码又做评审，到后面连自己当前是哪个身份、该守哪条规矩都分不清 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:33]；深层则是一个结构性事实：**角色与规则绑定**。各端实现者被派出时会自动加载对应平台的硬约束清单，而架构师不会——所以错派角色不只是"分工不对"，而是**让该过的关卡整体失效**，作者亲历把端上 UI 实现错派给架构师后视觉对齐问题复发 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:48]。这把"选角色"从调度问题升级为安全边界：规则约束跟着角色走，角色派错等于规则被静默卸载。
 
-**Skill 三层架构的工程智慧**：编排层 skill（全局调度）→ 阶段层 skill（单步执行）→ 原子 skill（可复用工具）的三层结构，本质上是软件工程中"模块化"思想在 AI Agent 领域的映射。它解决了两个关键问题：(1) skill 复用——原子 skill 可以跨多个阶段层 skill 调用；(2) 测试隔离——每层可以独立测试 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md]。
+编排者与执行者的契约同样体现这种边界思维：编排者只判断阶段、门禁、派发与是否继续，不写业务代码 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:35]；契约写死"非致命问题先记录 owner、route、证据、下一步再继续，只有致命错误或门禁明确卡住才允许停" ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:76-79]。这条契约针对的是多 Agent 链路最真实的失败模式——Agent 一遇到小问题就停下来等拍板，跑十分钟问八次。并行侧用资源配额兜底：同主线最多 5 个子 Agent（常态 4 + 1 备用），派发时声明交付物、格式、落点、验收条件，完成后先核验产物再释放名额，否则多 Agent 会退化成"一群失控的并发进程" ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:56-60]。
 
-**"不用大模型打分"的 eval 哲学**：测试三件套中最有价值的洞察是"裁判自己也不稳"——LLM 评分的随机性（今天 8 分明天 6 分）使得自动化 eval 不可靠。用写死的检查项替代 LLM 评分，虽然覆盖面窄，但结果确定可复现。这是工程实践中"可复现性 > 覆盖面"原则的体现 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md]。
+### Skill 三层架构：按变化频率切分，按引用网连接
 
-**Edge 三种类型的语义价值**：handoff（Agent 间交接）、dynamic_load（运行时加载）、semantic（语义级连接）三种 edge 类型，比简单的"数据传递"抽象层次更高。特别是 semantic edge——它允许 Agent 间通过语义相似度而非硬编码接口连接，是松耦合编排的关键创新 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md]。
+三层架构（编排层维护状态机不干具体活、阶段层管各段输入输出与门禁、原子层单一确定能力）背后的判据是**变化频率与失败模式的差异**：编排逻辑很少变但一变就是全局，阶段契约中等频率变、改的是一段的输入输出，原子能力最常变但每次只动一个点——混在一起就"没法只改一层而不担心其他层崩" ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:203-211]。这是经典的关注点分离，但分层轴不是抽象层级而是**变更代价**，因此分层后每个能力可被独立路由、独立测、独立改 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:211]。
+
+分层之外，skills/rules/docs 三类目录构成一张**引用网**：skill 正文保持薄——它是路由卡不是知识库，把平台细节、反模式、长模板堆进去等于每次召唤让它读一篇论文，召唤判断反而被淹没 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:121]；长内容拆进 references 按需点名加载，走到那一步才进上下文、平时不占 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:127]；rule 不在 skill 正文里抄，靠目录级路径和角色绑定自动挂载，最硬的几条启动常驻，权威源只有一份 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:131-137]；docs 强制"每条长期知识有明确消费方"，否则就是孤儿知识——写下来没人读、改了没人知道 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:143-145]。scripts 层兜住确定性：凡有唯一正确做法的事写成脚本钉死，缩小 Agent 自由发挥的空间 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:153]。与 [[entities/claude-code-dynamic-workflows-multi-agent-orchestration|Claude Code Dynamic Workflows 多Agent编排]] 的"模式/失败/场景"视角相比，这里给出的是同一问题的文件级落地。
+
+### Gate 四态机：给不确定性建模，而不是假装成功
+
+gate 四态（pass / blocked / not_required / risk_accepted）本质是对"阶段结论"的状态机建模：not_required 承认阶段 × 模块二维矩阵里存在不适用组合（纯后端模块的 UI 还原阶段），直接放行而不要求伪造证据；risk_accepted 把"有问题但继续"从隐瞒变成显式接受、留痕继续的决策；blocked 强制附负责人和回退路径，把卡住变成可移交状态 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:174-179]。核心纪律"没有证据时，宁可卡住也不要假装完成" ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:181] 是整个编排体系的诚实性底线——它与入口契约的"非致命记录后继续"共同划出一条线：**可以带问题前进，不可以带假结论前进**。
+
+四态机的落点是节点清单作为单一事实来源（每个节点声明层级、执行方式、路由描述、输入输出、可用工具、风险等级、是否人工复核 ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:185-193]）与三种 edge（handoff 编排者驱动流转、dynamic_load 用什么加载什么、semantic 证据依赖）^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:197-201]。其中 semantic edge 的纪律最容易被忽视："发现候选"只产候选地图，定点证据必须由下游证据 skill 收敛——**不能看到候选就当结论** ^[raw/articles/gufabiancheng-spec-for-complex-tasks-cc-codex.md:201]。这与 [[entities/spec-as-aios-anti-entropy-architecture-gaode-ai-native-series-2|高德 Spec as AI OS：反熵增架构]] 的反熵增视角互为印证：结构化 spec 之所以能反熵增，正是因为每条状态流转都有唯一权威定义与显式留痕。
 
 ## 实践启示
 

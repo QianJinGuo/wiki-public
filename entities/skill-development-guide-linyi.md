@@ -6,12 +6,14 @@ review_value: 8
 review_confidence: 8
 tags: [skill, agent-skill, claude-code, skill-development, self-improving-loop, cross-platform]
 created: "2026-05-18"
-updated: 2026-09-10
+updated: 2026-12-06
 sources: [raw/articles/skill-development-guide-linyi]
 reviewed: 2026-09-07
 review_verdict: keep
 review_category: practice
 ---
+
+# 重新定义Skill开发：保姆级教程&一站式开发助手
 
 > 来源：[[raw/articles/skill-development-guide-linyi|原文存档]]（凜一 / 阿里云开发者，2026-05-18）
 
@@ -352,6 +354,22 @@ Skill 采用渐进式加载策略，而非一次性将所有内容塞入上下�
 ### 5. 开发效率瓶颈在于「修改-验证」循环过长
 
 文章指出常见反模式：改一行 SKILL.md 需要「告诉 Agent 重新加载 → 手动重启会话 → 复测」，单次迭代 5-10 分钟。解决方案是 Hot Reload + Symlink 软链 + Local Dev Loop 模板，将迭代周期压到 30 秒以内。 ^[raw/articles/skill-development-guide-linyi.md]
+
+### 6. 元数据契约：SKILL.md 是写给 Agent 的「API 文档」
+
+原文对 SKILL.md 头部字段的定义本质上是一份接口规范：name 与 description 为必需字段，name 限定小写字母/数字/连字符且最长 64 字符，description 上限 1024 字符，并被明确为「Agent 判断是否使用该 Skill 的核心依据」；license、compatibility、allowed-tools、metadata 均为可选扩展位。正文则被约定为五件套结构——快速开始/使用示例、参数列表、工作流/执行步骤、错误处理、scripts/ 与 references/ 的引用说明。把这套约定读作「元数据即接口」：frontmatter 是给 Agent 路由层看的函数签名，正文是给执行层看的调用文档，两层共同构成 Skill 的触发契约。 ^[raw/articles/skill-development-guide-linyi.md:15-31]
+
+### 7. 面向 Agent 的技术写作：四步创作法与祈使句原则
+
+文章给出的创作流程是四步：确定触发时机、确定输入与输出、用 3-7 步串联大致流程、补充边界情况与规则。写作原则则与「写给人看的文档」截然不同——用祈使句直接下达指令而非描述行为（「从用户输入中提取 webhook_url 参数」而非「Agent 应该提取参数」）；解释「为什么」比堆砌 MUST/SHOULD 更有效（用 --headed 模式打开浏览器，是因为平台会检测 headless 环境并拒绝访问）；正文控制在 500 行以内，超出即拆分到 references/ 按需加载；同时保持通用性、不过度绑定特定示例。配套的脚本规范（零依赖优先、Python→Node.js→Shell 降级、JSON 输出到 stdout、明确退出码）进一步把确定性逻辑从提示词中剥离，省上下文且保证准确性。 ^[raw/articles/skill-development-guide-linyi.md:32-50]
+
+### 8. 版本管理与更新分发：Prompt 资产的发布工程
+
+Skill 一旦规模化分发，就不再是个人提示词，而是需要完整发布纪律的代码资产。文章在管理层面给出的方案是 Git 驱动：打通 Code 平台、关联 Git 仓库、本地 push 触发发布、按 commit 自动生成版本信息，并特别提醒默认发布分支是 main 而非 master。在分发层面则系统借鉴了软件包管理经验：仓库治理（强制 PR + 至少一人 CR、保护 main、CODEOWNERS 锁核心 SKILL.md）、CI 自动校验（schema 校验、关键词扫描、prompt-lint、scripts/ 单测）、评测门禁（回归通过率不低于上一版才能合入）、灰度发布（beta 验证后升 stable）、SPE/安全扫描；针对「已安装用户无法自动感知更新」的问题，给出了显式 version、平台 manifest + auto-update、CHANGELOG + tag 订阅推送、旧版 [DEPRECATED] 告警与团队级锁版本（pin commit SHA）五重兜底。 ^[raw/articles/skill-development-guide-linyi.md:51-57] ^[raw/articles/skill-development-guide-linyi.md:82-98]
+
+### 9. 自我进化的安全边界：Eval 门禁必须先于自动修改
+
+前文第 4 小节已概括四步反馈闭环与业内代表方案；从工程安全角度补充其边界设计。文章给出了低基建的「穷人版」路径——在 SKILL.md 末尾嵌入自我进化元指令：每次执行后评估输出是否达成目标（pass/fail），fail 时把失败案例与修复建议追加到 diary/YYYY-MM-DD.md，某条修复建议在最近 3 次执行中被反复提及时才提炼为正式规则、提交 PR 修改本 SKILL.md；辅以 log-execution.py 把每次触发的 prompt、输出与用户反馈记录到 JSONL；自我修改后必须先通过 skill-creator 的既有回归用例才能 commit。其风险表述相当直白：没有 eval 兜底的自我修改等于「慢性自杀」，务必配套 binary eval、版本快照与关键节点人工 review。这实际上为「动态系统化」的 Skill 划定了三道闸门——自动评估、历史快照、人工把关，缺一不可。 ^[raw/articles/skill-development-guide-linyi.md:109-131]
 
 ## 实践启示
 

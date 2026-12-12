@@ -1,7 +1,7 @@
 ---
 title: "开源 AI 编程可查询的软件工程知识图谱：Graphify 完整上手攻略"
 created: 2026-05-24
-updated: 2026-09-07
+updated: 2026-12-08
 type: entity
 tags: [ai-programming, knowledge-graph, tool, ast-parsing, tree-sitter, mcp]
 source: "[[raw/articles/graphify-software-engineering-knowledge-graph]]"
@@ -15,7 +15,7 @@ review_verdict: keep
 review_category: practice
 ---
 
-# Graphify：可查询的软件工程知识图谱
+# 开源 AI 编程可查询的软件工程知识图谱：Graphify 完整上手攻略
 
 ## 摘要
 
@@ -94,54 +94,21 @@ python -m graphify.serve graphify-out/graph.json
 
 ## 深度分析
 
-### 与传统代码搜索工具的对比
+### 图谱查询 vs 反复扫描：上下文经济学
 
-| 维度 | Graphify | 传统 grep/ripgrep | IDE 符号索引 | RAG 向量检索 |
-|------|----------|-------------------|-------------|-------------|
-| 理解层次 | 语义关系 | 文本匹配 | 符号引用 | 语义相似度 |
-| 跨文件能力 | 关系图谱 | 逐文件搜索 | AST 级别 | 片段检索 |
-| 多媒体支持 | 文档/图片/视频 | 无 | 无 | 有限 |
-| 可解释性 | 图谱可视化 + 置信度 | 匹配列表 | 引用链 | 相似度分数 |
-| API 成本 | 代码层零成本 | 零 | 零 | 全量嵌入 |
+文章把 Graphify 的动机归结为一个上下文经济学问题：AI 助手每次接触项目都像「临时上岗」，反复扫描文件、拼接上下文，理解却不沉淀，换个问题又从头再来。^[raw/articles/graphify-software-engineering-knowledge-graph.md:16-18] 这种模式的代价是双重的——每次会话都要为同样的文件重复支付 token，而仓库越大，扫描噪声越多，有效上下文占比反而被稀释。图谱化之后，查询从「全文匹配」变成「关系遍历」：`query` 找概念连接、`path` 追两个模块间的路径、`explain` 解释单个节点，AI 按需读取的是已经结构化的关系，而非原始文件流。^[raw/articles/graphify-software-engineering-knowledge-graph.md:74-84] 这与 [[concepts/context-window-economics]] 的视角一致：上下文是稀缺资源，把理解成本一次性固化进图谱，等于把边际查询成本压到接近零。
 
-Graphify 的独特定位在于：代码层完全本地处理（tree-sitter），只有文档/多媒体层需要调用 AI API。这在成本和隐私之间取得了平衡。^[raw/articles/graphify-software-engineering-knowledge-graph.md]
+### 异构资料的抽取、分块与关联
 
+Graphify 的输入不限于代码：目录里的代码、文档、PDF、图片、视频都被映射进同一张图谱，处理路径按介质分流——代码走本地 AST 解析，文档与多媒体走 AI 语义抽取，两路结果合并成一张图。^[raw/articles/graphify-software-engineering-knowledge-graph.md:24-37] 其中代码层由 tree-sitter 承担，本地解析、不调用模型 API，速度比逐文件调模型更快。^[raw/articles/graphify-software-engineering-knowledge-graph.md:35-35] 每条关系都带置信度标签：EXTRACTED 直接来自文件（显式、可信赖）、INFERRED 属上下文推断、AMBIGUOUS 需人工确认——这组标签正是图谱对「显式结构」与「推断语义」的区分方式，下游据此决定直接使用还是人工复核。^[raw/articles/graphify-software-engineering-knowledge-graph.md:39-44] 外部资料也能经 `add` 并入同一张图——arXiv 论文、转录后的 YouTube 视频可与本地代码互查关联，这正是 [[entities/rag技术框架的演进方向]] 中图谱路线的核心主张：向量检索回答「哪段文本相似」，图谱回答「实体之间如何连接」。^[raw/articles/graphify-software-engineering-knowledge-graph.md:103-112]
 
-### tree-sitter 的技术优势
+### 索引新鲜度与代码漂移的权衡
 
-tree-sitter 是一个增量解析器，支持 40+ 编程语言，能在毫秒级别完成 AST 解析。Graphify 利用它提取：^[raw/articles/graphify-software-engineering-knowledge-graph.md]
+持久化索引绕不开代码漂移：代码天天变，图谱跟不上就会从加速器退化为误导源。Graphify 的对策是分级增量机制——`--update` 只处理变化文件，`--cluster-only` 只重跑聚类不重新抽取，`--no-viz` 跳过可视化省时间。^[raw/articles/graphify-software-engineering-knowledge-graph.md:86-96] 团队流程再把新鲜度交给工程惯例：`graphify-out/` 直接提交进 git，成员拉取代码即得图谱，git hook 自动增量重建，把索引过期压缩到一次 pull 的窗口内。^[raw/articles/graphify-software-engineering-knowledge-graph.md:137-145] manifest 与 cost 两类不稳定文件被排除在提交外，避免重建噪声污染版本历史。^[raw/articles/graphify-software-engineering-knowledge-graph.md:148-152] 残余风险文章说得很直白：图谱质量取决于输入质量，命名混乱、文档过时、注释错误都会被如实带入图谱。^[raw/articles/graphify-software-engineering-knowledge-graph.md:156-156]
 
-- 函数/类/模块的定义与调用关系
-- 导入依赖图
-- 类型引用链
-- 代码结构层次
+### 集成成本、隐私分层与适用边界
 
-这比基于 LLM 的代码理解更快、更稳定、更可复现。局限是它只能提取显式的语法关系，隐含的语义关系（如「这两个函数在业务上相关」）仍需 AI 推断。^[raw/articles/graphify-software-engineering-knowledge-graph.md]
-
-
-### 团队协作工作流
-
-推荐流程：
-1. 项目成员 A 运行 `/graphify .` 生成图谱
-2. 将 `graphify-out/` 提交到 git
-3. 其他成员拉取后，AI 助手直接读取图谱
-4. 通过 `--update` 或 git hook 增量更新
-
-```bash
-# 自动增量重建
-graphify hook install
-
-# .gitignore 排除不稳定文件
-graphify-out/manifest.json
-graphify-out/cost.json
-```
-
-### 局限性与风险
-
-1. **图谱质量取决于输入质量**：命名混乱的代码、过时的文档、错误的注释都会被带入图谱
-2. **INFERRED/AMBIGUOUS 不是结论**：它们是提示而非事实，不能直接作为决策依据
-3. **隐私边界**：代码文件本地处理，但文档/图片/PDF 通常发送到模型后端。企业项目需先确认数据边界
-4. **图谱过时风险**：代码快速迭代时，图谱可能滞后于实际状态，需要建立增量更新机制
+介质分流直接决定了成本与隐私形态：代码层完全本地处理，只有文档/多媒体层产生 API 调用与数据出域，平衡点由资料的介质构成决定。^[raw/articles/graphify-software-engineering-knowledge-graph.md:34-37] 集成面也宽：`graphify install` 一步注册到 Claude Code、Cursor、Gemini CLI 等主流助手。^[raw/articles/graphify-software-engineering-knowledge-graph.md:60-65] 图谱另可经 `python -m graphify.serve` 以 MCP server 暴露 query_graph、get_node、get_neighbors、shortest_path 四个原语，AI 从扫描仓库转为按需调用图谱 API（见 [[concepts/model-context-protocol-mcp]]）。^[raw/articles/graphify-software-engineering-knowledge-graph.md:114-121] 隐性成本有两处显性提示：PyPI 包名 `graphifyy` 的拼写陷阱^[raw/articles/graphify-software-engineering-knowledge-graph.md:52-53]；PDF/office/video 等格式需按 extras 单独安装^[raw/articles/graphify-software-engineering-knowledge-graph.md:122-133]。隐私边界随之分层：代码层全程不出本机，文档、PDF、图片通常发送到模型后端，企业项目须先确认数据边界。^[raw/articles/graphify-software-engineering-knowledge-graph.md:158-159] 适用判断因此清晰：异构资料密集、多人协作、AI 高频提问的中大型仓库最能回本；一次性小脚本或强实时迭代中的仓库，建图成本可能反超反复扫描。
 
 ## 实践启示
 

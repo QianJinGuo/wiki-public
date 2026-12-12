@@ -78,3 +78,11 @@ GEPA（hermes-agent-self-evolution）的价值同理不在「Agent 自己变强�
 ## SUPP 追加（2026-12-04 文同日入库）：厦大提出Self-Context，让Agent自己管理上下文，破解长程任务中的记
 
 [[raw/articles/mozhi-selfcontext-graph-context-self-management-2026-12-04|厦大提出Self-Context，让Agent自己管理上下文，破解长程任务中的记忆难题]]（模智空间，c=5）：上下文工程域（Fold/Unfold 可逆压缩 vs 固定阈值摘要的直接对照；Working Graph vs 五卡片的过程资产）。v×c=40。
+
+## SUPP 追加（2026-12-10 文同日入库）：持久化智能体——治理五问与"双向交集权限"的体系化合流
+
+[[raw/articles/aijwt-persistent-agents-design-observe-govern-2026-12-10|持久化智能体]]（AI技术立文编译 Nathan Drezner 12-10）与本实体五卡片主线**体系化合流**（Self-Context 五卡片谈治理不变式，本篇给完整工程框架）：①**任务/目标之辨**（"写这篇文章是任务，扩大博客读者群是目标——目标描述结果由智能体决定行动+是需要持续承担的职责"；进展度量+停滞自调）；②**治理五问**（有哪些/代表谁/可以做什么/如何停止/实际做了什么——"治理的前提是知道有哪些智能体在运行"）；③**双向交集权限原则**（"同事请智能体帮忙，它只能执行**双方都有权执行**的操作"——代理权限=委托人∩受托人，本实体权限阶梯的最简洁形式化）；④**凭证代理三分离**（模型与沙箱代码永不接触原始密钥/策略检查后附加/撤销后下次调用即阻断；"长期密钥可能在用户失去访问权限后继续有效"的过期风险）；⑤**观测两难与对策**（只查最终回复漏掉大部分行为——"浪费工具调用或走风险捷径仍可能给出可接受答案"；代码没改行为也会变[记忆技能演进]→离线回归用例库+在线漂移监控+**相似失败聚类**）；⑥**Actively 职责划分判据**（"按销售动作重组智能体：纠正一次应用到所有客户——**反馈越容易收集和复用，越容易可靠推进长期目标**"——职责设计的反馈经济学判据）。奖励投机经典例（删代码库消缺陷）与 Anthropic 大脑双手分离亦在列。^[raw/articles/aijwt-persistent-agents-design-observe-govern-2026-12-10.md]
+
+## SUPP 追加（2026-12-11 文同日入库）：LangChain 白皮书全文版——Dreaming 记忆整理与完整产品谱系
+
+[[raw/articles/vibelife-langchain-persistent-agents-full-trans-2026-12-11|LangChain 持久型智能体全文译文]]（vibe life 12-11，2.7 万字全文版；第 1 来源=AI技术立文 12-10 编译版 64 SUPP 同实体）补五点机制细节：①**"做梦 Dreaming"**（后台定期整理记忆：压缩知识/清理过期冲突内容保持记忆鲜活——记忆四输入=初始种子/人类反馈/延迟回传结果/运行发现，本实体记忆-治理主线的新机制命名）；②**权限动态隔离**（"按当前参与者与上下文动态隔离工具权限——敏感个人工具仅在私信开放，共享频道禁用"=双向交集原则的会话级实现）；③**Kill Switch 语义**（"持续在线的智能体会在下一次触发时重新唤醒"的解法落地：Agent Server 终止开关**立即中断运行中与排队中任务**+吊销密钥+封禁策略+小时级预算自动熔断）；④**前台协调者/后台工作者分工**（高可用：后台任务运行时仍能随时响应和引导+**"双击插队"转向策略**）；⑤**完整产品谱系**（OpenClaw/Meta Muse+Instinct/Claude Duet+OpenAI Dots+Grok Bot/Hone Engines 经济 KPI 目标/Harmonic Scouts 自主排程/LangSmith Engine"智能体工程的智能体"——Engine 自动聚类故障模式对比业务结果生成修复 PR=观测反哺 Harness 的闭环实例）。^[raw/articles/vibelife-langchain-persistent-agents-full-trans-2026-12-11.md]

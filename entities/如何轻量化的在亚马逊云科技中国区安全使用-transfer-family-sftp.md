@@ -2,7 +2,7 @@
 
 title: 如何轻量化的在亚马逊云科技中国区安全使用 Transfer Family SFTP
 created: 2026-07-10
-updated: 2026-11-16
+updated: 2026-12-08
 type: entity
 tags: [fine-tuning, aws]
 sources: [raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp]
@@ -173,21 +173,25 @@ S3 桶（SFTP 后端存储）：
 
 ## 深度分析
 
-### 中国区约束下的身份认证替代路径
+### 分区服务差异如何重塑身份平面
 
-这个方案的起点不是安全需求，而是一条分区约束：中国区没有 Cognito User Pool，无法像海外区那样用 OAuth client_credentials 做 M2M 认证。作者的解法是用"Secrets Manager 存密码 + Lambda 自定义校验"替代任何外部身份服务，彻底绕开 IdP 依赖。这提示了一个更普遍的规律：跨国云架构中，分区间的服务能力差异是第一等约束，海外区的惯用模式必须逐项重新验证后才能迁移。
+中国区没有 Cognito User Pool，意味着海外区常见的 OAuth client_credentials 机器认证路径在这里整条断裂——Cognito Identity Pool 只负责身份换取，签发不了 OAuth Token。^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:44] 作者没有尝试修补这条路径，而是把身份平面拆成两套互不依赖的机制：程序访问 AWS API 走 IAM Roles Anywhere 证书认证，客户端登录 SFTP 走"Secrets Manager 动态密码 + Lambda 自定义校验"，^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:46] 两套机制各自只需满足自己一侧的信任需求，任何一套都不必为迁就另一套而引入外部 IdP。两条链路还同时完成了凭据去长期化：AWS API 侧唯一的长期凭据是可设短有效期、可 CRL 吊销的证书私钥，SFTP 侧密码每 4 小时更换——把每个凭据的生命周期压缩到远小于攻击者的利用窗口，与 [[entities/aws-devops-agent-接入-aws-中国区二多账号扩展跨云接入与无长期-aksk-认证|无长期 AK/SK 认证实践]] 的结论一致。对跨国云架构的一般启示是：服务能力清单是选型的第一等输入，先确认"这条路径在分区里存在吗"，再谈"这条路径安全吗"。
 
-### 两条凭据链路的无长期化设计
+### 公网暴露面下的网络边界取舍
 
-方案在两条链路上同时消灭了长期凭据：程序→AWS 侧用 IAM Roles Anywhere 把 X.509 证书换成 1 小时过期的临时凭据；客户端→SFTP 侧用 EventBridge 每 4 小时轮换的动态密码。整个系统唯一的长期凭据是可设短有效期、支持 CRL 吊销的证书私钥。这与 [[entities/aws-devops-agent-接入-aws-中国区二多账号扩展跨云接入与无长期-aksk-认证|无长期 AK/SK 认证实践]] 的思路一致：纵深防御的关键不是消灭凭据，而是把每个凭据的生命周期压缩到远小于攻击者的利用窗口。
+客户端部署在公网，VPC_ENDPOINT 这类纯内网端点无法覆盖，而中国区专线接入的固定投入又远超单条 SFTP 链路的预算，于是方案接受了 Internet-Facing 端点的公网暴露，再把暴露面压到极窄：安全组只放行客户端出口 IP 的 /32 访问 22 端口，EIP 提供固定公网地址供合作伙伴做反向白名单。^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:71] 真正值得注意的是 Lambda 里的第二次源 IP 校验^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:75]——它与安全组的失败模式不相关：安全组规则会随网络变更漂移或被误删，Lambda 校验则独立于 VPC 配置存在，两层机制失效原因互斥时纵深防御才真正成立。运营上另有一个顺序坑：EIP 只能在服务器 OFFLINE 状态挂载，端点必须按"创建 → 停止 → 挂 EIP → 启动"的顺序落地，^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:293] 意味着初次部署和更换 IP 都要预留计划内停机窗口。
 
-### 用平台既有机制替代自建状态机
+### KMS 密钥归属构成独立的授权闸门
 
-Secrets Manager 的原生轮换要求实现 createSecret/setSecret/testSecret/finishSecret 四步 Lambda 状态机，而此场景下"密码的唯一真相源就是 Secret 本身"，作者直接用 EventBridge 定时触发 PutSecretValue 写新密码——平台会自动把旧版本降级为 AWSPREVIOUS，IdP Lambda 同时校验两个版本即可无缝覆盖过渡期。这是典型的架构简化：先问平台已有的版本机制能不能顶上，再考虑自建流程。同样思路还体现在用 hmac.compare_digest 恒定时间比较防时序攻击、用 LOGICAL 目录映射做用户隔离。
+加密配置里最容易被当作合规装饰的细节，实际是授权模型的一部分：Secret 用专门创建的 CMK（alias/sftp-secret-key）加密而非默认密钥，^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:132] 后果是任何想读到 SFTP 密码的主体，除了需要 secretsmanager:GetSecretValue 的 IAM 允许，还必须同时被 CMK 密钥策略允许 kms:Decrypt——Roles Anywhere 角色的权限恰好只包含这两项。^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:360] 这相当于在 IAM 之外多了一道独立的拒绝开关：即便某个角色策略被误改成通配，密钥策略仍然拦得住；S3 静态数据同样用 KMS 加密。^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:78] 若改用 SSE-S3 托管密钥，加密仍然在，失去的正是这道与 IAM 平行的闸门——密钥管理方式的选择本质是在选"谁能独立说不"。
 
-### 轻量化的真实成本边界
+### 端点占用的成本结构与「轻量化」的真实边界
 
-成本表的结构很说明问题：Transfer Family 端点约 ¥1,500/月，占总成本 99% 以上，Secrets Manager、Lambda、KMS 合计不到 ¥15。所谓"轻量化"省下的是 AD/IdP 基础设施和 SFTP 服务器运维的复杂度，而不是钱。这类方案的经济学成立前提是：全托管端点本身的价值足以覆盖其费用，安全增强部分几乎免费搭车。
+成本表的分布解释了"轻量化"一词的真实含义：Transfer Family 端点按小时计费、24×30 恒定占用，约 ¥1,500/月，^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:475] 占总成本 99% 以上；^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:481] 数据传输按 ¥0.28/GB 双向计费，^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:476] 低流量下几乎可以忽略。这类架构的成本主体是"占用"而非"用量"——端点闲置与满负荷价格相同，而 Secrets Manager、Lambda、KMS 这些安全增强件合计不到 ¥15，几乎免费搭车。经济学结论因此是：方案适合有稳定 B2B 传输需求、愿意用确定费用换掉 SFTP 服务器运维与 IdP 基础设施的场景；若只是偶发传文件，端点的固定占用反而会成为"轻量化"的反面，此时按量计费的替代形态更合理。
+
+### 轮换失效模式与可观测运行面
+
+自动轮换引入的第一类失效是过渡期竞态：方案刻意避开 Secrets Manager 原生的 createSecret/setSecret/testSecret/finishSecret 四步状态机，用 EventBridge 定时 + PutSecretValue 直写，^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:337] 平台在直写时自动把旧版本降级为 AWSPREVIOUS，Lambda 同时校验两个版本即可消掉竞态窗口——否则每 4 小时一次轮换都会制造间歇性登录失败，参见 [[entities/bedrock-agentcore-secrets-manager-identity|Secrets Manager 身份实践]]。密码比较用 hmac.compare_digest 恒定时间比较防时序攻击。^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:254] 第二类失效藏在证书链上：Roles Anywhere 对 CA 证书的 v3 扩展校验严格，自签 CA 缺扩展会导致 Trust Anchor 注册后仍换不出凭据。^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:346] 运行面上，审计层由 CloudTrail + CloudWatch Logs 覆盖所有操作痕迹，^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:469] 生产化要求补齐三件告警——Lambda 错误率、异常源 IP 登录、Secrets Manager API 调用异常，^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:491] 并启用结构化 JSON 日志记录用户名与传输字节满足合规；^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:496] 单用户示例扩展为多租户时按 username 从 DynamoDB 查角色、目录映射与对应 Secret，认证骨架无需改动。^[raw/articles/如何轻量化的在亚马逊云科技中国区安全使用-transfer-family-sftp.md:494]
 
 ## 实践启示
 

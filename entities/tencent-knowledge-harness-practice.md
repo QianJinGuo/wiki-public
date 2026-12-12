@@ -3,7 +3,7 @@
 description: Auto-generated placeholder
 title: "Harness不是目的，知识才是护城河 —— 一个AI工程交付团队的知识沉淀实践"
 created: 2026-05-16
-updated: 2026-09-10
+updated: 2026-12-12
 type: entity
 tags: [harness-engineering, engineering, ai, team-knowledge, knowledge-base, knowledge-flywheel]
 sources:
@@ -132,20 +132,22 @@ team-knowledge.git
 | 成熟度冲突 | 保留较低成熟度 + 标记 contradiction |
 
 ## 深度分析
-### 要点 1：知识沉淀是 Harness Engineering 的隐藏主线
-原文描述了三支柱框架（上下文工程、架构约束、持续治理），但真正贯穿全文的核心洞察是：**知识管理本身就是 Harness Engineering 的核心能力，而非附属品**。这与 OpenAI/Anthropic 强调"记忆系统"的思路一脉相承，但本文更进一步——他们将知识从隐式能力显式化为五层存储架构，使知识管理成为可工程化的系统。 ^[raw/articles/tencent-knowledge-harness-practice.md]
 
-### 要点 2：工作流一次性困境的本质是知识缺失闭环
-文章指出团队"每次都是从零开始"的困境，揭示了一个深刻矛盾：投入工程成本搭建工具链，却没有让工具链变得越来越聪明。这背后是知识论的问题——工作流消耗知识但不生产知识，因此需要专门的 ARCHIVE 阶段来从工作流产物中提取知识条目，形成闭环。 ^[raw/articles/tencent-knowledge-harness-practice.md]
+### 一、价值坐标：知识而非工作流构成护城河
 
-### 要点 3：五层存储架构的层级跃迁机制
-Layer 3 项目知识可以"向上提升"到 Layer 1 或 Layer 2，这一设计解决了知识管理的核心痛点——项目知识往往因为只服务于单一场景而被束之高阁。通过明确的晋升机制，项目知识得以在更广泛的上下文中被复用和验证。借鉴区块链的共识机制，draft→verified 需要 1 人验证，verified→proven 需要 ≥2 人 + ≥2 项目，这一设计确保了知识质量的可信传递。 ^[raw/articles/tencent-knowledge-harness-practice.md]
+核心论断来自 Harness 圆桌："将来的技术护城河不在模型，而在垂直领域知识的沉淀" ^[raw/articles/tencent-knowledge-harness-practice.md:24-26]。放回三支柱框架看，它重排了 Harness Engineering 的价值序列：三支柱中真正随时间累积的只有知识生命周期这条线，其余两项是可替换的工程形态选择——文章亦明确将知识管理立为核心能力而非附属品 ^[raw/articles/tencent-knowledge-harness-practice.md:28-35]。马具隐喻点出 Harness 的本质是"引导而非增强"模型能力 ^[raw/articles/tencent-knowledge-harness-practice.md:17]，意味着模型能力每升一档，通用 Harness 工作流的边际价值就稀释一分；但"广告预算扣减在高并发下会超扣，需用 Redis+Lua 保证原子性"这类 pitfall 知识，无论编排从 16 阶段状态机换成图结构 DAG 都依然有效 ^[raw/articles/tencent-knowledge-harness-practice.md:37-38]。落地经验部分说得更直白：模型能力提升是大势所趋，但再强的模型也不知道你的业务系统里有哪些隐藏的坑，知识工程的投入是确定性回报 ^[raw/articles/tencent-knowledge-harness-practice.md:159-162]。三种知识类型的梯度解释了原因：散点型知识模型可能"知道"，但因果型推理链与时空型经验只在特定场景和时间窗口下成立，越高阶越依赖团队实践积累 ^[raw/articles/tencent-knowledge-harness-practice.md:41-42]。
 
-### 要点 4：知识按需消费的成本控制逻辑
-三级渐进式索引（50 行全景→100-300 行分类→50-200 行条目）本质上是一种查询预算管理。在 Agent 每次搜索预算有限的情况下，这种设计确保了知识获取的效率最大化——用最小成本了解全貌，用中等成本定位相关条目，只在真正需要时才读取完整内容。Karpathy 的 LLM Wiki Pattern 在此被工程化落地。 ^[raw/articles/tencent-knowledge-harness-practice.md]
+### 二、闭环机制：三通道沉淀、成熟度晋升与自动衰减
 
-### 要点 5：文件系统即状态机的哲学意义
-"文件系统即状态机"的设计哲学将整个系统建立在文本持久化基础上，抛弃数据库和独立平台。这不仅简化了系统复杂度，更关键的是实现了真正的幂等性和可追溯性——所有变更都通过 Git 管理，所有状态都可从文件系统重建。在知识管理场景下，这意味着每一条知识都有完整的修改历史可查，每一次引用都有追踪闭环。 ^[raw/articles/tencent-knowledge-harness-practice.md]
+原文对"一次性工作流"的诊断是：每次需求都跑一遍全流程，但每次都是从零开始，上一次踩过的坑下一次照踩不误——投入工程成本搭工具链，却没让工具链越用越聪明 ^[raw/articles/tencent-knowledge-harness-practice.md:39-40]。对应的解法是把知识生命周期嵌入工作流的三个关键时刻：INIT 阶段自动 `git pull` 注入团队知识、各阶段执行中在决策点按需查询、ARCHIVE 阶段由 `@archiver` 从全流程产物中提取知识条目 ^[raw/articles/tencent-knowledge-harness-practice.md:111-115]。关键在 ARCHIVE——它让工作流从知识的净消费者转为净生产者，且注入与决策点对齐：ANALYSE_TECH 查 decision/guideline(avoid)/pitfall，BUILD_VERIFY 重点查反模式库 ^[raw/articles/tencent-knowledge-harness-practice.md:116-123]。质量侧用 draft→verified→proven 的晋升阶梯替代主观评审：单一来源的新条目需在工作流中被成功引用才升至 verified，再在 ≥2 个不同项目中被验证才成为 proven ^[raw/articles/tencent-knowledge-harness-practice.md:67-74]。更少见的是自动衰减机制——proven 12 个月未引用降级为 verified、verified 6 个月未引用降级为 draft、draft 持续未引用加 Lint 标记则归档 ^[raw/articles/tencent-knowledge-harness-practice.md:75-78]。多数知识库只进不出，信噪比终将崩塌；衰减规则把"知识库会腐坏"当作默认假设工程化处理，与 knowledgeReferences 批量回写 `evidence.last_referenced` 的引用追踪闭环 ^[raw/articles/tencent-knowledge-harness-practice.md:137-138] 共同构成自我新陈代谢的系统。
+
+### 三、治理与信任工程：五层存储、共识机制与文件系统哲学
+
+五层存储架构（Layer 0-P 个人偏好 → 0-T 团队约定 → 1 技术知识 → 2 业务知识 → 3 项目知识）表面是目录划分，实质是共享半径与信任边界 ^[raw/articles/tencent-knowledge-harness-practice.md:50-57]。其中"向上提升"机制让 Layer 3 项目知识在判定为跨项目通用后自动升入 Layer 1/2 ^[raw/articles/tencent-knowledge-harness-practice.md:58]，解决了项目知识只服务单一场景而被束之高阁的痛点。治理层面，团队知识库是独立 Git 仓库、不寄生于业务项目，理由是跨项目共享、生命周期独立、权限独立 ^[raw/articles/tencent-knowledge-harness-practice.md:80-92]，并配套 maintainer/contributor/reader 三种角色划分裁决权与只读边界 ^[raw/articles/tencent-knowledge-harness-practice.md:93-98]。最有意思的是借鉴区块链思想的贡献模式：log.md 只追加不修改的不可篡改日志、evidence.contributors[] 的贡献溯源，以及 draft→verified 需 1 人验证、verified→proven 需 ≥2 人 + ≥2 项目的共识机制 ^[raw/articles/tencent-knowledge-harness-practice.md:99-102]——这本质上是把知识可信度从主观标签变成可审计、可复算的过程量。冲突策略同样偏保守：内容矛盾写入 contributions/conflicts/ 交 maintainer 裁决，成熟度冲突保留较低成熟度并标记 contradiction ^[raw/articles/tencent-knowledge-harness-practice.md:103-109]，宁可牺牲合并自动化率，也不让低可信知识伪装成高可信。底座选择上，AI Team 的设计哲学是"文件系统即状态机"——所有状态、产物、知识都以文件形式存在，没有数据库、没有独立平台 ^[raw/articles/tencent-knowledge-harness-practice.md:163-164]；这使各阶段入口出口都有明确持久化产物、支持断点恢复与异步审批 ^[raw/articles/tencent-knowledge-harness-practice.md:149-153]，也让每条知识天然继承 Git 的完整历史。
+
+### 四、消费端经济学：渐进式索引、查询预算与冷启动压缩
+
+消费端设计的核心是成本控制。三级渐进式索引（~50 行全景目录 → 100-300 行分类清单 → 50-200 行完整条目）借鉴 Karpathy 的 LLM Wiki Pattern，让 Agent 用 ~50 行成本了解知识库全貌、~300 行成本定位到相关条目，只在真正需要时才读取完整内容 ^[raw/articles/tencent-knowledge-harness-practice.md:129-136]。这是查询预算管理：Agent 的 context 是稀缺资源，启动时全量加载既昂贵又引入上下文干扰；分层索引把"知道有什么"与"知道具体内容"拆成不同成本的两次查询。供给侧的对称设计是冷启动：/flow-import 管道以三个 Agent 并行工作——@doc-collector 多源收集（Git/TAPD/iWiki/本地文档/口述）、@codebase-profiler 生成代码画像（技术栈/模块/依赖/模式，60 次搜索预算）、@knowledge-builder 输出 4 维基线 + ≤13 条知识条目 ^[raw/articles/tencent-knowledge-harness-practice.md:124-128]。≤13 条的硬上限意味着宁可少而准，不让低质条目污染检索。综合来看，该体系把知识当作有完整生命周期的资产运营：生产（ARCHIVE 提取）、认证（成熟度共识）、流通（渐进消费）、代谢（自动衰减）各有机制托底，与文章总结的六项关键实践逐一对应 ^[raw/articles/tencent-knowledge-harness-practice.md:165-173]。这正是它区别于"搭个工作流"式 Harness 实践的根本所在：工作流只是管道，护城河在于活水能否持续累积、验证与保鲜。
 
 ## 实践启示
 ### 1. 为每个工作流强制设计 ARCHIVE 阶段
